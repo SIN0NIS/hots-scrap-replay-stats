@@ -1,0 +1,245 @@
+# .hsd: one game's stats as a small file (gzip JSON, "HotS Donut"), and the viewer page that opens it.
+#   save(session, meta)            -> <results>/<replay>.hsd   (make_donut.build's data, packed)
+#   write_viewer(path)             -> the viewer HTML (make_donut.PAGE without data + a file loader)
+#   serve(results)                 -> local http server for the viewer and the results folder (the program uses it
+#                                     to open a finished game straight in the browser)
+# Format v1: make_donut.build's dict with every row list flattened ([skill, other, amount, time slot] x n), icon
+# files as indexes into one list, the uncertainty texts left to the viewer. Pictures are not in the file: the viewer
+# loads them from the image library (hotscrap.com/cdn/images, or ?icons=<base url>).
+import gzip, json, pathlib, threading, urllib.parse, functools
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+
+HERE = pathlib.Path(__file__).parent
+VERSION = 1
+ICON_BASE = "https://hotscrap.com/cdn/images/"
+
+
+def _flat(rows):
+    return [x for r in rows for x in r[:4]]
+
+
+def _rows(f):
+    return [f[i:i + 4] for i in range(0, len(f), 4)]
+
+
+def _pack(v):
+    """a metric / death recap for the file: rows flat by 4 ("r"), hit counts apart ("c", only when kept)"""
+    out = {a: b for a, b in v.items() if a != "rows"}
+    out["r"] = _flat(v["rows"])
+    if any(len(r) > 4 for r in v["rows"]):
+        out["c"] = [r[4] if len(r) > 4 else None for r in v["rows"]]
+    return out
+
+
+def _unpack(v):
+    out = {a: b for a, b in v.items() if a not in ("r", "c")}
+    out["rows"] = _rows(v["r"])
+    if "c" in v:
+        out["rows"] = [r + [n] for r, n in zip(out["rows"], v["c"])]
+    return out
+
+
+def encode(D, check=None):
+    icons = sorted(D["icons"])
+    ix = {r: i for i, r in enumerate(icons)}
+    I = lambda r: ix.get(r, -1) if r else -1
+    heroes = []
+    for h in D["heroes"]:
+        x = {k: v for k, v in h.items() if k not in ("m", "deaths", "talents", "icon")}
+        x["icon"] = I(h["icon"])
+        x["m"] = {k: _pack(v) for k, v in h["m"].items()}
+        x["deaths"] = [_pack(d) for d in h["deaths"]]
+        x["talents"] = [[t["lv"], t["loop"], t["id"], t["name"], I(t["icon"]), t.get("ne", t["name"])] for t in h["talents"]]
+        heroes.append(x)
+    return {"v": VERSION, "replay": D["replay"], "gates": D["gates"], "slot": D["slot"], "end": D["end"],
+            "teams": D["teams"], "who": D["who"], "whoIcon": {k: I(v) for k, v in D["whoIcon"].items()},
+            "sk": [[s["n"], int(s["t"]), int(s["o"]), s["u"] or "", I(s["i"]), s["id"], s.get("e", s["n"])] for s in D["sk"]],
+            "whoE": D.get("whoE") or D["who"],
+            "icons": icons, "heroes": heroes, "check": check, **({"quick": 1} if D.get("quick") else {})}
+
+
+def decode(o):
+    """the inverse of encode (make_donut.build's shape, "why" and "icons" as lists): for tests"""
+    if o.get("v") != VERSION:
+        raise ValueError(f"unknown .hsd version {o.get('v')}")
+    I = lambda i: o["icons"][i] if i >= 0 else None
+    heroes = []
+    for h in o["heroes"]:
+        x = {k: v for k, v in h.items() if k not in ("m", "deaths", "talents", "icon")}
+        x["icon"] = I(h["icon"])
+        x["m"] = {k: _unpack(v) for k, v in h["m"].items()}
+        x["deaths"] = [_unpack(d) for d in h["deaths"]]
+        x["talents"] = [{"lv": t[0], "loop": t[1], "id": t[2], "name": t[3], "icon": I(t[4]), **({"ne": t[5]} if len(t) > 5 else {})} for t in h["talents"]]
+        heroes.append(x)
+    return {"replay": o["replay"], "gates": o["gates"], "slot": o["slot"], "end": o["end"], "heroes": heroes,
+            "teams": o["teams"], "sk": [{"n": s[0], "t": bool(s[1]), "o": bool(s[2]), "u": s[3] or None, "i": I(s[4]), "id": s[5],
+                                         **({"e": s[6]} if len(s) > 6 else {})} for s in o["sk"]],
+            **({"whoE": o["whoE"]} if "whoE" in o else {}),
+            "who": o["who"], "whoIcon": {k: I(v) for k, v in o["whoIcon"].items()}, "icons": o["icons"], "quick": bool(o.get("quick"))}
+
+
+def dumps(D, check=None):
+    raw = json.dumps(encode(D, check), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return gzip.compress(raw, 9, mtime=0)
+
+
+def load(path):
+    return json.loads(gzip.decompress(pathlib.Path(path).read_bytes()).decode("utf-8"))
+
+
+def save(session, meta, out_dir):
+    """build the stats of one playback and write <out_dir>/<replay>.hsd"""
+    import make_donut as MD
+    D = MD.build(session, meta)
+    same, text, en = MD.check(session, meta)
+    out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(dumps(D, [same, text, en]))
+    return out
+
+
+def save_quick(replay, out_dir):
+    """quick stats from the replay file alone (no playback): <out_dir>/<replay> (간이).hsd"""
+    import make_donut as MD
+    meta, _, note = MD.quick_meta(replay)
+    D = MD.build(None, meta)
+    out = pathlib.Path(out_dir) / f"{D['replay']} (간이).hsd"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(dumps(D, [None, "간이 통계 — 리플레이 파일만으로 만든 값(기록 점수·킬/죽음·레벨·특성). 기술별·대상별 나눔과 "
+                                   "시간 범위의 피해·치유는 [통계 만들기]로 재생해서 만든 자세한 통계에서 볼 수 있습니다" + note[0],
+                                   "Quick stats — from the replay file alone (recorded scores, kills / deaths, levels, talents). The split by "
+                                   "skill and target and damage / healing over a time range need the detailed stats ([Make stats], played through)" + note[1]]))
+    return out
+
+
+# --- viewer page
+LOADER = r"""<style>
+#loadbar{display:flex;gap:8px;align-items:center;margin:-6px 0 10px;font-size:13px;color:var(--text-secondary)}
+#loadbar select{font:inherit;background:var(--surface-2);color:var(--text-primary);border:1px solid var(--grid);border-radius:6px;padding:4px 6px;max-width:520px}
+#empty{margin:40px auto;max-width:640px;text-align:center;border:2px dashed var(--grid);border-radius:12px;padding:40px;color:var(--text-secondary);font-size:15px;line-height:1.8}
+body.drag #empty,body.drag .viz-root{outline:3px dashed #ffd27a;outline-offset:-6px}
+@media (max-width:760px){#loadbar{flex-wrap:wrap;margin:0 0 10px}#loadbar select{max-width:100%;flex:1 1 100%}#hint{display:none}#empty{margin:20px 0;padding:20px}}
+</style>
+<script>
+const ICON_BASE=new URLSearchParams(location.search).get("icons")||"__ICON_BASE__";
+const WHY0=__WHY__,WHYE0=__WHYE__;
+function decodeHsd(o){
+ if(o.v!==1)throw new Error(tr("이 보기 화면이 모르는 파일 형식(v"+o.v+")입니다. 보기 화면을 새로 받아 주세요","Unknown file format (v"+o.v+"): get the latest viewer"));
+ const I=o.icons,ic=i=>i>=0?I[i]:null,rows=(f,c)=>{const r=[];for(let i=0;i<f.length;i+=4)r.push(f.slice(i,i+4));if(c)r.forEach((x,j)=>x.push(c[j]));return r};
+ const d={replay:o.replay,gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,whoIcon:{}};
+ for(const k in o.whoIcon)d.whoIcon[k]=ic(o.whoIcon[k]);
+ d.sk=o.sk.map(([n,t,ob,u,i,id,e])=>({n,e,t:!!t,o:!!ob,u:u||null,i:ic(i),id}));
+ d.heroes=o.heroes.map(h=>{const x=Object.assign({},h);x.icon=ic(h.icon);x.m={};
+  for(const k in h.m){const v=Object.assign({},h.m[k]);v.rows=rows(v.r,v.c);delete v.r;delete v.c;x.m[k]=v}
+  x.deaths=h.deaths.map(z=>{const v=Object.assign({},z);v.rows=rows(v.r,v.c);delete v.r;delete v.c;return v});
+  x.talents=h.talents.map(([lv,loop,id,name,i,ne])=>({lv,loop,id,name,ne,icon:ic(i)}));return x});
+ d.icons=new Proxy({},{get:(_,k)=>typeof k==="string"&&k&&!k.startsWith("__")?ICON_BASE+k:undefined});
+ return d}
+async function openBytes(buf){
+ let b=new Uint8Array(buf);
+ if(b[0]===0x1f&&b[1]===0x8b){const s=new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"));b=new Uint8Array(await new Response(s).arrayBuffer())}
+ D=decodeHsd(JSON.parse(new TextDecoder().decode(b)));
+ gameHead();
+ document.getElementById("empty").style.display="none";document.querySelector(".wrap").style.display="";
+ start()}
+function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");
+ const c=D.check||[null,""],mark=c[0]===true?"✔":c[0]===false?"⚠":"?",txt=LANG==="en"&&c[2]?c[2]:c[1];
+ document.getElementById("checkbox").innerHTML=txt?`<div class="check"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt)}
+// the loader's own words, again on a language switch
+function loaderLang(){const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};
+ t("pick","경기 파일 열기 (.hsd)","Open game file (.hsd)");t("hint","파일을 이 창에 끌어다 놓아도 됩니다","or drop a file on this window");
+ const em=document.getElementById("empty");if(em)em.innerHTML=tr("경기 파일(<b>.hsd</b>)을 이 창에 끌어다 놓거나 위의 <b>경기 파일 열기</b>를 누르세요.<br>파일은 리플레이 도넛 통계 프로그램이 만듭니다.","Drop a game file (<b>.hsd</b>) on this window or press <b>Open game file</b> above.<br>The files are made by the Replay Donut Stats program.");
+ const o=document.querySelector("#list option[value='']");if(o)o.textContent=tr("내 경기 목록…","My games…");
+ if(D)gameHead();else document.getElementById("title").textContent=tr("리플레이 도넛 통계","Replay Donut Stats")}
+async function openUrl(u){try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);await openBytes(await r.arrayBuffer())}catch(e){alert(tr("파일을 열지 못했습니다: ","Could not open the file: ")+e.message)}}
+function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일을 열지 못했습니다: ","Could not open the file: ")+e.message))}
+(function(){
+ const root=document.querySelector(".viz-root"),bar=document.createElement("div");bar.id="loadbar";
+ bar.innerHTML='<button id="pick">경기 파일 열기 (.hsd)</button><input type="file" id="fileIn" hidden><select id="list" hidden></select><span id="hint">파일을 이 창에 끌어다 놓아도 됩니다</span>';
+ root.insertBefore(bar,root.firstChild);
+ const em=document.createElement("div");em.id="empty";em.innerHTML="경기 파일(<b>.hsd</b>)을 이 창에 끌어다 놓거나 위의 <b>경기 파일 열기</b>를 누르세요.<br>파일은 리플레이 도넛 통계 프로그램이 만듭니다.";
+ document.querySelector(".wrap").before(em);
+ if(!D)document.querySelector(".wrap").style.display="none";
+ loaderLang();
+ const fi=document.getElementById("fileIn");if(!matchMedia("(pointer:coarse)").matches)fi.accept=".hsd";   // phones grey out an unknown extensiondocument.getElementById("pick").onclick=()=>fi.click();fi.onchange=()=>fi.files[0]&&openFile(fi.files[0]);
+ addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("drag")});
+ addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("drag")});
+ addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("drag");const f=e.dataTransfer.files[0];if(f)openFile(f)});
+ const q=new URLSearchParams(location.search);
+ // served by the program: the results folder's list, newest first
+ fetch("list.json").then(r=>r.ok?r.json():null).then(L=>{if(!L||!L.length)return;const s=document.getElementById("list");s.hidden=false;
+  s.innerHTML='<option value="">'+tr("내 경기 목록…","My games…")+'</option>'+L.map(x=>`<option value="${encodeURIComponent(x.name)}">${x.date}  ${x.name.replace(/\.hsd$/,"")}</option>`).join("");
+  s.onchange=()=>{if(s.value)openUrl("files/"+s.value)}}).catch(()=>{});
+ if(q.get("f"))openUrl(q.get("f"));
+})();
+</script>"""
+
+
+def viewer_html():
+    import make_donut as MD
+    why = {k: {"t": t, "why": w, "how": h} for k, (t, w, h) in MD.WHY.items()}
+    return (MD.PAGE.replace("__TITLE__", "리플레이 도넛 통계").replace("__CHECK__", "").replace("__DATA__", "null")
+            .replace("__LOADER__", LOADER.replace("__ICON_BASE__", ICON_BASE)
+                     .replace("__WHY__", json.dumps(why, ensure_ascii=False))
+                     .replace("__WHYE__", json.dumps({k: {"t": t, "why": w, "how": h} for k, (t, w, h) in MD.WHY_EN.items()}, ensure_ascii=False))))
+
+
+def write_viewer(path):
+    path = pathlib.Path(path)
+    path.write_text(viewer_html(), encoding="utf-8")
+    return path
+
+
+# --- local server: the viewer at /, the results folder's .hsd files at /files/<name>, their list at /list.json
+class _Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, results=None, **k):
+        self.results = results
+        super().__init__(*a, directory=str(results), **k)
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        path = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
+        if path in ("/", "/index.html"):
+            return self._send(viewer_html().encode("utf-8"), "text/html; charset=utf-8")
+        if path == "/list.json":
+            import time
+            files = sorted(self.results.glob("*.hsd"), key=lambda f: -f.stat().st_mtime)
+            L = [{"name": f.name, "date": time.strftime("%m-%d %H:%M", time.localtime(f.stat().st_mtime))} for f in files]
+            return self._send(json.dumps(L, ensure_ascii=False).encode("utf-8"), "application/json")
+        if path.startswith("/files/"):
+            f = (self.results / path[7:]).resolve()
+            if f.parent == self.results.resolve() and f.suffix == ".hsd" and f.exists():
+                return self._send(f.read_bytes(), "application/octet-stream")
+        self.send_error(404)
+
+    def _send(self, body, ctype):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def serve(results, port=0):
+    """start the viewer server on 127.0.0.1 (a free port) in the background; returns its base url"""
+    results = pathlib.Path(results)
+    results.mkdir(parents=True, exist_ok=True)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), functools.partial(_Handler, results=results))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{srv.server_address[1]}/"
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1] == "viewer":
+        print(write_viewer(sys.argv[2]))
+    elif sys.argv[1] == "serve":
+        import time
+        print(serve(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 0))
+        while True:
+            time.sleep(3600)
+    else:                                     # save <session> <meta> <out_dir>
+        print(save(*sys.argv[2:5]))

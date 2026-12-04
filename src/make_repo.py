@@ -1,0 +1,57 @@
+# Copies what the public repository holds (SIN0NIS/hots-scrap-replay-stats) into its folder, next to this project:
+#   python make_repo.py
+# src/    the program (the same files make_dist.py packs) + make_pack / make_dist / make_repo
+# viewer/ the viewer page (index.html), written fresh by hsd.write_viewer
+# Not copied: results (.hsd hold players' names), replays, catalog_cal (calibration data), packs (Blizzard's game
+# data: the program downloads them), build folders. README / docs / .gitignore in the repo are kept as they are.
+import shutil, pathlib, sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import make_dist as MD      # noqa: E402  (its SOURCES / FROM_VIEWER lists)
+
+REPO = HERE.parents[1] / "hots-scrap-replay-stats"
+TOOLS = ["make_pack.py", "make_dist.py", "make_repo.py"]
+
+
+def main():
+    src = REPO / "src"
+    if src.exists():
+        shutil.rmtree(src)
+    for rel in MD.SOURCES + TOOLS:
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(HERE / rel, src / rel)
+    for rel in MD.FROM_VIEWER:
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(MD.VIEWER / rel, src / rel)
+    lic = src / "vendor" / "LICENSE-heroprotocol.txt"
+    lic.write_text(HEROPROTOCOL_MIT, encoding="utf-8")
+    import hsd
+    (REPO / "viewer").mkdir(parents=True, exist_ok=True)
+    hsd.write_viewer(REPO / "viewer" / "index.html")
+    n = sum(1 for f in REPO.rglob("*") if f.is_file() and ".git" not in f.parts)
+    print(REPO, n, "files")
+
+
+HEROPROTOCOL_MIT = """heroprotocol (vendor/protocol91756.py, vendor/decoders.py) - https://github.com/Blizzard/heroprotocol
+
+The MIT License (MIT)
+
+Copyright (c) 2015-2021 Blizzard Entertainment
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+"""
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,123 @@
+# Builds the shipped program: 배포/dist/HotSDonut/HotSDonut.exe (PyInstaller, one folder) + the viewer page.
+#   python make_dist.py            (packs/<build>.pack.gz must exist: make_pack.py <build>)
+# Only the files the pack-mode pipeline needs are staged (no game extraction, no calibration tools); the replay
+# writer comes from the published camera tool (hots_replay_view/tools: convert_replay, mpqwrite, StormLib.dll).
+import sys, shutil, pathlib, subprocess
+
+HERE = pathlib.Path(__file__).resolve().parent
+VIEWER = HERE if (HERE / "mpqwrite.py").exists() else HERE.parents[1] / "hots_replay_view" / "tools"   # repo: alongside
+OUT = HERE.parent / "배포"
+STAGE = OUT / "stage"
+NAME = "HotSDonut"
+
+SOURCES = ["donut_app.py", "gamedata.py", "effect_history.py", "hsd.py", "make_donut.py", "cc_table.py",
+           "replay_analyze.py", "timeline.py", "stats.py", "stats_check.py", "stats_replay.py", "effect_buttons.py",
+           "make_view.py", "icons.py", "versioned.py", "hero_portraits.json", "vendor/mpyq.py", "vendor/protocol91756.py", "vendor/decoders.py"]
+FROM_VIEWER = ["convert_replay.py", "mpqwrite.py", "vendor/StormLib.dll", "vendor/LICENSE-StormLib.txt",
+               "vendor/LICENSE-mpyq.txt"]
+README = """리플레이 도넛 통계 (HotSDonut)
+
+1. 히오스를 켜고 로그인합니다.
+2. HotSDonut.exe 를 실행해 리플레이를 고르고 [통계 만들기]를 누릅니다.
+3. 게임에서 통계용 사본이 열리면 배속(x8)을 올려 끝까지 재생합니다.
+4. 끝나면 결과 화면이 브라우저로 열리고, "통계 결과" 폴더에 <경기>.hsd 파일이 남습니다.
+
+- 원본 리플레이는 건드리지 않습니다(옆에 "(통계-full)" 사본이 생김). 게임의 Maps 폴더에 통계용 맵 사본이 생깁니다.
+- [간이 통계 (재생 없이)]: 게임 없이 리플레이 파일만 읽어 몇 초 만에 점수·레벨·특성·킬/죽음(기술별 나눔 없음).
+- 언어: 시작할 때 고름("다음부터 이 언어로만 시작" 을 체크하면 묻지 않음). [언어 / Language] 버튼으로 언제든 바꿈.
+- .hsd 파일은 경기당 수십 KB 입니다. 보기 화면(도넛 통계 보기.html)에 끌어다 놓으면 다른 PC 에서도 열립니다.
+- 새 패치: 프로그램을 새로 받을 필요 없음. [통계 만들기]를 누르면 그 패치 자료(약 0.8MB)를 hotscrap.com 에서 저절로 받아 옵니다
+  (%LOCALAPPDATA%\\SinonisReplay\\packs 에 저장). 자료가 아직 안 올라왔으면 [간이 통계]만 됩니다. 인터넷이 안 되면 받은 <빌드>.pack.gz 를
+  exe 옆 packs 폴더에 넣어도 됩니다.
+- 칼바람 나락·난투 리플레이는 간이 통계만 됩니다.
+- 비공식 도구입니다. 게임 파일·메모리는 건드리지 않고, 리플레이 사본과 게임이 스스로 쓰는 임시 저장 파일만 읽습니다.
+"""
+README_EN = """Replay Donut Stats (HotSDonut)
+
+1. Start Heroes of the Storm and log in.
+2. Run HotSDonut.exe, pick a replay and press [Make stats].
+3. When the game opens the stats copy, speed it up (x8) and play it to the end.
+4. The result opens in your browser; a <game>.hsd file is left in the "통계 결과" (results) folder.
+
+[Quick stats (no playback)] reads the replay file alone, in seconds and without the game: scores, levels,
+talents, kills / deaths (no split by skill or target).
+
+- The original replay is not touched (a "(통계-full)" copy appears next to it); a stats copy of the map is put in
+  the game's Maps folder.
+- A .hsd file is a few tens of KB. Drop it on the viewer page (도넛 통계 보기.html) to open it on another PC.
+- Language: chosen at start ("Always start in this language" skips the question); change it any time with the
+  [언어 / Language] button. The viewer page has its own 한국어 / English button.
+- New patch: no new program needed. [Make stats] downloads that patch's data (about 0.8 MB) from hotscrap.com by
+  itself (saved in %LOCALAPPDATA%\\SinonisReplay\\packs). Until it is out, only quick stats work. Offline, a
+  <build>.pack.gz can be put in a "packs" folder next to the exe. Quick stats work for any patch.
+- ARAM / brawl replays: quick stats only.
+- Unofficial tool. It does not touch game files or memory; it reads only the replay copy and the save files the
+  game writes by itself.
+"""
+
+
+def stage():
+    if STAGE.exists():                            # empty it (the folder itself may be some shell's cwd)
+        for x in STAGE.iterdir():
+            shutil.rmtree(x) if x.is_dir() else x.unlink()
+    for rel in SOURCES:
+        (STAGE / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(HERE / rel, STAGE / rel)
+    for rel in FROM_VIEWER:                       # the viewer's versions win (stats_replay imports these)
+        (STAGE / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(VIEWER / rel, STAGE / rel)
+    (STAGE / "packs").mkdir(parents=True)
+    packs = sorted((HERE / "packs").glob("*.pack.gz"))
+    if not packs:          # still works: the program downloads the pack of each patch it meets (gamedata.fetch)
+        print("note: no packs built in (python make_pack.py <build>); the exe will download them")
+    for p in packs:
+        shutil.copyfile(p, STAGE / "packs" / p.name)
+    return packs
+
+
+KEEP = {"통계 결과"}                                # the user's results live next to the exe: never touched
+
+
+def running():
+    out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {NAME}.exe"], capture_output=True, text=True, errors="ignore").stdout
+    return f"{NAME}.exe" in out
+
+
+def build():
+    if running():
+        raise SystemExit(f"{NAME}.exe 가 실행 중: 닫고 다시 (실행 중엔 파일이 잠겨 반쯤 지워짐)")
+    packs = stage()
+    sep = ";"
+    args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir", "--name", NAME,
+            "--distpath", str(OUT / "build_dist"), "--workpath", str(OUT / "build"), "--specpath", str(OUT),
+            "--paths", str(STAGE), "--paths", str(STAGE / "vendor"),
+            *(["--add-data", f"{STAGE / 'packs'}{sep}packs"] if packs else []),
+            "--add-data", f"{STAGE / 'hero_portraits.json'}{sep}.",
+            "--add-data", f"{STAGE / 'vendor' / 'StormLib.dll'}{sep}vendor",
+            "--add-data", f"{STAGE / 'vendor' / 'LICENSE-StormLib.txt'}{sep}vendor",
+            "--add-data", f"{STAGE / 'vendor' / 'LICENSE-mpyq.txt'}{sep}vendor",
+            "--exclude-module", "numpy", "--exclude-module", "PIL", "--exclude-module", "calib",
+            "--exclude-module", "catalog_order", "--exclude-module", "allfx_decode",
+            "--hidden-import", "hsd", "--hidden-import", "make_donut", "--hidden-import", "stats_replay",
+            str(STAGE / "donut_app.py")]
+    subprocess.run(args, check=True, cwd=str(STAGE))
+    new, app = OUT / "build_dist" / NAME, OUT / "dist" / NAME       # built aside, then swapped in keeping KEEP
+    app.mkdir(parents=True, exist_ok=True)
+    for x in app.iterdir():
+        if x.name not in KEEP:
+            shutil.rmtree(x) if x.is_dir() else x.unlink()
+    for x in new.iterdir():
+        shutil.move(str(x), str(app / x.name))
+    new.rmdir()
+    sys.path.insert(0, str(HERE))
+    import hsd
+    hsd.write_viewer(app / "도넛 통계 보기.html")
+    (app / "읽어보기.txt").write_text(README, encoding="utf-8-sig")
+    (app / "README (English).txt").write_text(README_EN, encoding="utf-8-sig")
+    size = sum(f.stat().st_size for f in app.rglob("*") if f.is_file())
+    print(app, f"{size // 1024 // 1024} MB", "packs:", [p.name for p in packs])
+    return app
+
+
+if __name__ == "__main__":
+    build()

@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>리플레이 도넛 통계</title>
+<style>
+.viz-root{color-scheme:dark;--surface-1:#14122b;--surface-2:#221f44;--text-primary:#eef0ff;--text-secondary:#a3a6cf;--grid:#3a3768;
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--muted:#6b6b8b;
+--blue:#1b3a6e;--blue2:#21457f;--red:#5a1a3a;--red2:#6a2045;--blueline:#38b6ff;--redline:#ff4d7a}
+body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b20}
+#zoom{position:fixed;right:10px;top:8px;z-index:5;display:flex;gap:4px;align-items:center;font-size:12px;color:var(--text-secondary)}#zoom button{padding:2px 9px}
+.viz-root{background:radial-gradient(ellipse at top,#2a1f5c 0,#14122b 60%);color:var(--text-primary);min-height:100vh;padding:18px 22px;box-sizing:border-box}
+.board{border-collapse:separate;border-spacing:0 3px;font-size:15px}
+.board th{color:var(--text-secondary);font-weight:400;font-size:12px;padding:4px 8px;text-align:right}
+.board th:nth-child(-n+2){text-align:left}
+.board td{padding:4px 7px;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+.board tr.hr.t0 td{background:var(--blue)}.board tr.hr.t1 td{background:var(--red)}
+.board tr.hr.t0:hover td{background:var(--blue2)}.board tr.hr.t1:hover td{background:var(--red2)}
+.board tr.hr td:first-child{border-left:4px solid var(--blueline);padding:0;width:66px}
+.board tr.hr.t1 td:first-child{border-left-color:var(--redline)}
+.board td.who{text-align:left;font-weight:700}
+.board td.who small{display:block;font-size:12px;font-weight:400;color:#8fd0ff}
+.board tr.t1 td.who small{color:#ffadc4}
+.board .por{width:66px;height:52px;object-fit:cover;display:block}
+.board td.top{color:#fff;text-shadow:0 0 8px #8ad}
+.board td.dash{color:var(--text-secondary);font-weight:400}
+.board tr.open td{background:var(--surface-2);text-align:left;padding:14px 18px;font-weight:400;font-size:13px}
+.board .tog{font-size:12px;padding:4px 10px;white-space:nowrap}
+.tabs{display:flex;gap:6px;margin:0 0 8px}.tabs button{font-size:14px;padding:6px 22px;background:#1d1a45;border-color:#4a46a0}.tabs button.on{background:#3b3590;border-color:#9b95ff}
+.board th.tc,.board td.tc{text-align:center;width:96px}.board td.tc small{display:block;font-size:11px;font-weight:400;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
+.board img.tal{width:36px;height:36px;border-radius:4px;display:block;margin:0 auto 2px}
+.board th.tl,.board td.tl{text-align:left}.chip{font-size:13px;padding:3px 10px;margin:2px 4px 2px 0;font-variant-numeric:tabular-nums}.chip.on{background:#ffd27a;color:#000;border-color:#ffd27a}
+.teams{display:flex;align-items:center;gap:30px;margin:4px 0 12px;font-size:15px}
+.teams b{font-size:30px}.teams .t0{color:var(--blueline)}.teams .t1{color:var(--redline)}
+h1{font-size:18px;margin:0 0 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.team{font-size:12px;color:var(--text-secondary);width:44px}
+button{font:inherit;font-size:13px;border:1px solid var(--grid);background:var(--surface-2);color:var(--text-primary);border-radius:6px;padding:5px 10px;cursor:pointer}
+button.on{border-color:var(--text-primary);font-weight:700}
+.sub button{font-size:12px;padding:3px 8px}
+.main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;margin-top:4px;flex:1;min-height:0}
+.pane{display:flex;flex-direction:column;min-height:0}
+.pane .legend{flex:1;overflow:auto;min-height:60px;margin-top:2px}
+.pane.side .detail{flex:1;overflow:auto;min-height:60px;max-width:none;min-width:0;border-top:1px solid var(--grid);padding-top:4px}
+.rng input,.rng select{font:inherit;font-size:12px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--grid);border-radius:4px;padding:2px 4px;width:52px}
+.rng .lbl{font-size:12px;color:var(--text-secondary)}.rng .now{font-size:12px;color:#ffd27a;margin-left:6px}
+#tl{flex:1;min-width:300px;height:66px;user-select:none}#tl svg{display:block;cursor:crosshair}
+#tl text{font-size:11px;fill:var(--text-secondary)}#tl .lv{font-size:11px;font-weight:700;fill:var(--text-primary)}
+.toprow{display:flex;align-items:center;gap:30px;margin:0 0 8px}.toprow .teams,.toprow .tabs{margin:0}
+.wrap{display:flex;flex-wrap:nowrap;gap:18px;align-items:flex-start}
+.left{flex:none}
+#panel{flex:1;min-width:0;position:sticky;top:8px;height:calc(100vh - 16px);display:flex;flex-direction:column;overflow:hidden;background:var(--surface-2);border:1px solid var(--grid);border-radius:8px;padding:12px 16px;box-sizing:border-box}
+.phead{display:flex;align-items:center;gap:8px;font-size:16px;margin-bottom:6px}
+#panel .row{margin-bottom:4px;flex-wrap:wrap;row-gap:4px}#panel button{white-space:nowrap}#panel .row .row{margin:0}.phead .x{margin-left:auto}
+.board tr.hr.cur td{box-shadow:inset 0 2px 0 #ffd27a,inset 0 -2px 0 #ffd27a}
+.pane .legend{max-width:none}
+.legend div.hov{background:var(--surface-1)}
+.board th.ex,.board td.ex{background-clip:padding-box}
+.board tr.hr td.ex1{border-left:2px solid var(--grid)}
+.board th.exh{color:#ffd27a}
+.pane h2,.detail h2{font-size:14px;margin:2px 0 4px}
+.donut{position:relative}
+.center{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+.center b{font-size:24px}.center span{font-size:12px;color:var(--text-secondary);max-width:150px}
+.legend{margin-top:8px;font-size:13px}
+.legend div{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:4px;cursor:pointer}
+.legend div.sel{background:var(--surface-2);font-weight:700}
+.sw{width:10px;height:10px;border-radius:2px;flex:none}
+.legend .v{margin-left:auto;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
+.detail{flex:1;min-width:360px;max-width:560px}
+.bar{display:grid;grid-template-columns:230px 1fr 100px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.bar .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center}
+.bar .tr{height:12px}
+.bar .f{height:12px;border-radius:0 4px 4px 0}
+.bar .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary)}
+.ic{width:26px;height:26px;border-radius:4px;vertical-align:middle;margin-right:6px;flex:none;object-fit:cover}
+button .ic{width:24px;height:24px;margin:-3px 6px -3px -4px}
+.check{font-size:13px;margin:-4px 0 12px;padding:6px 10px;border-radius:6px;background:var(--surface-2);display:inline-block}
+.check b{margin-right:6px}
+.tag.obj{border-color:#ffd27a;color:#ffd27a;background:#ffd27a22}
+.tag{font-size:11px;border:1px solid var(--text-secondary);color:var(--text-secondary);border-radius:3px;padding:0 3px;margin-left:4px}
+.mnote{font-size:12px;color:var(--text-secondary);margin:0 0 2px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note{font-size:12px;color:var(--text-secondary);margin-top:18px;max-width:900px;line-height:1.5}
+#tip{position:fixed;pointer-events:none;background:var(--surface-2);border:1px solid var(--grid);color:var(--text-primary);font-size:12px;padding:6px 8px;border-radius:6px;display:none}
+.tag.unc{border-color:#c9b8ff;color:#c9b8ff;cursor:help}.tag.unc:hover{background:#c9b8ff33}
+.sw.unc,.bar .f.unc{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.55) 0 2px,transparent 2px 5px)}
+.mest{font-size:11px;padding:1px 6px;margin-right:6px;border-color:#c9b8ff;color:#c9b8ff;cursor:help}
+#why{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:9}
+#why[hidden]{display:none}
+#why .box{background:var(--surface-2);border:1px solid #c9b8ff;border-radius:8px;padding:14px 18px;max-width:560px;font-size:13px;line-height:1.6;position:relative}
+#why h3{margin:0 0 8px;font-size:15px;color:#c9b8ff}#why .wl{font-size:12px;color:var(--text-secondary);margin-top:6px}#why p{margin:2px 0 6px}
+#why .x{position:absolute;right:10px;top:10px;font-size:12px;padding:2px 8px}
+path.slice{cursor:pointer;stroke:var(--surface-1);stroke-width:2}
+.board .pick{font-size:13px;padding:3px 7px;margin-left:4px}.board .pick.on{background:#ffd27a;color:#000;border-color:#ffd27a}
+.board tr.hr.pk td{box-shadow:inset 0 2px 0 #ffd27a88,inset 0 -2px 0 #ffd27a88}
+#cmpbar{margin:0 0 4px}#cmpbar .lbl{font-size:12px;color:var(--text-secondary)}
+#cmp{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.vs{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:13px}
+.vs b{font-size:18px;font-variant-numeric:tabular-nums}.vs .t0{color:var(--blueline)}.vs .t1{color:var(--redline);text-align:right}
+.vs .track{display:flex;height:14px;border-radius:4px;overflow:hidden;gap:2px;background:var(--surface-1)}
+.vs .who{font-size:11px;color:var(--text-secondary);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;min-height:0}
+.cside{display:flex;flex-direction:column;min-height:0;min-width:0;border-top:3px solid var(--blueline);padding-top:4px}
+.cside.t1{border-top-color:var(--redline)}.cside h2{font-size:14px;margin:2px 0 4px}
+.cside .legend{flex:1;overflow:auto;min-height:60px}.cside .empty{color:var(--text-secondary);font-size:13px;padding:30px 0}
+/* phone / narrow window: one column, the board scrolls sideways under a fixed hero column, the panel opens full screen */
+@media (max-width:760px){
+.viz-root{padding:10px 10px 40px}
+#zoom{position:static;flex-wrap:wrap;justify-content:flex-end;margin:0 0 8px}
+h1{font-size:16px}.check{display:block}
+.toprow{flex-wrap:wrap;gap:10px}.teams{gap:14px;flex-wrap:wrap;font-size:13px}.teams b{font-size:22px}
+.tabs button{padding:6px 12px}
+#tl{min-width:0;flex:1 1 100%;width:100%}
+.wrap{display:block}
+.left{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+.board td{font-size:13px;padding:3px 5px}.board th{padding:3px 5px;white-space:nowrap}
+.board .por{width:40px;height:34px}
+.board tr.hr td:first-child{width:40px;position:sticky;left:0;z-index:1}
+.board td.who{position:sticky;left:44px;z-index:1;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board th:nth-child(-n+2){position:sticky;left:0;z-index:1;background:#1d1940}.board th:nth-child(2){left:44px}
+#panel{position:fixed;inset:0;z-index:8;height:auto;border:0;border-radius:0;overflow-y:auto;padding:10px 12px;display:block}
+.main{display:block;overflow:visible!important}#cmpbar{position:sticky;left:0}
+.pane .legend,.pane.side .detail,.cside .legend{flex:none;overflow:visible}
+.pane{margin-bottom:14px}
+.detail{min-width:0}
+.bar{grid-template-columns:minmax(0,130px) 1fr 76px}
+.mnote{white-space:normal}
+.phead{flex-wrap:wrap;font-size:14px}.phead b{white-space:nowrap}
+#cmp{display:block}.cgrid{display:block;overflow:visible!important}.cside{margin-bottom:16px}
+.vs .who{max-width:110px}
+#why .box{margin:12px;max-height:85vh;overflow:auto}
+.note{margin-top:12px}
+}
+</style></head>
+<body><div class="viz-root">
+<div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button></div>
+<h1 id="title">리플레이 도넛 통계</h1>
+<div id="checkbox"></div>
+<div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl"></div></div>
+<div class="row sub rng" id="range"></div>
+<div class="wrap"><div class="left"><div class="row sub" id="cmpbar"></div><table class="board" id="board"></table></div>
+<div id="panel" style="display:none"><div class="phead" id="phead"></div>
+<div class="row"><div class="row" id="metrics"></div><div class="row sub" id="dims"></div></div>
+<div class="mnote" id="mnote"></div>
+<div class="main">
+ <div class="pane big"><h2 id="t1"></h2><div class="donut" id="d1"></div><div class="legend" id="l1"></div></div>
+ <div class="pane side"><h2 id="t2"></h2><div class="donut" id="d2"></div><div class="legend" id="l2" hidden></div><div class="detail" id="detail"></div></div>
+</div><div id="cmp" style="display:none"></div></div></div>
+<div class="note" id="note">엔진의 효과 기록(죽은 원인 화면의 원본)을 경기 전체로 늘려 모은 값. 왼쪽 도넛 조각을 누르면 가운데 도넛이 그 조각을 반대 기준(기술↔대상)으로 나누고,
+가운데 조각을 누르면 오른쪽에 그 둘이 겹친 기록이 나옴. "평타 추가분 (추정)" = 영웅 기본 공격력(레벨 성장 포함)을 넘은 몫: 특성·버프·치명타 등을 합친 추정치.
+"특성" 표시는 그 피해를 시작한 것이 특성일 때. 기술 이름은 번호→이름 보정표로 붙였고 일부는 빗나갈 수 있음(영문 그대로 보이는 것).</div>
+<div id="tip"></div>
+<div id="why" hidden><div class="box"><button class="x" id="wx">닫기 ✕</button><h3 id="wt"></h3><div class="wl" id="wl1">왜 확실하지 않나</div><p id="ww"></p><div class="wl" id="wl2">어떻게 추산했나</div><p id="wh"></p></div></div>
+</div>
+<script>
+let D=null;
+// language: ?lang= (the program passes its own), else the last choice, else the browser's; the data carries both
+let LANG=(()=>{const q=new URLSearchParams(location.search).get("lang");let s=null;try{s=localStorage.getItem("donut.lang")}catch(e){}
+ if(q==="ko"||q==="en"){try{localStorage.setItem("donut.lang",q)}catch(e){}return q}return s||((navigator.language||"ko").startsWith("ko")?"ko":"en")})();
+const tr=(k,e)=>LANG==="en"?e:k,hn=h=>LANG==="en"&&h.ne?h.ne:h.name,TN=i=>i?tr("빨강팀","Red team"):tr("파랑팀","Blue team"),TS=i=>i?tr("빨강","Red"):tr("파랑","Blue");
+const by=x=>LANG==="en"?"by "+x:x+"별",By=x=>LANG==="en"?"By "+x:x+"별",OFW=p=>tr("전체의 "+p,p+" of whole"),WHYD=()=>LANG==="en"&&D.whyE?D.whyE:D.why;
+const NOTE=m=>LANG==="en"&&m.ne?m.ne:m.note,KL=d=>LANG==="en"&&d.ke?d.ke:d.killers,TLN=x=>LANG==="en"&&x.ne?x.ne:x.name;
+const NOTE_KO=document.getElementById("note").innerHTML,NOTE_EN="Values from the engine's effect records (the source of the death recap), kept for the whole game. Clicking a slice of the left donut splits it the other way (skill ↔ target) in the middle donut; clicking a middle slice lists the records where both meet on the right. \"Basic attack bonus (est.)\" = what went past the hero's base attack damage (level growth included): talents, buffs, crits together. \"Talent\" marks damage started by a talent. Skill names come from an effect-number table and a few may be off (shown as raw ids).";
+function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};
+ t("zl","글자","Text");t("z0","기본","Reset");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
+ document.getElementById("langb").textContent=LANG==="en"?"한국어":"English";document.getElementById("note").innerHTML=LANG==="en"?NOTE_EN:NOTE_KO;
+ if(window.loaderLang)loaderLang()}
+const MET=[["hero","영웅 피해","대상","Hero damage","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자가 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","가한 CC","대상","CC dealt","target"]];
+const COLORS=["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"];
+const css=v=>getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
+const WC={};
+function colorsFor(){for(const k in WC)delete WC[k];let wi=0;D.heroes.forEach(h=>{WC[h.name]=COLORS[wi++%8]});
+ ["자신","돌격병·건물","용병·중립","기타","적 영웅"].forEach(n=>WC[n]="--muted")}
+const WCAT={"건물":"--s4","돌격병":"--s1","용병":"--s6","소환수":"--s7","기타 (전장 오브젝트 등)":"--s5"};
+let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,keepH:null};
+const fmt=n=>n.toLocaleString("ko-KR");
+const img=k=>k&&D.icons[k]?`<img class="ic" src="${D.icons[k]}" alt="">`:"";
+const tip=document.getElementById("tip");
+function showTip(e,t){const z=zf();tip.style.display="block";tip.innerHTML=t;const w=tip.offsetWidth,h=tip.offsetHeight,W=innerWidth/z,H=innerHeight/z;
+ let x=e.clientX/z+12,y=e.clientY/z+12;if(x+w>W-4)x=Math.max(4,e.clientX/z-w-12);if(y+h>H-4)y=Math.max(4,e.clientY/z-h-12);tip.style.left=x+"px";tip.style.top=y+"px"}
+document.addEventListener("touchstart",e=>{if(!(e.target.closest&&e.target.closest("path.slice,.bar")))hideTip()},{passive:true});
+function hideTip(){tip.style.display="none"}
+let Z=1;const zf=()=>{const r=document.querySelector(".viz-root");return r.getBoundingClientRect().width/(r.offsetWidth||1)||1};
+function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.querySelector(".viz-root").style.zoom=Z;document.getElementById("zv").textContent=Math.round(Z*100)+"%";
+ try{localStorage.setItem("donut.zoom",Z)}catch(e){}if(D){board();show()}}
+document.getElementById("zoom").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=+b.dataset.z;setZoom(d?Z+d*0.1:1)};
+try{const z=+localStorage.getItem("donut.zoom");if(z)setTimeout(()=>setZoom(z))}catch(e){}
+const H=()=>D.heroes[cur.h], M=()=>cur.tab==="death"?H().deaths[cur.dj]:H().m[cur.m], MT=()=>{if(cur.tab==="death")return ["d",tr("죽은 원인","Death recap"),tr("때린 쪽","attacker")];const x=MET.find(x=>x[0]===cur.m);return [x[0],tr(x[1],x[3]),tr(x[2],x[4])]},
+ CMP=()=>cur.tab==="stat"&&cur.view==="cmp"&&cur.sel.size>0, unit=()=>{if(VM()==="n")return tr("회"," hits");const m=CMP()?D.heroes[0].m[cur.m]:M();return m.unit?" "+(m.unit==="초"?tr("초","s"):m.unit):""};
+// dim 0 = skill, 1 = other side
+function name(dim,k){if(dim===0)return LANG==="en"&&D.sk[k].e?D.sk[k].e:D.sk[k].n;if(dim===2)return hn(D.heroes[k]);return LANG==="en"&&D.whoE?D.whoE[k]:D.who[k]}
+function icon(dim,k){if(dim===0)return D.sk[k].i;if(dim===2)return D.heroes[k].icon;const n=D.who[k];return D.whoIcon[n]||(n==="자신"&&!CMP()&&cur.h!==null?H().icon:null)}
+function color(dim,k,rank){if(dim===2)return css(WC[D.heroes[k].name]||"--muted");if(dim===1){const n=D.who[k];return css(WCAT[n]||WC[n]||"--muted")}return css(COLORS[rank%8])}
+function tag(dim,k){return dim!==0?"":(D.sk[k].t?'<span class="tag">'+tr("특성","Talent")+'</span>':"")+(D.sk[k].o?'<span class="tag obj">'+tr("오브젝트","Objective")+'</span>':"")+
+ (D.sk[k].u?`<span class="tag unc" data-u="${D.sk[k].u}" title="${WHYD()[D.sk[k].u].t} — ${tr("눌러서 근거 보기","click for the basis")}">${tr("추정","est.")} ?</span>`:"")}
+const unc=(dim,k)=>dim===0&&D.sk[k].u?D.sk[k].u:null;
+function showWhy(u){const w=WHYD()[u];if(!w)return;document.getElementById("wt").textContent=w.t;document.getElementById("ww").textContent=w.why;document.getElementById("wh").textContent=w.how;document.getElementById("why").hidden=false}
+document.addEventListener("click",e=>{const q=e.target.closest&&e.target.closest("[data-u]");if(q){e.stopPropagation();e.preventDefault();showWhy(q.dataset.u)}},true);
+document.getElementById("why").onclick=e=>{if(e.target.id==="why"||e.target.classList.contains("x"))document.getElementById("why").hidden=true};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementById("why").hidden=true});
+// time / level range: rows carry a time slot (D.slot seconds); a level range is the selected hero's team's time
+// between reaching the first level and reaching the one after the last
+const mmss=v=>Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0");
+function win(h){const g=cur.rg;h=h||(cur.h!==null?H():null);if(cur.tab==="death"||g.mode==="all"||!h)return null;
+ if(g.mode==="time")return [g.lo*60,g.hi*60];
+ const at=D.teams[h.team].at;return [at[g.lo]??Infinity,at[g.hi+1]??Infinity]}
+function inW(r,w){if(!w)return true;if(r[3]<0)return false;const t=(r[3]+0.5)*D.slot;return t>=w[0]&&t<w[1]}
+function inR(r){return inW(r,win())}
+// value shown: "abs" amounts, "pct" each slice's share, "n" hit counts (rows' 5th value; old / quick files have none)
+const VM=()=>cur.vm==="n"&&!(D&&D._cnt)?"abs":cur.vm,V=r=>VM()==="n"?(r[4]||0):r[2],
+ ps=(v,t)=>t>0?(v/t*100).toFixed(1)+"%":"-",av=v=>fmt(Math.round(v*10)/10)+unit(),
+ tipv=(v,t)=>VM()==="pct"?`${ps(v,t)} · ${av(v)}`:`${av(v)} (${ps(v,t)})`;
+const ALL=[0,Infinity],rel=()=>cur.rel&&cur.rg.mode!=="all",pct=(v,f)=>f>0?(v/f*100).toFixed(v/f<0.1?1:0)+"%":"-";
+// board cell under a window: counts from the death / revive events, amounts from the rows (null = not kept over time)
+const BM={3:"siege",4:"hero",5:"healed",6:"self",8:"merc",9:"taken",10:"cc"};
+function cellv(h,c,w){
+ if(!w)return h.sc[c]||0;
+ const n=a=>a.filter(t=>t>=w[0]&&t<w[1]).length;
+ if(c===0)return n(h.ev.kill);if(c===1)return Math.max(0,n(h.ev.take)-n(h.ev.kill));if(c===2)return n(h.ev.death);
+ if(c===11)return h.ev.dead.reduce((s,[a,b])=>s+Math.max(0,Math.min(b,w[1])-Math.max(a,w[0])),0);
+ if(BM[c])return h.m[BM[c]].rows.reduce((s,r)=>s+(inW(r,w)?r[2]:0),0);
+ return null}
+function rangeUI(){
+ timeline();
+ const el=document.getElementById("range"),g=cur.rg;el.style.display=cur.tab==="stat"?"":"none";if(cur.tab!=="stat")return;
+ const maxLv=Math.max(...D.teams.map(t=>Math.max(...Object.keys(t.at).map(Number)))),endM=Math.ceil(D.end/60);
+ el.innerHTML='<span class="team">'+tr("범위","Range")+'</span>';
+ [["all",tr("전체 경기","Whole game")],["time",tr("시간","Time")],["level",tr("레벨","Level")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(g.mode===k)b.className="on";
+  b.onclick=()=>{g.mode=k;if(k==="time"){g.lo=0;g.hi=Math.min(5,endM)}if(k==="level"){g.lo=1;g.hi=Math.min(4,maxLv)}cur.a=cur.b=null;refresh()};el.appendChild(b)});
+ const set=(lo,hi)=>{g.lo=lo;g.hi=hi;cur.a=cur.b=null;refresh()};
+ if(g.mode==="time"){
+  el.insertAdjacentHTML("beforeend",`<input id="rlo" value="${mmss(g.lo*60)}"><span class="lbl">~</span><input id="rhi" value="${mmss(g.hi*60)}"><span class="lbl">${tr("(분:초)","(m:ss)")}</span>`);
+  [[0,5],[5,10],[10,15],[15,20],[20,endM]].filter(([a])=>a<endM).forEach(([a,b])=>{const x=document.createElement("button");x.textContent=`${a}~${Math.min(b,endM)}${tr("분"," min")}`;if(g.lo===a&&g.hi===Math.min(b,endM))x.className="on";x.onclick=()=>set(a,Math.min(b,endM));el.appendChild(x)});
+ }else if(g.mode==="level"){
+  const opt=v=>Array.from({length:maxLv},(_,i)=>`<option${i+1===v?" selected":""}>${i+1}</option>`).join("");
+  el.insertAdjacentHTML("beforeend",`<select id="rlo">${opt(g.lo)}</select><span class="lbl">${tr("레벨 ~","~")}</span><select id="rhi">${opt(g.hi)}</select><span class="lbl">${tr("레벨","")}</span>`);
+  [[1,3],[4,6],[7,9],[10,12],[13,15],[16,19],[20,maxLv]].filter(([a])=>a<=maxLv).forEach(([a,b])=>{b=Math.min(b,maxLv);const x=document.createElement("button");x.textContent=a===b?`${a}`:`${a}~${b}`;if(g.lo===a&&g.hi===b)x.className="on";x.onclick=()=>set(a,b);el.appendChild(x)});
+ }
+ const lo=el.querySelector("#rlo"),hi=el.querySelector("#rhi");
+ const rd=v=>{if(g.mode!=="time")return +v;const [m,s]=String(v).split(":");return (+m||0)+(+s||0)/60};
+ if(lo){const ch=()=>{let a=rd(lo.value),b=rd(hi.value);if(b<a)[a,b]=[b,a];if(g.mode==="time"&&a===b)b=a+1;set(a,b)};lo.onchange=ch;hi.onchange=ch}
+ const span=w=>w[0]===Infinity?tr("그 레벨에 못 감","level not reached"):mmss(w[0])+" ~ "+(w[1]===Infinity?tr("끝","end"):mmss(w[1]));
+ if(g.mode==="time")el.insertAdjacentHTML("beforeend",`<span class="now">${tr("경기 시계","Game clock")} ${span([g.lo*60,g.hi*60])}</span>`);
+ if(g.mode==="level")el.insertAdjacentHTML("beforeend",`<span class="now">${TN(0)} ${span(win(D.heroes.find(h=>h.team===0)))} · ${TN(1)} ${span(win(D.heroes.find(h=>h.team===1)))} ${tr("(각 영웅은 자기 팀 레벨 기준)","(each hero by their own team's level)")}</span>`);
+ if(D.quick&&g.mode!=="all")el.insertAdjacentHTML("beforeend",'<span class="now" style="color:var(--text-secondary)">'+tr("간이 통계: 범위는 처치·도움·죽음·죽어 있던 시간만 (피해·치유는 경기 끝 점수뿐)","Quick stats: a range covers kills, assists, deaths and time dead only (damage / healing are end-of-game scores)")+'</span>');
+ if(g.mode!=="all"){el.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("표시","Show")+'</span>');
+  [[false,tr("절대값","Absolute")],[true,tr("비율 (범위 / 전체)","Share (range / whole)")]].forEach(([v,l])=>{const b=document.createElement("button");b.textContent=l;if(cur.rel===v)b.className="on";b.onclick=()=>{cur.rel=v;refresh()};el.appendChild(b)})}
+}
+function refresh(){board();show()}
+// what the panel shows on the stats tab: one hero (view "one") or the picked heroes of each team side by side ("cmp")
+function show(){if(cur.tab!=="stat")return;if(CMP())drawCmp();else if(cur.h!==null)draw();save()}
+// the open panel is kept: across tabs, other games (same player, else same hero) and page reloads
+const keyOf=h=>({p:h.player||"",n:h.name,t:h.team});
+function findHero(k){if(!k)return null;let j=k.p?D.heroes.findIndex(h=>h.player===k.p):-1;if(j<0)j=D.heroes.findIndex(h=>h.name===k.n&&h.team===k.t);return j<0?null:j}
+function save(){try{localStorage.setItem("donut.view",JSON.stringify({m:cur.m,dim:cur.dim,cdim:cur.cdim,rel:cur.rel,vm:cur.vm,view:cur.view,
+ h:cur.h!==null&&cur.tab==="stat"?keyOf(H()):null,...selSpec()}))}catch(e){}}
+// a whole team picked is kept as "that team" (another game has other players), single picks by player / hero
+function selSpec(){const full=[0,1].filter(t=>D.heroes.every((h,i)=>h.team!==t||cur.sel.has(i)));
+ return {selTeams:full,sel:[...cur.sel].filter(i=>!full.includes(D.heroes[i].team)).map(i=>keyOf(D.heroes[i]))}}
+function restore(){let s=null;try{s=JSON.parse(localStorage.getItem("donut.view")||"null")}catch(e){}
+ cur.sel=new Set();cur.h=null;cur.keepH=null;cur.view=null;if(!s)return;
+ if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;cur.rel=!!s.rel;if(["abs","pct","n"].includes(s.vm))cur.vm=s.vm;
+ D.heroes.forEach((h,i)=>{if((s.selTeams||[]).includes(h.team))cur.sel.add(i)});(s.sel||[]).forEach(k=>{const j=findHero(k);if(j!==null)cur.sel.add(j)});const j=findHero(s.h);if(j!==null)cur.h=j;
+ cur.view=s.view==="cmp"&&cur.sel.size?"cmp":cur.h!==null?"one":null}
+// level timeline: one time bar per team with the talent tiers marked; drag on it to pick a time range (snaps to a
+// tier mark within 10 px), click a stretch of a team's bar to pick that tier's time
+const TIERS=[1,4,7,10,13,16,20];
+function timeline(){
+ const el=document.getElementById("tl");el.style.visibility=cur.tab==="stat"?"":"hidden";if(cur.tab!=="stat")return;
+ const W=Math.max(300,el.clientWidth),HH=66,L=40,Rp=12,E=Math.max(D.end,...D.teams.flatMap(t=>Object.values(t.at))),X=t=>L+(W-L-Rp)*Math.min(t,E)/E,T=x=>Math.max(0,Math.min(E,(x-L)/(W-L-Rp)*E));
+ const BY=[13,39],BH=12,tc=["--blueline","--redline"];
+ let h=`<svg width="${W}" height="${HH}">`;
+ for(let m=0;m*60<=E;m++){const x=X(m*60);h+=`<line x1="${x}" x2="${x}" y1="${BY[0]}" y2="${BY[1]+BH}" stroke="${css("--grid")}" stroke-width="${m%5?0.5:1}"/>`;if(m%5===0)h+=`<text x="${x}" y="${BY[0]+BH+11}" text-anchor="middle">${m}${tr("분","m")}</text>`}
+ // selection
+ const g=cur.rg;
+ D.teams.forEach((t,i)=>{const hero=D.heroes.find(x=>x.team===i),w=hero&&win(hero);
+  h+=`<text x="${L-6}" y="${BY[i]+10}" text-anchor="end" style="fill:${css(tc[i])}">${TS(i)}</text>`;
+  h+=`<rect class="bar" data-t="${i}" x="${L}" y="${BY[i]}" width="${W-L-Rp}" height="${BH}" rx="3" fill="${css(i?"--red":"--blue")}"/>`;
+  if(w&&w[0]<Infinity)h+=`<rect x="${X(w[0])}" y="${BY[i]-2}" width="${Math.max(2,X(Math.min(w[1],E))-X(w[0]))}" height="${BH+4}" rx="3" fill="#ffd27a55" stroke="#ffd27a" stroke-width="1.5" pointer-events="none"/>`;
+  TIERS.forEach(lv=>{const at=t.at[lv];if(at===undefined)return;const x=X(at),up=i===0;
+   h+=`<line x1="${x}" x2="${x}" y1="${BY[i]-(up?4:0)}" y2="${BY[i]+BH+(up?0:4)}" stroke="${css(tc[i])}" stroke-width="2" pointer-events="none"/>`;
+   h+=`<text class="lv" x="${x}" y="${up?BY[i]-5:BY[i]+BH+13}" text-anchor="middle"><title>${TN(i)} ${tr(lv+"레벨","level "+lv)} ${mmss(at)}</title>${lv}</text>`})});
+ h+=`<rect id="tlsel" y="${BY[0]-3}" height="${BY[1]+BH-BY[0]+6}" fill="#ffffff22" stroke="#fff" stroke-dasharray="3 2" display="none" pointer-events="none"/></svg>`;
+ el.innerHTML=h;
+ const svg=el.querySelector("svg"),sel=el.querySelector("#tlsel"),snaps=[0,E,...D.teams.flatMap(t=>TIERS.map(l=>t.at[l]).filter(v=>v!==undefined))];
+ const snap=x=>{let best=null;snaps.forEach(t=>{const d=Math.abs(X(t)-x);if(d<=10&&(!best||d<best[0]))best=[d,t]});return best?best[1]:T(x)};
+ const px=e=>{const b=svg.getBoundingClientRect();return (e.clientX-b.left)*W/(b.width||W)};
+ let x0=null;
+ svg.onmousedown=e=>{x0=px(e);sel.setAttribute("display","none")};
+ svg.onmousemove=e=>{if(x0===null)return;const a=X(snap(x0)),b=X(snap(px(e)));sel.setAttribute("x",Math.min(a,b));sel.setAttribute("width",Math.abs(b-a));sel.setAttribute("display","")};
+ svg.onmouseup=e=>{if(x0===null)return;const x1=px(e),a0=x0;x0=null;
+  if(Math.abs(x1-a0)<4){const bar=e.target.closest&&e.target.closest("rect.bar");if(!bar)return;const t=D.teams[+bar.dataset.t],tm=T(x1);
+   const pts=TIERS.map(l=>t.at[l]).filter(v=>v!==undefined);let s0=0,s1=E;pts.forEach(v=>{if(v<=tm)s0=v;else if(v<s1)s1=v});
+   g.mode="time";g.lo=s0/60;g.hi=s1/60}
+  else{let a=snap(a0),b=snap(x1);if(b<a)[a,b]=[b,a];g.mode="time";g.lo=a/60;g.hi=b/60}
+  cur.a=cur.b=null;refresh()};
+ svg.onmouseleave=()=>{if(x0!==null){x0=null;sel.setAttribute("display","none")}};
+}
+// whole-game value of each item (f) and of all of them (full), for the relative view
+function ann(items,all){const m=new Map(all.map(x=>[x.k,x.v]));items.forEach(x=>x.f=m.get(x.k)||0);items.full=all.reduce((s,x)=>s+x.v,0);return items}
+function group(dim,filt,all){const m=new Map();M().rows.forEach(r=>{if(!all&&!inR(r)||filt&&r[filt[0]]!==filt[1])return;m.set(r[dim],(m.get(r[dim])||0)+V(r))});
+ return [...m].map(([k,v])=>({k,v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
+function arc(a0,a1,r0,r1){const p=(a,r)=>[Math.sin(a)*r,-Math.cos(a)*r];const L=a1-a0>Math.PI?1:0;
+ const [x0,y0]=p(a0,r1),[x1,y1]=p(a1,r1),[x2,y2]=p(a1,r0),[x3,y3]=p(a0,r0);
+ return `M${x0},${y0}A${r1},${r1} 0 ${L} 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${L} 0 ${x3},${y3}Z`}
+const NS="http://www.w3.org/2000/svg";
+function svgEl(tag,at){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);return e}
+// donut with each slice named right next to it: icon + name + % outside the ring, joined by a thin line in the
+// slice's color (slices under 2.5% only in the list below). Hovering a slice or a list row lights up both.
+function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
+ const R=size/2,W=size+2*SIDE,H=size+30,tot=items.reduce((s,x)=>s+x.v,0);
+ el.style.width=W+"px";
+ el.innerHTML=`<svg width="${W}" height="${H}" viewBox="${-W/2} ${-H/2} ${W} ${H}"></svg><div class="center" style="left:${SIDE}px;top:15px;width:${size}px;height:${size}px"><b>${fmt(Math.round(tot*10)/10)}${unit()}</b><span>${caption}${rel()&&items.full?"<br>"+OFW(pct(tot,items.full)):""}</span></div>`;
+ const svg=el.querySelector("svg"),paths=[],rowsEl=[];let a=0;
+ svg.innerHTML='<defs><pattern id="uncpat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.2" height="6" fill="rgba(0,0,0,.55)"/></pattern><pattern id="objpat" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#b8860b"/><rect width="3" height="8" fill="#ffd27a"/></pattern></defs>';
+ const lit=k=>{paths.forEach(p=>p.setAttribute("opacity",k===null?(sel!==null&&sel!==p._k?0.35:1):(p._k===k?1:0.25)));
+  rowsEl.forEach(d=>d.classList.toggle("hov",d._k===k))};
+ const labels=[];
+ items.forEach((x,i)=>{const f=tot?x.v/tot:0,a1=a+f*2*Math.PI,big=sel===x.k?7:0,c=color(dim,x.k,i);
+  const p=svgEl("path",{d:items.length===1?arc(0,2*Math.PI-1e-4,R*0.6,R-8+big):arc(a,a1,R*0.6,R-8+big),class:"slice",fill:c});
+  p._k=x.k;if(sel!==null&&sel!==x.k)p.setAttribute("opacity","0.35");
+  if(dim===0&&D.sk[x.k].o){p.setAttribute("fill","url(#objpat)");p.setAttribute("style","stroke:#ffd27a;stroke-width:2.5;stroke-dasharray:5 3")}
+  const u=unc(dim,x.k);
+  p.onmousemove=e=>{lit(x.k);showTip(e,`<b>${name(dim,x.k)}</b><br>${tipv(x.v,tot)}`+(u?`<br><span style="color:#c9b8ff">${tr("빗금 = 추정","Hatched = estimate")}: ${WHYD()[u].t} ${tr("(눌러서 근거)","(click for the basis)")}</span>`:""))};p.onmouseleave=()=>{lit(null);hideTip()};
+  p.onclick=()=>{onpick(x.k);if(u)showWhy(u)};svg.appendChild(p);paths.push(p);
+  if(u){const o=svgEl("path",{d:p.getAttribute("d"),fill:"url(#uncpat)","pointer-events":"none"});o._k=x.k;if(sel!==null&&sel!==x.k)o.setAttribute("opacity","0.35");svg.appendChild(o);paths.push(o)}
+  if(f>=0.025&&SIDE>40){const m=(a+a1)/2;labels.push({x,c,m,f,right:Math.sin(m)>=0,y:-Math.cos(m)*(R+4)})}
+  a=a1});
+ [true,false].forEach(side=>{const L=labels.filter(l=>l.right===side).sort((p,q)=>p.y-q.y);
+  for(let i=1;i<L.length;i++)L[i].y=Math.max(L[i].y,L[i-1].y+23);
+  const over=L.length?L[L.length-1].y-(H/2-10):0;if(over>0)L.forEach(l=>l.y-=over);
+  for(let i=L.length-2;i>=0;i--)L[i].y=Math.min(L[i].y,L[i+1].y-23);
+  L.forEach(l=>{const sx=Math.sin(l.m)*(R-6),sy=-Math.cos(l.m)*(R-6),ex=(side?1:-1)*(R+10),tx=(side?1:-1)*(R+16);
+   svg.appendChild(svgEl("polyline",{points:`${sx},${sy} ${Math.sin(l.m)*(R+2)},${-Math.cos(l.m)*(R+2)} ${ex},${l.y}`,fill:"none",stroke:l.c,"stroke-width":1.5}));
+   const g=svgEl("g",{class:"lab",transform:`translate(${tx},${l.y})`});let x0=0;
+   const ic=icon(dim,l.x.k);
+   if(ic&&D.icons[ic]){const im=svgEl("image",{href:D.icons[ic],x:side?0:-22,y:-11,width:22,height:22});g.appendChild(im);x0=26}
+   const nm=name(dim,l.x.k),t=svgEl("text",{x:side?x0:-x0,y:4,"text-anchor":side?"start":"end",fill:css("--text-primary"),"font-size":12});
+   const cut=Math.max(5,Math.floor((SIDE-66)/12));t.textContent=(nm.length>cut?nm.slice(0,cut-1)+"…":nm)+" ";const ts=svgEl("tspan",{fill:css("--text-secondary")});ts.textContent=(l.f*100).toFixed(0)+"%";t.appendChild(ts);
+   g.appendChild(t);g.style.cursor="pointer";g.onclick=()=>onpick(l.x.k);g.onmouseenter=()=>lit(l.x.k);g.onmouseleave=()=>lit(null);svg.appendChild(g)})});
+ lg.innerHTML="";
+ items.forEach((x,i)=>{const d=document.createElement("div");if(sel===x.k)d.className="sel";d._k=x.k;
+  d.innerHTML=`<span class="sw${unc(dim,x.k)?" unc":""}" style="background-color:${color(dim,x.k,i)}"></span>${img(icon(dim,x.k))}${name(dim,x.k)}${tag(dim,x.k)}<span class="v">${VM()==="pct"?ps(x.v,tot)+(rel()&&x.f!==undefined?" · "+OFW(pct(x.v,x.f)):""):av(x.v)+" · "+(rel()&&x.f!==undefined?OFW(pct(x.v,x.f)):ps(x.v,tot))}</span>`;
+  d.onclick=()=>onpick(x.k);d.onmouseenter=()=>lit(x.k);d.onmouseleave=()=>lit(null);lg.appendChild(d);rowsEl.push(d)});
+ if(!items.length)lg.innerHTML="<div>"+(VM()==="n"?tr("횟수 없음 — 이 항목은 잡힌 기록 없이 점수로만 채워짐 (절대값·비율로 보세요)","No counts: this item is filled from the score only, no records caught (see Amount / Share)"):tr("기록 없음","No records"))+"</div>";
+}
+function bars(title,items,dim){
+ const det=document.getElementById("detail"),mx=items.length?items[0].v:1,st=items.reduce((s,x)=>s+x.v,0);
+ det.innerHTML=`<h2>${title}</h2>`+items.map((x,i)=>`<div class="bar"><span class="lab" title="${dim===0?D.sk[x.k].id:""}">${img(icon(dim,x.k))}${name(dim,x.k)}${tag(dim,x.k)}</span>
+  <div class="tr"><div class="f${unc(dim,x.k)?" unc":""}" style="width:${x.v/mx*100}%;background-color:${color(dim,x.k,i)}"></div></div><span class="n">${VM()==="pct"?ps(x.v,st):av(x.v)}${rel()&&x.f!==undefined?" · "+pct(x.v,x.f):""}</span></div>`).join("")||"<div>"+tr("기록 없음","No records")+"</div>";
+ det.querySelectorAll(".bar").forEach((b,i)=>{const x=items[i];b.onmousemove=e=>showTip(e,`<b>${name(dim,x.k)}</b>${dim===0?"<br>"+D.sk[x.k].id:""}<br>${tipv(x.v,st)}`);b.onmouseleave=hideTip});
+}
+// scoreboard like the game's own: solo kills, assists, deaths, siege, hero damage, healing, self healing, experience
+const COLS=["처치","도움","죽음","공성 피해","영웅 피해","치유","자가 치유","경험치 기여","용병 피해","받은 피해","가한 CC","죽어 있던 시간"],NB=8,
+ COLSE=["Kills","Assists","Deaths","Siege dmg","Hero dmg","Healing","Self heal","XP","Merc dmg","Dmg taken","CC dealt","Time dead"],COLN=()=>LANG==="en"?COLSE:COLS;
+const secs=v=>Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0");
+const clock=loop=>{const v=Math.max(0,(loop-D.gates)/16);return Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0")};   // game clock: 0:00 when the gates open
+function board(){
+ const t=document.getElementById("teams");
+ t.innerHTML=D.teams.map((x,i)=>`<span class="t${i}">${TN(i)} <b>${x.kills}</b> ${tr("킬","kills")} · ${tr(x.level+" 레벨","level "+x.level)}${x.win?" · "+tr("승리","Victory"):""}</span>`).join("");
+ const tg=document.getElementById("tabs");tg.innerHTML="";
+ [["stat",tr("통계","Stats")],["tal",tr("특성","Talents")],["death",tr("죽은 원인","Deaths")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.tab)b.className="on";
+  b.onclick=()=>{if(cur.tab==="stat")cur.keepH=cur.h;cur.tab=k;cur.h=k==="stat"?cur.keepH:null;cur.dj=null;cur.a=cur.b=null;board();show()};tg.appendChild(b)});
+ cmpBar();
+ if(cur.tab==="tal")return talents();
+ if(cur.tab==="death")return deaths();
+ rangeUI();
+ const tb=document.getElementById("board"),W=D.heroes.map(h=>win(h)),R=rel();
+ const val=D.heroes.map((h,i)=>COLS.map((_,c)=>{const v=cellv(h,c,W[i]);if(v===null)return null;return R?(cellv(h,c,ALL)>0?v/cellv(h,c,ALL):null):v}));
+ const best=COLS.map((_,c)=>Math.max(...val.map(x=>x[c]||0)));
+ tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}">${c}</th>`).join("")+"<th></th></tr>";
+ D.heroes.forEach((h,i)=>{
+  const r=tb.insertRow();r.className="hr t"+h.team;
+  r.innerHTML=`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`+
+   val[i].map((v,c)=>{const ex=c===NB?" ex1":"";if(v===null)return `<td class="dash${ex}" title="${c===7?tr("경험치 기여는 경기 끝 점수만 있어 범위로 나눌 수 없음","XP is only an end-of-game score: no range split"):tr("전체 0","0 in the whole game")}">-</td>`;if(c>=3&&!v||R&&!v&&!cellv(h,c,ALL))return `<td class="dash${ex}">-</td>`;
+    const hi=c>=3&&c!==11&&v===best[c]?"top":"";return `<td class="${hi}${ex}">${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):fmt(Math.round(v))}</td>`}).join("")+
+   `<td><button class="tog">${!CMP()&&cur.h===i?tr("세부 닫기 ◀","Close ◀"):tr("세부 열기 ▶","Detail ▶")}</button><button class="pick${cur.sel.has(i)?" on":""}" title="${tr("묶어 비교에 넣기/빼기","Add to / remove from the compare group")}">${cur.sel.has(i)?"✔":"＋"}</button></td>`;
+  r.querySelector(".tog").onclick=()=>{if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()};
+  r.querySelector(".pick").onclick=()=>{cur.sel.has(i)?cur.sel.delete(i):cur.sel.add(i);cur.view=cur.sel.size?"cmp":cur.h!==null?"one":null;board();show()};
+  if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk")});
+ panel();
+}
+function cmpBar(){const el=document.getElementById("cmpbar");el.style.display=cur.tab==="stat"?"":"none";if(cur.tab!=="stat")return;
+ el.innerHTML='<span class="lbl">'+tr("묶어 비교 (영웅 줄 끝의 ＋ 로 넣기/빼기, 팀마다 0~5명)","Compare groups (＋ at the end of a hero row adds / removes, 0-5 per team)")+'</span>';
+ const ids=t=>D.heroes.map((h,i)=>[h,i]).filter(([h])=>t<0||h.team===t).map(([,i])=>i);
+ [[tr("파랑팀 전원","All blue"),0],[tr("빨강팀 전원","All red"),1],[tr("양팀 전원","Both teams"),-1]].forEach(([l,t])=>{const b=document.createElement("button");b.textContent=l;
+  b.onclick=()=>{if(t<0)cur.sel=new Set(ids(-1));else{cur.sel=new Set([...cur.sel].filter(i=>D.heroes[i].team!==t));ids(t).forEach(i=>cur.sel.add(i))}cur.view="cmp";board();show()};el.appendChild(b)});
+ if(cur.sel.size){const b=document.createElement("button");b.textContent=tr("묶음 해제","Clear group");b.onclick=()=>{cur.sel.clear();cur.view=cur.h!==null?"one":null;board();show()};el.appendChild(b)}}
+const MOB=()=>matchMedia("(max-width:760px)").matches;
+function panel(extra){
+ const pn=document.getElementById("panel"),cm=CMP(),was=pn.style.display;pn.style.display=cur.h===null&&!cm?"none":"";
+ document.body.style.overflow=MOB()&&pn.style.display!=="none"?"hidden":"";if(MOB()&&was==="none"&&pn.style.display!=="none")pn.scrollTop=0;
+ document.querySelector(".main").style.display=cm?"none":"";document.getElementById("cmp").style.display=cm?"":"none";
+ if(cm){const n=t=>[...cur.sel].filter(i=>D.heroes[i].team===t).length;
+  document.getElementById("phead").innerHTML=`<b>${tr("묶어 비교","Compare")}</b> <span style="color:var(--blueline)">${tr("파랑 "+n(0)+"명","Blue "+n(0))}</span> vs <span style="color:var(--redline)">${tr("빨강 "+n(1)+"명","Red "+n(1))}</span> <button class="tog x">${tr("닫기 ✕","Close ✕")}</button>`;
+  document.querySelector("#phead .x").onclick=()=>{cur.sel.clear();cur.view=cur.h!==null?"one":null;board();show()};return}
+ if(cur.h!==null){const h=D.heroes[cur.h];document.getElementById("phead").innerHTML=`${h.icon?`<img class="ic" src="${D.icons[h.icon]}" alt="">`:""}<b>${hn(h)}</b> ${extra||tr("세부","detail")} <button class="tog x">${tr("닫기 ✕","Close ✕")}</button>`;
+  document.querySelector("#phead .x").onclick=()=>{cur.h=null;cur.dj=null;if(cur.tab==="stat")cur.view=null;board();save()}}
+}
+const who=(h,i)=>`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`;
+// talents: one column per tier, like the game's talent tab
+function talents(){
+ const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20];
+ tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+"</tr>";
+ D.heroes.forEach((h,i)=>{const r=tb.insertRow();r.className="hr t"+h.team;
+  r.innerHTML=who(h,i)+T.map(t=>{const x=h.talents.find(y=>y.lv===t);
+   return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small></td>`:'<td class="tc dash">-</td>'}).join("")});
+ cur.h=null;panel();
+}
+// death recap: every death of every hero; a click opens what hit him in the seconds before, in the side panel
+function deaths(){
+ const tb=document.getElementById("board");
+ tb.innerHTML="<tr><th></th><th></th><th class=\"tl\">"+tr("죽은 시각 — 경기 시계 기준 (누르면 죽기 전 받은 피해)","Deaths — game clock (click: damage taken before the death)")+"</th></tr>";
+ D.heroes.forEach((h,i)=>{const r=tb.insertRow();r.className="hr t"+h.team+(cur.h===i?" cur":"");
+  r.innerHTML=who(h,i)+`<td class="tl">${h.deaths.map((d,j)=>`<button class="chip${cur.h===i&&cur.dj===j?" on":""}" data-j="${j}" title="${tr("처치","Killed by")}: ${KL(d).join(", ")}">${clock(d.loop)}</button>`).join("")||'<span class="dash">'+tr("죽지 않음","No deaths")+'</span>'}</td>`;
+  r.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cur.h=i;cur.dj=+b.dataset.j;cur.a=cur.b=null;deaths();draw()})});
+ const d=cur.h!==null&&cur.dj!==null?D.heroes[cur.h].deaths[cur.dj]:null;
+ panel(d?`${clock(d.loop)} ${tr("죽음","death")} · ${tr("처치","killed by")} ${KL(d).join(", ")}`:"");
+}
+function head(cmp){
+ const m=document.getElementById("metrics");m.innerHTML="";
+ if(cur.tab!=="death")MET.forEach(([k,l,_,le])=>{const b=document.createElement("button");b.textContent=tr(l,le);if(k===cur.m)b.className="on";
+  b.onclick=()=>{cur.m=k;cur.a=cur.b=null;if(cur.tab==="death")draw();else show()};m.appendChild(b)});
+ const lab=MT()[2],ds=document.getElementById("dims");ds.innerHTML='<span class="team">'+(cmp?tr("나누기","Split"):tr("먼저","First"))+'</span>';
+ (cmp?[[By(tr("영웅","hero")),2],[By(tr("기술","skill")),0],[By(lab),1]]:[[By(tr("기술","skill")),0],[By(lab),1]]).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===(cmp?cur.cdim:cur.dim))b.className="on";
+  b.onclick=()=>{if(cmp)cur.cdim=d;else cur.dim=d;cur.a=cur.b=null;if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
+ ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("값","Value")+'</span>');
+ [["abs",tr("절대값","Amount")],["pct",tr("비율","Share")],["n",tr("횟수","Count")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===VM())b.className="on";
+  if(k==="n"&&!D._cnt){b.disabled=true;b.title=D.quick?tr("간이 통계엔 횟수가 없음 — 재생해서 자세한 통계를 만드세요","Quick stats have no counts: make the full stats by playing the replay"):tr("이 파일엔 횟수가 없음 — 다시 만들면 생김","This file has no counts: make it again")}
+  b.onclick=()=>{cur.vm=k;if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
+ const MM=cmp?D.heroes[[...cur.sel][0]].m[cur.m]:M();
+ const nt=(VM()==="n"?tr("횟수 = 잡힌 기록 수 (지속 피해·치유는 틱마다 1회, CC 는 걸린 횟수, 평타 추가분은 0회). 점수로 채운 몫(기록 없음·기술 미확인)은 횟수 없음. 공성은 건물·돌격병에 피해 비율로 나눔. ","Count = records caught (damage / healing over time: one per tick; CC: times applied; the auto-attack bonus: 0). Score-filled shares (no record / skill unknown) have none. Siege counts are split between structures and minions by damage. "):"")+(NOTE(MM)||"")+((cmp?cur.rg.mode!=="all":win())?tr(" — 범위 지정 중: 기록이 없는 몫(기록 없음·기술 미확인)은 빠지고, 점수로 맞춘 항목은 경기 전체 비율을 그대로 씀"," — range set: shares without records (no record / skill unknown) drop out; score-scaled items keep the whole-game scale"):"");
+ const mn=document.getElementById("mnote"),es=cur.tab==="death"?null:MM.est;mn.innerHTML=(es?`<button class="mest" data-u="${es}">${WHYD()[es].t} ?</button>`:"")+'<span></span>';mn.lastChild.textContent=nt;mn.title=nt;
+}
+function draw(){
+ head();
+ const met=MT(),d1=cur.dim,d2=1-d1,dl=[tr("기술","skill"),met[2]];
+ const i1=ann(group(d1),group(d1,null,true)),mn=document.querySelector(".main"),mh=mn.clientHeight,mw=mn.clientWidth,cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
+ const one=mw<760;mn.style.gridTemplateColumns=one?"minmax(0,1fr)":"";mn.style.overflow=one?"auto":"";
+ const s1=one?cl(Math.min(mh*0.6,mw/2.1),160,340):cl(Math.min(mh-150,mw*0.5/2.1),160,380),sd1=cl(s1*0.55,110,170),s2=one?cl(mw/2.4,130,260):cl(Math.min(mh*0.45-30,mw*0.45/2.3),130,260),sd2=cl(s2*0.7,105,150);
+ let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(MOB()){const w=document.getElementById("panel").clientWidth-28;S1=cl(w-12,150,300);S2=cl(w-40,140,260);D1=D2=4}
+ if(cur.a!==null&&!i1.some(x=>x.k===cur.a))cur.a=null;
+ document.getElementById("t1").textContent=hn(H())+" · "+met[1]+" · "+by(dl[d1]);
+ donut(document.getElementById("d1"),document.getElementById("l1"),i1,d1,cur.a,k=>{cur.a=cur.a===k?null:k;cur.b=null;draw()},met[1],S1,D1);
+ const i2=ann(group(d2,cur.a===null?null:[d1,cur.a]),group(d2,cur.a===null?null:[d1,cur.a],true));
+ document.getElementById("t2").textContent=(cur.a===null?tr("전체","All"):name(d1,cur.a))+" → "+by(dl[d2]);
+ donut(document.getElementById("d2"),document.getElementById("l2"),i2,d2,cur.b,k=>{cur.b=cur.b===k?null:k;draw()},cur.a===null?tr("전체","All"):name(d1,cur.a),S2,D2);
+ if(cur.b===null){bars((cur.a===null?tr("전체","All"):name(d1,cur.a))+" · "+by(dl[d2]),i2,d2)}
+ else{const rows=M().rows.filter(r=>inR(r)&&(cur.a===null||r[d1]===cur.a)&&r[d2]===cur.b);
+  const m=new Map();rows.forEach(r=>m.set(r[d1],(m.get(r[d1])||0)+V(r)));
+  const fm=new Map();M().rows.filter(r=>(cur.a===null||r[d1]===cur.a)&&r[d2]===cur.b).forEach(r=>fm.set(r[d1],(fm.get(r[d1])||0)+V(r)));
+  bars(name(d2,cur.b)+(cur.a===null?"":" · "+name(d1,cur.a))+" → "+by(dl[d1]),ann([...m].map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v),[...fm].map(([k,v])=>({k,v}))),d1)}
+}
+// compare: each team's picked heroes added up, one donut per team (split by hero / skill / other side), totals bar on top
+function cgroup(t,dim,all){const m=new Map();[...cur.sel].filter(i=>D.heroes[i].team===t).forEach(i=>{const h=D.heroes[i],w=all?null:win(h);
+ h.m[cur.m].rows.forEach(r=>{if(!inW(r,w))return;const k=dim===2?i:r[dim];m.set(k,(m.get(k)||0)+V(r))})});
+ return [...m].map(([k,v])=>({k,v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
+function drawCmp(){
+ panel();head(true);
+ const met=MT(),d=cur.cdim,dl=[tr("기술","skill"),met[2],tr("영웅","hero")],cm=document.getElementById("cmp"),cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
+ const ids=t=>[...cur.sel].filter(i=>D.heroes[i].team===t).sort((a,b)=>a-b),S=[0,1].map(t=>({t,ids:ids(t),it:ann(cgroup(t,d),cgroup(t,d,true))}));
+ S.forEach(x=>x.tot=x.it.reduce((s,y)=>s+y.v,0));
+ const nm=x=>x.ids.map(i=>hn(D.heroes[i])).join(" · ")||tr("고른 영웅 없음","no heroes picked"),sum=S[0].tot+S[1].tot,R=rel();
+ const tv=x=>(VM()==="pct"?ps(x.tot,sum):`${fmt(Math.round(x.tot))}${unit()}`)+(R&&x.it.full?` <small>(${OFW(pct(x.tot,x.it.full))})</small>`:"");
+ cm.innerHTML=`<div class="vs"><div class="t0"><b>${tv(S[0])}</b><div class="who">${TS(0)} ${nm(S[0])}</div></div>
+  <div class="track">${sum?S.map(x=>`<div style="flex:${x.tot||0.0001};background:${css(x.t?"--redline":"--blueline")}" title="${TS(x.t)} ${(x.tot/sum*100).toFixed(1)}%"></div>`).join(""):""}</div>
+  <div class="t1"><b>${tv(S[1])}</b><div class="who">${TS(1)} ${nm(S[1])}</div></div></div><div class="cgrid">`+
+  S.map(x=>`<div class="cside t${x.t}"><h2>${TS(x.t)} · ${met[1]} · ${by(dl[d])}${sum?` <span style="color:var(--text-secondary);font-weight:400">${(x.tot/sum*100).toFixed(0)}%</span>`:""}</h2><div class="donut"></div><div class="legend"></div></div>`).join("")+"</div>";
+ const g=cm.querySelector(".cgrid"),one=g.clientWidth<720;if(one){g.style.gridTemplateColumns="minmax(0,1fr)";g.style.overflow="auto"}const gw=one?g.clientWidth:g.clientWidth/2-14,gh=one?g.clientHeight/1.4:g.clientHeight,s=MOB()?cl(g.clientWidth-16,140,280):cl(Math.min(gh-140,gw/1.9),130,320),sd=MOB()?4:cl(s*0.45,80,150);
+ S.forEach((x,j)=>{const side=g.children[j];
+  if(!x.ids.length){side.querySelector(".donut").innerHTML='<div class="empty">'+tr("이 팀은 고른 영웅이 없음 — 영웅 줄 끝의 ＋","No heroes picked on this team — ＋ at the end of a hero row")+'</div>';return}
+  donut(side.querySelector(".donut"),side.querySelector(".legend"),x.it,d,null,()=>{},x.ids.length===1?hn(D.heroes[x.ids[0]]):tr(x.ids.length+"명 합계",x.ids.length+" heroes total"),s,sd)});
+}
+// start (again) with the data in D: the page carries it, the viewer loads it from a .hsd file
+document.getElementById("langb").onclick=()=>{LANG=LANG==="en"?"ko":"en";try{localStorage.setItem("donut.lang",LANG)}catch(e){}applyLang();if(D){board();if(cur.tab==="stat")show();else if(cur.h!==null&&cur.dj!==null)draw()}};
+applyLang();
+function start(){colorsFor();D._cnt=D.heroes.some(h=>Object.values(h.m).some(m=>m.rows.some(r=>r.length>4&&r[4]!=null)));cur=Object.assign(cur,{h:null,dj:null,a:null,b:null,tab:"stat"});restore();
+ if(D.quick&&!CMP()){cur.sel=new Set(D.heroes.map((_,i)=>i));cur.view="cmp";cur.cdim=2}board();show()}
+addEventListener("resize",()=>{if(!D)return;timeline();if(cur.tab==="stat")show();else if(cur.h!==null&&cur.dj!==null)draw()});
+if(D)start();
+</script>
+<style>
+#loadbar{display:flex;gap:8px;align-items:center;margin:-6px 0 10px;font-size:13px;color:var(--text-secondary)}
+#loadbar select{font:inherit;background:var(--surface-2);color:var(--text-primary);border:1px solid var(--grid);border-radius:6px;padding:4px 6px;max-width:520px}
+#empty{margin:40px auto;max-width:640px;text-align:center;border:2px dashed var(--grid);border-radius:12px;padding:40px;color:var(--text-secondary);font-size:15px;line-height:1.8}
+body.drag #empty,body.drag .viz-root{outline:3px dashed #ffd27a;outline-offset:-6px}
+@media (max-width:760px){#loadbar{flex-wrap:wrap;margin:0 0 10px}#loadbar select{max-width:100%;flex:1 1 100%}#hint{display:none}#empty{margin:20px 0;padding:20px}}
+</style>
+<script>
+const ICON_BASE=new URLSearchParams(location.search).get("icons")||"https://hotscrap.com/cdn/images/";
+const WHY0={"aa": {"t": "평타 추가분 (추정)", "why": "게임 기록에는 평타 한 방의 최종 피해만 남고, 기본 공격력과 특성·버프·치명타로 늘어난 몫이 나뉘어 있지 않음.", "how": "영웅 기본 공격력(영웅 데이터의 무기 피해) × (1 + 레벨당 성장률)^(그 순간 팀 레벨 − 1) 을 기본 몫으로 두고, 실제 한 방 피해에서 그걸 넘은 만큼을 추가분으로 셈. 상대 방어력·피해 감소가 있으면 추가분이 실제보다 작게 잡힘."}, "other": {"t": "이름 확인 안 됨", "why": "기록의 효과 번호를 이름으로 바꿀 때 게임에서 직접 확인한 기준 번호 사이를 추정하는데, 이 번호는 이 경기의 다른 영웅 효과로 풀림 → 번호가 몇 칸 어긋난 것으로 보고 이름을 붙이지 않음.", "how": "피해·치유량과 대상은 기록 그대로(정확). 어떤 기술인지만 모름."}, "raw": {"t": "기술 이름 못 찾음", "why": "효과 id 는 알지만 그 효과를 쓰는 기술·특성 버튼을 찾지 못함(영문 id 그대로 표시).", "how": "양과 대상은 기록 그대로(정확). 이름은 게임 내부 id."}, "pre": {"t": "기술 이름 유추", "why": "효과 id 가 영웅 기술 표에 바로 없어서, id 앞부분이 가장 길게 같은 다른 효과의 기술 이름을 붙임.", "how": "양과 대상은 기록 그대로(정확). 이름만 앞부분 일치로 유추."}, "nm": {"t": "효과 번호 유추", "why": "이 효과 번호는 게임에서 직접 확인한 기준 번호가 아니어서, 가까운 기준 번호 사이 위치로 이름을 추정함(1~3칸 어긋날 수 있음).", "how": "후보 중 기록 종류(피해/치유)와 맞고, 이 영웅 이름이 들어가고, 가장 가까운 것. 양과 대상은 기록 그대로(정확)."}, "none": {"t": "기록 없음 (점수 나머지)", "why": "리플레이 점수에는 있지만 그 몫에 해당하는 효과 기록이 하나도 잡히지 않음.", "how": "이 조각 = 점수 − 기록으로 나눈 몫. 기술·대상은 알 수 없음."}, "scaled": {"t": "합계는 정확, 비율은 추정", "why": "돌격병·용병·소환수는 게임이 10초마다 저장하기 전에 죽으면 그 기록이 사라져 일부만 잡힘. 치유는 넘친 치유가 기록에 따로 없어 기록 합이 점수와 다름.", "how": "합계 = 리플레이에 저장된 점수(정확). 기술·대상 비율 = 잡힌 기록의 비율로 나눔. 범위를 지정하면 경기 전체의 배율을 그대로 씀."}, "cc": {"t": "가한 CC 전체가 추정", "why": "게임은 CC 시간을 종류별(기절·속박·침묵·나머지) 합계로만 저장하고, 어떤 기술로 누구에게 걸었는지는 남기지 않음.", "how": "적 영웅을 맞힌 기록마다 그 기술의 효과 트리(게임 XML)에서 찾은 CC 지속시간을 더해 기술·대상 비율을 내고, 종류별 점수에 맞춤. 같은 CC 는 앞의 것이 끝난 뒤에만 다시 셈. 정화·CC 감소·특성의 지속시간 변화는 반영 안 됨."}},WHYE0={"aa": {"t": "Basic attack bonus (estimate)", "why": "The game records only the final damage of each basic attack; the base attack damage and what talents, buffs and crits added are not split.", "how": "Base share = the hero's weapon damage (hero data) × (1 + growth per level)^(team level at that moment − 1); whatever the hit did beyond that counts as the bonus. Enemy armor / damage reduction makes the bonus look smaller."}, "other": {"t": "Name not confirmed", "why": "Effect numbers are turned into names by estimating between numbers confirmed in the game; this one resolved to another hero's effect in this game, so the number is taken as shifted and left unnamed.", "how": "Amount and target are exact (straight from the record). Only the skill is unknown."}, "raw": {"t": "Skill name not found", "why": "The effect id is known but no skill / talent button using it was found (shown as the raw id).", "how": "Amount and target are exact. The name is the game's internal id."}, "pre": {"t": "Skill name guessed", "why": "The effect id is not in the hero's skill table, so it gets the skill name of the effect sharing the longest prefix.", "how": "Amount and target are exact. Only the name is guessed from the prefix."}, "nm": {"t": "Effect number guessed", "why": "This effect number is not one confirmed in the game; its name is estimated from its place between the nearest confirmed numbers (may be off by 1-3).", "how": "The closest candidate matching the record kind (damage / healing) and this hero's name. Amount and target are exact."}, "none": {"t": "No record (rest of the score)", "why": "The replay score has this amount but no effect record for it was caught.", "how": "This slice = score − what the records split. Skill and target unknown."}, "scaled": {"t": "Total exact, split estimated", "why": "Minions, mercenaries and summons that die before the game's 10-second save lose their records, so only part is caught. Healing records have no overhealing, so their sum differs from the score.", "how": "Total = the score saved in the replay (exact). Skill / target split = the share of the records caught. With a range, the whole-game scale is used."}, "cc": {"t": "All of the CC dealt is an estimate", "why": "The game keeps CC time only as totals per kind (stun / root / silence / the rest), not which skill hit whom.", "how": "Every enemy-hero hit adds the CC duration found in that skill's effect tree (game XML), giving the skill / target split, scaled to the per-kind score. The same CC counts again only after it ran out. Cleanse, CC reduction and talent duration changes are not included."}};
+function decodeHsd(o){
+ if(o.v!==1)throw new Error(tr("이 보기 화면이 모르는 파일 형식(v"+o.v+")입니다. 보기 화면을 새로 받아 주세요","Unknown file format (v"+o.v+"): get the latest viewer"));
+ const I=o.icons,ic=i=>i>=0?I[i]:null,rows=(f,c)=>{const r=[];for(let i=0;i<f.length;i+=4)r.push(f.slice(i,i+4));if(c)r.forEach((x,j)=>x.push(c[j]));return r};
+ const d={replay:o.replay,gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,whoIcon:{}};
+ for(const k in o.whoIcon)d.whoIcon[k]=ic(o.whoIcon[k]);
+ d.sk=o.sk.map(([n,t,ob,u,i,id,e])=>({n,e,t:!!t,o:!!ob,u:u||null,i:ic(i),id}));
+ d.heroes=o.heroes.map(h=>{const x=Object.assign({},h);x.icon=ic(h.icon);x.m={};
+  for(const k in h.m){const v=Object.assign({},h.m[k]);v.rows=rows(v.r,v.c);delete v.r;delete v.c;x.m[k]=v}
+  x.deaths=h.deaths.map(z=>{const v=Object.assign({},z);v.rows=rows(v.r,v.c);delete v.r;delete v.c;return v});
+  x.talents=h.talents.map(([lv,loop,id,name,i,ne])=>({lv,loop,id,name,ne,icon:ic(i)}));return x});
+ d.icons=new Proxy({},{get:(_,k)=>typeof k==="string"&&k&&!k.startsWith("__")?ICON_BASE+k:undefined});
+ return d}
+async function openBytes(buf){
+ let b=new Uint8Array(buf);
+ if(b[0]===0x1f&&b[1]===0x8b){const s=new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"));b=new Uint8Array(await new Response(s).arrayBuffer())}
+ D=decodeHsd(JSON.parse(new TextDecoder().decode(b)));
+ gameHead();
+ document.getElementById("empty").style.display="none";document.querySelector(".wrap").style.display="";
+ start()}
+function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");
+ const c=D.check||[null,""],mark=c[0]===true?"✔":c[0]===false?"⚠":"?",txt=LANG==="en"&&c[2]?c[2]:c[1];
+ document.getElementById("checkbox").innerHTML=txt?`<div class="check"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt)}
+// the loader's own words, again on a language switch
+function loaderLang(){const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};
+ t("pick","경기 파일 열기 (.hsd)","Open game file (.hsd)");t("hint","파일을 이 창에 끌어다 놓아도 됩니다","or drop a file on this window");
+ const em=document.getElementById("empty");if(em)em.innerHTML=tr("경기 파일(<b>.hsd</b>)을 이 창에 끌어다 놓거나 위의 <b>경기 파일 열기</b>를 누르세요.<br>파일은 리플레이 도넛 통계 프로그램이 만듭니다.","Drop a game file (<b>.hsd</b>) on this window or press <b>Open game file</b> above.<br>The files are made by the Replay Donut Stats program.");
+ const o=document.querySelector("#list option[value='']");if(o)o.textContent=tr("내 경기 목록…","My games…");
+ if(D)gameHead();else document.getElementById("title").textContent=tr("리플레이 도넛 통계","Replay Donut Stats")}
+async function openUrl(u){try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);await openBytes(await r.arrayBuffer())}catch(e){alert(tr("파일을 열지 못했습니다: ","Could not open the file: ")+e.message)}}
+function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일을 열지 못했습니다: ","Could not open the file: ")+e.message))}
+(function(){
+ const root=document.querySelector(".viz-root"),bar=document.createElement("div");bar.id="loadbar";
+ bar.innerHTML='<button id="pick">경기 파일 열기 (.hsd)</button><input type="file" id="fileIn" hidden><select id="list" hidden></select><span id="hint">파일을 이 창에 끌어다 놓아도 됩니다</span>';
+ root.insertBefore(bar,root.firstChild);
+ const em=document.createElement("div");em.id="empty";em.innerHTML="경기 파일(<b>.hsd</b>)을 이 창에 끌어다 놓거나 위의 <b>경기 파일 열기</b>를 누르세요.<br>파일은 리플레이 도넛 통계 프로그램이 만듭니다.";
+ document.querySelector(".wrap").before(em);
+ if(!D)document.querySelector(".wrap").style.display="none";
+ loaderLang();
+ const fi=document.getElementById("fileIn");if(!matchMedia("(pointer:coarse)").matches)fi.accept=".hsd";   // phones grey out an unknown extensiondocument.getElementById("pick").onclick=()=>fi.click();fi.onchange=()=>fi.files[0]&&openFile(fi.files[0]);
+ addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("drag")});
+ addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("drag")});
+ addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("drag");const f=e.dataTransfer.files[0];if(f)openFile(f)});
+ const q=new URLSearchParams(location.search);
+ // served by the program: the results folder's list, newest first
+ fetch("list.json").then(r=>r.ok?r.json():null).then(L=>{if(!L||!L.length)return;const s=document.getElementById("list");s.hidden=false;
+  s.innerHTML='<option value="">'+tr("내 경기 목록…","My games…")+'</option>'+L.map(x=>`<option value="${encodeURIComponent(x.name)}">${x.date}  ${x.name.replace(/\.hsd$/,"")}</option>`).join("");
+  s.onchange=()=>{if(s.value)openUrl("files/"+s.value)}}).catch(()=>{});
+ if(q.get("f"))openUrl(q.get("f"));
+})();
+</script>
+</body></html>

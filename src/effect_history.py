@@ -1,0 +1,121 @@
+# The engine's own effect history (the death-recap source), read from a replay keyframe (TempKeyFrameP1\<loop>Sync)
+# of a "histlimit" stats copy (stats_replay.py --variant histlimit: every hero keeps its whole history).
+# Record layout (174 bytes, fixed): +2 kind (0 damage history, 2 healing history; damage that heals is in both),
+# +6 ability, +10 root effect, +12 the effect itself, +22 game loop x256, +26 behavior, amounts /4096 at +32..+108
+# (+96 damage dealt, +44 healed), unit refs at +112 (8 x [unit u16][u16][u16][player u8][-]): ref0 source, ref3 target.
+# Effect numbers are the engine's internal ones: catalog_cal/<build>_effect_order.json (the game's listed order)
+# shifted by a per-region offset that catalog_cal/<build>_effect_anchors.json pins down (names read off the game).
+import re, json, struct, bisect, pathlib, pickle, collections
+
+HERE = pathlib.Path(__file__).parent
+CAL = HERE / "catalog_cal"
+NONE = 65535
+OK_TYPES = {0: {"CEffectDamage"}, 2: {"CEffectCreateHealer", "CEffectModifyUnit", "CEffectDamage"}}
+
+
+def _u16(b, o):
+    return b[o] | b[o + 1] << 8
+
+
+def records(path):
+    """path: one keyframe (...Sync), or a kf_watch session folder / its records.pkl (every keyframe of a playback
+    merged: the game frees a hero's history entries when he dies and reuses the slots, so one keyframe alone loses
+    the older ones)."""
+    path = pathlib.Path(path)
+    if path.is_dir():
+        path = path / "records.pkl"
+    if path.suffix == ".pkl":
+        return pickle.loads(path.read_bytes())
+    return parse(path.read_bytes())
+
+
+def key(r):
+    return (r["kind"], r["abil"], r["root"], r["effect"], r["behavior"], r["loop"],
+            tuple(sorted(r["amt"].items())), r["src"], r["tgt"])
+
+
+def merge(seen, recs):
+    """seen: {key: [record, count]}; a record present in several keyframes counts once (the most any one held)."""
+    c = collections.Counter(key(r) for r in recs)
+    first = {}
+    for r in recs:
+        first.setdefault(key(r), r)
+    for k, n in c.items():
+        if k not in seen:
+            seen[k] = [first[k], n]
+        elif n > seen[k][1]:
+            seen[k][1] = n
+    return seen
+
+
+def flatten(seen):
+    return sorted((r for r, n in seen.values() for _ in range(n)), key=lambda r: r["loop"])
+
+
+def parse(b):
+    rx = re.compile(rb"(?:\x00\x00|\x02\x00)\x01\x00.{8}\xff\xff\x00\x00\x00\x00\x10\x10\x00", re.S)
+    out = []
+    for m in rx.finditer(b):
+        o = m.start() - 2
+        r = b[o:o + 176]
+        out.append(dict(
+            kind=_u16(r, 2), abil=_u16(r, 6), root=_u16(r, 10), effect=_u16(r, 12), behavior=_u16(r, 26),
+            loop=struct.unpack_from("<I", r, 22)[0] / 256,
+            amt={k: v / 4096 for k in range(32, 112, 4) if (v := struct.unpack_from("<i", r, k)[0])},
+            src=(_u16(r, 112), r[118]), tgt=(_u16(r, 136), r[142])))
+    return out
+
+
+class Names:
+    """internal effect number -> effect id for one build."""
+
+    def __init__(self, build):
+        import gamedata
+        tb = gamedata.effect_tables(build)     # catalog_cal (dev) or the build's pack
+        order = tb["order"]
+        pos = {n: i + 1 for i, n in enumerate(order)}
+        self.order = order
+        self.exact = {v: n for n, v in tb["anchors"].items()}
+        self.anc = sorted((v, v - pos[n]) for n, v in tb["anchors"].items() if n in pos and n not in tb["unsure"])
+        self.keys = [v for v, _ in self.anc]
+        self.types = tb["types"]
+        self.owner = tb["owner"]                 # effect -> hero folder that defines it (falstad, uther)
+
+    def __call__(self, num, hero=None, kind=None):
+        """hero (e.g. "Greymane", the user's unit without "Hero") and kind (0 damage / 2 healing record): between two
+        anchors the offset may be a few off, so the candidates near each nearby anchor's guess are weighed: the
+        right effect type for the record (a damage record's effect deals damage), named after the hero, nearest."""
+        if num == NONE:
+            return None
+        if num in self.exact:
+            return self.exact[num]
+        k = bisect.bisect_right(self.keys, num) - 1
+        offs = []
+        for i in (k, k + 1, k - 1, k + 2):
+            if 0 <= i < len(self.anc) and self.anc[i][1] not in offs:
+                offs.append(self.anc[i][1])
+        h = hero.lower() if hero else None
+        allowed = OK_TYPES.get(kind)
+        best = None
+        for rank, o in enumerate(offs):
+            for d in (0, 1, -1, 2, -2, 3, -3):
+                j = num - o - 1 + d
+                if not 0 <= j < len(self.order):
+                    continue
+                n = self.order[j]
+                ok = allowed is None or self.types.get(n) in allowed
+                if d and not ok:
+                    continue
+                score = (not ok, not (h and (h in n.lower() or h == self.owner.get(n))), abs(d), rank)
+                if best is None or score < best[0]:
+                    best = (score, n)
+        return best[1] if best else f"#{num}"
+
+
+def hero_units(recs, players):
+    """{(unit, player)} that are heroes: a "full" copy keeps the history of summons too (same player). Only hero unit
+    types keep a healing history, so a hero unit (any form: Alexstrasza's dragon too) has healing records for at least
+    5% of its damage records; summons have none or a stray one. Checked: hero damage = score within 1-6% (2 games)."""
+    h = collections.Counter(r["tgt"] for r in recs if r["kind"] == 2 and r["tgt"][1] in players)
+    d = collections.Counter(r["tgt"] for r in recs if r["kind"] == 0 and r["tgt"][1] in players)
+    return {u for u in set(h) | set(d) if h[u] >= 0.05 * d[u] and h[u]}

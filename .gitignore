@@ -1,0 +1,17 @@
+# results hold players' names; replays are personal
+*.hsd
+*.StormReplay
+통계 결과/
+results/
+
+# game-data packs are Blizzard's data: downloaded by the program, not stored here
+*.pack.gz
+packs/
+
+# build output
+배포/
+build/
+dist/
+*.spec
+__pycache__/
+*.pyc

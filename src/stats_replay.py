@@ -1,0 +1,221 @@
+# Makes a stats copy of a replay: the battleground map gets tools/stats.py's damage / healing tally (plus the usual
+# camera data), and the copy points at that map. Archives are written the way the published viewer does it
+# (hots_replay_view/tools/mpqwrite.py, StormLib): only the changed files are replaced inside a copy of the original,
+# so both archives keep their own MPQ format. The original replay is only read.
+#   python stats_replay.py <replay.StormReplay>
+# Output: "<same name> (통계).StormReplay" next to the original; map: <game>\Maps\Heroes\SinonisReplayMaps\<map>_stats_<hash>.
+import sys, json, shutil, hashlib, pathlib
+
+HERE = pathlib.Path(__file__).parent
+VIEWER = HERE.parents[1] / "hots_replay_view" / "tools"   # the published camera tool (StormLib writer)
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(VIEWER / "vendor"))
+sys.path.insert(0, str(VIEWER))
+import mpyq                       # noqa: E402
+import versioned as V             # noqa: E402
+import mpqwrite                   # noqa: E402
+import convert_replay as C        # noqa: E402  (viewer's: cache lookup, game path, tags)
+import stats                      # noqa: E402
+
+SUFFIX = " (통계)"
+NL, BS = chr(13) + chr(10), chr(92)
+BOM = b"\xef\xbb\xbf"
+META_DIR = C.WORK.parent / "stats"      # %LOCALAPPDATA%\SinonisReplay\stats\<id>.json
+HIST_LIMIT = 20000                      # effect history entries a hero keeps (the game's own default is 30)
+EXTRA_LOOPS = 320                      # 20 s past the recorded end: at least one keyframe after the final tally
+
+
+SKIP_PARENTS = {"MISSILE", "MISSILE_INVULNERABLE", "MISSILE_HALFLIFE", "ITEM", "BEACON", "PATHINGBLOCKER"}
+
+
+def all_units(build, mods):
+    """Every CUnit id the replay's game loads (core, heroes, heroesdata, hero mods, its battleground mods), missiles
+    and the like left out: the "full" copy lets all of them keep their damage history (siege: minions, structures,
+    mercenaries, summons). Only ids that already exist are overridden, so no new catalog entry appears."""
+    import re as _re
+    import catalog_order as CO
+    root = CO.build_dir(build)
+    dirs = [root / "core.stormmod", root / "heroes.stormmod", root / "heroesdata.stormmod", root / "heromods"]
+    dirs += [CO.mod_dir(root, m) for m in mods]
+    ids = {}
+    for d in dirs:
+        for f in d.rglob("*.xml") if d.exists() else []:
+            for m in _re.finditer(r'<CUnit id="([^"]+)"(?: parent="([^"]+)")?', f.read_text(encoding="utf-8", errors="ignore")):
+                ids.setdefault(m.group(1), m.group(2))
+    return sorted(u for u, par in ids.items() if par not in SKIP_PARENTS and u not in SKIP_PARENTS)
+
+
+def extend_replay(path, extra):
+    """Lengthens the copy's header game-loop count (in place, same byte size) so playback runs past the recorded end
+    and the game writes one more replay keyframe (%TEMP%\\Heroes of the Storm\\TempKeyFrameP1, every 160 loops) after
+    the stats script's final tally. Nothing is recorded there, so the game itself is unchanged."""
+    raw = bytearray(path.read_bytes())
+    if raw[:4] != b"MPQ\x1b":
+        raise SystemExit("no replay user-data header")
+    size = int.from_bytes(raw[12:16], "little")
+    head = V.parse(bytes(raw[16:16 + size]))
+    loops = V.field(head, 3)[1]
+    V.set_field(head, 3, [9, loops + extra])
+    new = V.write(head)
+    if len(new) != size:
+        raise SystemExit("header size would change")
+    raw[16:16 + size] = new
+    path.write_bytes(bytes(raw))
+
+
+def main(replay, minimal=False, variant=None):
+    """minimal (--minimal): the script only exports the game's own scores at the end (a drift test); the copy is
+    then named "(통계-최소)". variant (--variant dummy|empty): other drift tests, "(통계-<variant>)"."""
+    replay = pathlib.Path(replay)
+    suffix = f" (통계-{variant})" if variant else " (통계-최소)" if minimal else SUFFIX
+    details = V.parse(mpyq.MPQArchive(str(replay)).read_file("replay.details"))
+    node = V.field(details, C.TAG_CACHE_HANDLES)
+    handles = [n[1] for n in node[1][1]] if node and node[1] else []
+    src_map, map_arc = C.find_map(handles)
+    name, mods = C.map_name(map_arc)
+    if any("heroesbrawlmods" in m.lower() for m in mods):
+        raise SystemExit("brawl / ARAM replay: the map can't be swapped (mod-data mismatch)")
+    mods = C.mod_chain(handles) or mods
+
+    # map: only MapScript.galaxy that starts the tally + the tally script. No camera data: the viewer's camera files
+    # (player zoom table, yaw) are part of the synchronized state, and a playback that drifts from the recorded game
+    # tallies a different game (2026-12-02: our tally = the playback's own score, both far below the recorded one).
+    put = {}
+    raw = map_arc.read_file("MapScript.galaxy")
+    script = stats.patch_mapscript(raw.decode("utf-8-sig"))
+    # the dump names this id; the reader finds the meta (heroes, skill index -> face) by it
+    info = stats.meta(replay)
+    replay_id = int(hashlib.md5(replay.name.encode("utf-8")).hexdigest()[:8], 16) % 1000000
+    META_DIR.mkdir(parents=True, exist_ok=True)
+    meta_file = META_DIR / f"{replay_id:06d}.json"
+    meta_file.write_text(json.dumps({**{k: v for k, v in info.items() if k != "table"}, "replay": str(replay)},
+                                    ensure_ascii=False, indent=1), encoding="utf-8")
+    if variant == "dummy":        # drift test A: only a harmless file added to the map
+        put["Base.StormData\\SinonisDummy.txt"] = b"sinonis drift test\r\n"
+    elif variant == "empty":      # drift test B: the script hook with an empty init
+        put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
+        put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = (
+            'include "TriggerLibs/NativeLib"\r\n\r\nvoid ' + stats.SCRIPT_NAME + "_Init () {\r\n}\r\n").encode("ascii")
+    elif variant == "timer":      # drift test C: only a 0.25 s periodic trigger that does nothing
+        put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
+        put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = (
+            'include "TriggerLibs/NativeLib"\r\n\r\ntrigger libSNST_gv_tick;\r\n\r\n'
+            "bool libSNST_gt_Tick_Func (bool testConds, bool runActions) {\r\n    return true;\r\n}\r\n\r\n"
+            "void " + stats.SCRIPT_NAME + "_Init () {\r\n"
+            '    libSNST_gv_tick = TriggerCreate("libSNST_gt_Tick_Func");\r\n'
+            "    TriggerAddEventTimePeriodic(libSNST_gv_tick, 0.25, c_timeGame);\r\n}\r\n").encode("ascii")
+    elif variant == "events":     # drift test E: damage / heal event triggers that do nothing, no global variables
+        put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
+        put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = (
+            'include "TriggerLibs/NativeLib"\r\n\r\n'
+            "bool libSNST_gt_Damage_Func (bool testConds, bool runActions) {\r\n    return true;\r\n}\r\n\r\n"
+            "bool libSNST_gt_Heal_Func (bool testConds, bool runActions) {\r\n    return true;\r\n}\r\n\r\n"
+            "void " + stats.SCRIPT_NAME + "_Init () {\r\n    trigger lv_t;\r\n\r\n"
+            '    lv_t = TriggerCreate("libSNST_gt_Damage_Func");\r\n'
+            "    TriggerAddEventUnitDamaged(lv_t, null, c_unitDamageTypeAny, c_unitDamageEither, null);\r\n"
+            '    lv_t = TriggerCreate("libSNST_gt_Heal_Func");\r\n'
+            "    TriggerAddEventUnitHealed(lv_t, null, c_unitVitalLife, null);\r\n}\r\n").encode("ascii")
+    elif variant == "globals":    # drift test G: the empty hook plus one global int, nothing executed
+        put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
+        put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = (
+            'include "TriggerLibs/NativeLib"\r\n\r\nint libSNST_gv_probe;\r\n\r\n'
+            "void " + stats.SCRIPT_NAME + "_Init () {\r\n}\r\n").encode("ascii")
+    elif variant == "histlimit":  # data only, no script: every hero keeps its whole effect history (not just 30)
+        units = ["StormHero", "StormHeroMounted"] + sorted({v["hero"] for v in info["players"].values() if v["hero"]})
+        body = "".join(f'  <CUnit id="{u}">\r\n    <EffectHistoryLimit index="Damage" value="{HIST_LIMIT}"/>\r\n'
+                       f'    <EffectHistoryLimit index="Healing" value="{HIST_LIMIT}"/>\r\n  </CUnit>\r\n' for u in units)
+        put["Base.StormData\\GameData\\UnitData.xml"] = (
+            '<?xml version="1.0" encoding="utf-8"?>\r\n<Catalog>\r\n' + body + "</Catalog>\r\n").encode("utf-8")
+    elif variant == "full":       # histlimit + every other unit keeps its damage history too (siege targets)
+        heroes = ["StormHero", "StormHeroMounted"] + sorted({v["hero"] for v in info["players"].values() if v["hero"]})
+        import gamedata
+        others = [u for u in gamedata.unit_ids(int(str(info["build"]).rsplit(".", 1)[-1]), mods) if u not in heroes]
+        hist = lambda u, both: (f'  <CUnit id="{u}">' + NL + f'    <EffectHistoryLimit index="Damage" value="{HIST_LIMIT}"/>' + NL
+                                + (f'    <EffectHistoryLimit index="Healing" value="{HIST_LIMIT}"/>' + NL if both else "")
+                                + "  </CUnit>" + NL)
+        body = "".join(hist(u, True) for u in heroes) + "".join(hist(u, False) for u in others)
+        put["Base.StormData" + BS + "GameData" + BS + "UnitData.xml"] = (
+            '<?xml version="1.0" encoding="utf-8"?>' + NL + "<Catalog>" + NL + body + "</Catalog>" + NL).encode("utf-8")
+        print("units  ", len(heroes), "heroes +", len(others), "others")
+    elif variant == "calib":      # catalog calibration (calib.py): the playback may drift, only the catalogs are read
+        import calib
+        put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
+        put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = calib.galaxy(
+            info["build"], [m for m in mods if "heroesmapmods" in m.lower()], stats.SCRIPT_NAME).encode("ascii")
+    elif variant == "names":      # histlimit + calib.galaxy_names: effect names printed on first damage
+        import calib
+        units = ["StormHero", "StormHeroMounted"] + sorted({v["hero"] for v in info["players"].values() if v["hero"]})
+        body = "".join(f'  <CUnit id="{u}">\r\n    <EffectHistoryLimit index="Damage" value="{HIST_LIMIT}"/>\r\n'
+                       f'    <EffectHistoryLimit index="Healing" value="{HIST_LIMIT}"/>\r\n  </CUnit>\r\n' for u in units)
+        put["Base.StormData\\GameData\\UnitData.xml"] = (
+            '<?xml version="1.0" encoding="utf-8"?>\r\n<Catalog>\r\n' + body + "</Catalog>\r\n").encode("utf-8")
+        put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
+        put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = calib.galaxy_names(
+            info["build"], stats.SCRIPT_NAME).encode("ascii")
+    elif variant == "allfx":      # calib.galaxy_allfx: every damage / healer effect fired once on known victims
+        import calib
+        units = ["StormHero", "StormHeroMounted"] + list(calib.ALLFX_VICTIMS)
+        body = "".join(f'  <CUnit id="{u}">\r\n    <EffectHistoryLimit index="Damage" value="{HIST_LIMIT}"/>\r\n'
+                       f'    <EffectHistoryLimit index="Healing" value="{HIST_LIMIT}"/>\r\n  </CUnit>\r\n' for u in units)
+        put["Base.StormData\\GameData\\UnitData.xml"] = (
+            '<?xml version="1.0" encoding="utf-8"?>\r\n<Catalog>\r\n' + body + "</Catalog>\r\n").encode("utf-8")
+        put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
+        put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = calib.galaxy_allfx(
+            info["build"], stats.SCRIPT_NAME).encode("ascii")
+    elif variant == "anchors":    # catalog anchors (calib.galaxy_anchors): the game prints real names by index
+        import calib
+        idx = json.loads(pathlib.Path(sys.argv[sys.argv.index("--idx") + 1]).read_text()) if "--idx" in sys.argv else {}
+        put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
+        put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = calib.galaxy_anchors(
+            info["build"], idx, stats.SCRIPT_NAME).encode("ascii")
+    elif variant == "notick":     # drift test D: the minimal script without its periodic trigger
+        g = stats.galaxy(replay, replay_id, info, True)
+        g = g.replace('    libSNST_gv_tick = TriggerCreate("libSNST_gt_Tick_Func");\n', "")
+        g = g.replace("    TriggerAddEventTimePeriodic(libSNST_gv_tick, 0.25, c_timeGame);\n", "")
+        if "TriggerAddEventTimePeriodic" in g:
+            raise SystemExit("notick: periodic trigger still there")
+        put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
+        put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = g.encode("utf-8")
+    else:
+        put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
+        put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = stats.galaxy(replay, replay_id, info, minimal).encode("utf-8")
+    C.WORK.mkdir(parents=True, exist_ok=True)
+    built = C.WORK / f"{name}_stats.StormMap"
+    mpqwrite.rewrite(src_map, built, put=put)
+    names = {n.decode() for n in (mpyq.MPQArchive(str(built), listfile=True).files or [])}
+    missing = [n for n in put if n not in names]
+    if missing:
+        raise SystemExit(f"not in the built map: {missing}")
+    map_rel = f"{C.MAP_DIR_REL}/{name}_stats_{hashlib.md5(built.read_bytes()).hexdigest()[:8]}.StormMap"
+    dest_map = C.GAME / "Maps" / pathlib.PurePosixPath(map_rel)
+    dest_map.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(built, dest_map)
+
+    # replay copy: same details edit as the viewer (local map, no cache handles, mod list), sync checks dropped.
+    # (Keeping the replay's own cache handles for the mods fails with a mod-data mismatch, tested 2026-12-02.)
+    V.set_field(details, C.TAG_MAP_FILE, V.blob(map_rel.encode()))
+    V.set_field(details, C.TAG_CACHE_HANDLES, V.optional(V.array([])))
+    V.set_field(details, C.TAG_MOD_PATHS, V.optional(V.array(
+        [V.blob(b"Mods/Heroes.StormMod"), V.blob(b"Mods/HeroesData.StormMod")] + [V.blob(m.encode()) for m in mods])))
+    for n in range(1, 50):   # a copy the game still has open can't be replaced: take the next name
+        out = replay.with_name(replay.stem + (suffix if n == 1 else f"{suffix[:-1]}-{n})") + replay.suffix)
+        try:
+            mpqwrite.rewrite(replay, out, put={"replay.details": V.write(details)}, delete=["replay.sync.events"])
+            break
+        except PermissionError:
+            continue
+
+    extend_replay(out, EXTRA_LOOPS)
+    check = mpyq.MPQArchive(str(out))
+    assert b"replay.sync.events" not in check.files
+    assert V.field(V.parse(check.read_file("replay.details")), C.TAG_MAP_FILE)[1] == map_rel.encode()
+    print("map    ", src_map.name, "->", dest_map)
+    print("mod    ", ", ".join(mods))
+    print("replay ", out)
+    print("meta   ", meta_file)
+    return out, meta_file
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], "--minimal" in sys.argv,
+         sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else None)
