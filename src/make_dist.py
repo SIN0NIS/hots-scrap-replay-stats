@@ -12,7 +12,7 @@ NAME = "HotSDonut"
 
 SOURCES = ["donut_app.py", "gamedata.py", "effect_history.py", "hsd.py", "make_donut.py", "cc_table.py",
            "replay_analyze.py", "timeline.py", "stats.py", "stats_check.py", "stats_replay.py", "effect_buttons.py",
-           "make_view.py", "icons.py", "versioned.py", "hero_portraits.json", "vendor/mpyq.py", "vendor/protocol91756.py", "vendor/decoders.py"]
+           "make_view.py", "icons.py", "versioned.py", "hero_portraits.json", "donut.ico", "vendor/mpyq.py", "vendor/protocol91756.py", "vendor/decoders.py"]
 FROM_VIEWER = ["convert_replay.py", "mpqwrite.py", "vendor/StormLib.dll", "vendor/LICENSE-StormLib.txt",
                "vendor/LICENSE-mpyq.txt"]
 README = """리플레이 도넛 통계 (HotSDonut)
@@ -26,6 +26,8 @@ README = """리플레이 도넛 통계 (HotSDonut)
 - [간이 통계 (재생 없이)]: 게임 없이 리플레이 파일만 읽어 몇 초 만에 점수·레벨·특성·킬/죽음(기술별 나눔 없음).
 - 언어: 시작할 때 고름("다음부터 이 언어로만 시작" 을 체크하면 묻지 않음). [언어 / Language] 버튼으로 언제든 바꿈.
 - .hsd 파일은 경기당 수십 KB 입니다. 보기 화면(도넛 통계 보기.html)에 끌어다 놓으면 다른 PC 에서도 열립니다.
+  설치 없이 사이트에서도 열 수 있습니다(폰 포함): https://hotscrap.com/donut/
+- 새 판은 https://github.com/SIN0NIS/hots-scrap-replay-stats/releases 에서 받습니다.
 - 새 패치: 프로그램을 새로 받을 필요 없음. [통계 만들기]를 누르면 그 패치 자료(약 0.8MB)를 hotscrap.com 에서 저절로 받아 옵니다
   (%LOCALAPPDATA%\\SinonisReplay\\packs 에 저장). 자료가 아직 안 올라왔으면 [간이 통계]만 됩니다. 인터넷이 안 되면 받은 <빌드>.pack.gz 를
   exe 옆 packs 폴더에 넣어도 됩니다.
@@ -45,6 +47,8 @@ talents, kills / deaths (no split by skill or target).
 - The original replay is not touched (a "(통계-full)" copy appears next to it); a stats copy of the map is put in
   the game's Maps folder.
 - A .hsd file is a few tens of KB. Drop it on the viewer page (도넛 통계 보기.html) to open it on another PC.
+  Or open it on the site, nothing to install (phones too): https://hotscrap.com/donut/
+- New versions: https://github.com/SIN0NIS/hots-scrap-replay-stats/releases
 - Language: chosen at start ("Always start in this language" skips the question); change it any time with the
   [언어 / Language] button. The viewer page has its own 한국어 / English button.
 - New patch: no new program needed. [Make stats] downloads that patch's data (about 0.8 MB) from hotscrap.com by
@@ -89,10 +93,12 @@ def build():
     packs = stage()
     sep = ";"
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir", "--name", NAME,
+            "--icon", str(STAGE / "donut.ico"),
             "--distpath", str(OUT / "build_dist"), "--workpath", str(OUT / "build"), "--specpath", str(OUT),
             "--paths", str(STAGE), "--paths", str(STAGE / "vendor"),
             *(["--add-data", f"{STAGE / 'packs'}{sep}packs"] if packs else []),
             "--add-data", f"{STAGE / 'hero_portraits.json'}{sep}.",
+            "--add-data", f"{STAGE / 'donut.ico'}{sep}.",
             "--add-data", f"{STAGE / 'vendor' / 'StormLib.dll'}{sep}vendor",
             "--add-data", f"{STAGE / 'vendor' / 'LICENSE-StormLib.txt'}{sep}vendor",
             "--add-data", f"{STAGE / 'vendor' / 'LICENSE-mpyq.txt'}{sep}vendor",

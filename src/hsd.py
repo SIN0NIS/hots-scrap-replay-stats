@@ -116,6 +116,7 @@ def save_quick(replay, out_dir):
 LOADER = r"""<style>
 #loadbar{display:flex;gap:8px;align-items:center;margin:-6px 0 10px;font-size:13px;color:var(--text-secondary)}
 #loadbar select{font:inherit;background:var(--surface-2);color:var(--text-primary);border:1px solid var(--grid);border-radius:6px;padding:4px 6px;max-width:520px}
+#empty .alt{margin-top:14px;padding-top:12px;border-top:1px solid var(--grid);font-size:14px}#empty a{color:inherit;text-decoration:underline}
 #empty{margin:40px auto;max-width:640px;text-align:center;border:2px dashed var(--grid);border-radius:12px;padding:40px;color:var(--text-secondary);font-size:15px;line-height:1.8}
 body.drag #empty,body.drag .viz-root{outline:3px dashed #ffd27a;outline-offset:-6px}
 @media (max-width:760px){#loadbar{flex-wrap:wrap;margin:0 0 10px}#loadbar select{max-width:100%;flex:1 1 100%}#hint{display:none}#empty{margin:20px 0;padding:20px}}
@@ -145,10 +146,20 @@ async function openBytes(buf){
 function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");
  const c=D.check||[null,""],mark=c[0]===true?"✔":c[0]===false?"⚠":"?",txt=LANG==="en"&&c[2]?c[2]:c[1];
  document.getElementById("checkbox").innerHTML=txt?`<div class="check"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt)}
+// the empty page: how to open a file, where the program comes from (its release page, never a direct exe link), and
+// the other way to view (the downloaded page <-> the site)
+function emptyText(){const R="https://github.com/SIN0NIS/hots-scrap-replay-stats",S="https://hotscrap.com/donut/",
+ a=(u,x)=>`<a href="${u}" target="_blank" rel="noopener">${x}</a>`;
+ return tr("경기 파일(<b>.hsd</b>)을 이 창에 끌어다 놓거나 위의 <b>경기 파일 열기</b>를 누르세요.","Drop a game file (<b>.hsd</b>) on this window or press <b>Open game file</b> above.")
+ +"<br>"+tr("파일은 "+a(R,"리플레이 세부 통계 프로그램")+"(Windows)이 만듭니다. 받기: "+a(R+"/releases/latest","Releases 페이지"),
+  "The files are made by the "+a(R,"Replay Stats program")+" (Windows). Get it on the "+a(R+"/releases/latest","Releases page")+".")
+ +'<div class="alt">'+(window.DONUT_SITE
+  ?tr("이 화면은 받은 zip 안의 <b>도넛 통계 보기.html</b> 로도 똑같이 열립니다(인터넷 없이).","The same viewer is in the downloaded zip as <b>도넛 통계 보기.html</b> (works offline).")
+  :tr("설치 없이 사이트에서도 열 수 있습니다(폰 포함): ","You can also open files on the site, nothing to install (phones too): ")+a(S,"hotscrap.com/donut"))+"</div>"}
 // the loader's own words, again on a language switch
 function loaderLang(){const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};
  t("pick","경기 파일 열기 (.hsd)","Open game file (.hsd)");t("hint","파일을 이 창에 끌어다 놓아도 됩니다","or drop a file on this window");
- const em=document.getElementById("empty");if(em)em.innerHTML=tr("경기 파일(<b>.hsd</b>)을 이 창에 끌어다 놓거나 위의 <b>경기 파일 열기</b>를 누르세요.<br>파일은 리플레이 도넛 통계 프로그램이 만듭니다.","Drop a game file (<b>.hsd</b>) on this window or press <b>Open game file</b> above.<br>The files are made by the Replay Donut Stats program.");
+ const em=document.getElementById("empty");if(em)em.innerHTML=emptyText();
  const o=document.querySelector("#list option[value='']");if(o)o.textContent=tr("내 경기 목록…","My games…");
  if(D)gameHead();else document.getElementById("title").textContent=tr("리플레이 도넛 통계","Replay Donut Stats")}
 async function openUrl(u){try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);await openBytes(await r.arrayBuffer())}catch(e){alert(tr("파일을 열지 못했습니다: ","Could not open the file: ")+e.message)}}
@@ -157,7 +168,7 @@ function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일�
  const root=document.querySelector(".viz-root"),bar=document.createElement("div");bar.id="loadbar";
  bar.innerHTML='<button id="pick">경기 파일 열기 (.hsd)</button><input type="file" id="fileIn" hidden><select id="list" hidden></select><span id="hint">파일을 이 창에 끌어다 놓아도 됩니다</span>';
  root.insertBefore(bar,root.firstChild);
- const em=document.createElement("div");em.id="empty";em.innerHTML="경기 파일(<b>.hsd</b>)을 이 창에 끌어다 놓거나 위의 <b>경기 파일 열기</b>를 누르세요.<br>파일은 리플레이 도넛 통계 프로그램이 만듭니다.";
+ const em=document.createElement("div");em.id="empty";em.innerHTML=emptyText();
  document.querySelector(".wrap").before(em);
  if(!D)document.querySelector(".wrap").style.display="none";
  loaderLang();

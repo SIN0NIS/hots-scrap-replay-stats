@@ -226,6 +226,11 @@ class App:
             "결과 페이지 맨 위에 실제 경기와 같은지(리플레이에 저장된 점수와 비교)가 표시됩니다.",
             "ARAM / brawl replays can't use [Make stats] (quick stats work). The top of the result page tells whether the "
             "playback matched the real game (compared with the scores saved in the replay).")).pack(anchor="w")
+        site = ttk.Label(top, wraplength=770, foreground="#1a5fb4", cursor="hand2", text=L(
+            ".hsd 결과는 exe 옆 '도넛 통계 보기.html' 또는 사이트 hotscrap.com/donut 에서 열립니다(폰 포함) — 누르면 사이트 열기",
+            "Open .hsd results with '도넛 통계 보기.html' next to the exe, or on the site hotscrap.com/donut (phones too) — click to open"))
+        site.pack(anchor="w", pady=(4, 0))
+        site.bind("<Button-1>", lambda e: webbrowser.open("https://hotscrap.com/donut/"))
 
     def change_lang(self):
         global LANG
@@ -439,6 +444,10 @@ def main():
         return
     global LANG
     root = tk.Tk()
+    try:
+        root.iconbitmap(default=str(HERE / "donut.ico"))     # the HotS Scrap icon, on every window
+    except Exception:
+        pass
     s = settings()
     LANG = s.get("lang") or windows_lang()
     if not s.get("fixed"):                 # ask at every start until "always start in this language" is ticked
