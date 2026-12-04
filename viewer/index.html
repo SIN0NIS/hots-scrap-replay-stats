@@ -65,7 +65,7 @@ button.on{border-color:var(--text-primary);font-weight:700}
 .legend div{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:4px;cursor:pointer}
 .legend div.sel{background:var(--surface-2);font-weight:700}
 .sw{width:10px;height:10px;border-radius:2px;flex:none}
-.legend .v{margin-left:auto;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend .nm{display:contents}.legend .v{margin-left:auto;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .detail{flex:1;min-width:360px;max-width:560px}
 .bar{display:grid;grid-template-columns:minmax(80px,230px) minmax(60px,1fr) minmax(60px,100px);gap:8px;align-items:center;font-size:13px;margin:3px 0}
 .bar .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center}
@@ -169,10 +169,10 @@ body.f-r #ff-r i,body.f-c #ff-c i,body.f-i #ff-i i,body.f-v #ff-v i{transform:ro
 body:not(.f-r) #tl,body:not(.f-r) #range,body:not(.f-c) #cmpbar,body:not(.f-i) #checkbox,body:not(.f-i) #note{display:none!important}
 #tstat{display:block;overflow-x:auto;max-width:100%}#tl{margin:4px 0}.note{margin-top:4px}.check{max-height:none;display:block}.check::after{content:none}
 body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6px 0 2px;padding:7px 10px;font-size:12px}
-@media (orientation:portrait){.pane>.donut,.cside>.donut{margin:0 auto}}
-@media (orientation:landscape){.board.mob th{font-size:11px}.board.mob td{font-size:13px}.mh div{width:120px}
- .pane,.cside{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:start}
- .pane>h2,.cside>h2,.cside>h3{grid-column:1/-1}.pane>.legend,.pane>.detail,.cside>.legend{grid-column:2;margin-top:0}}
+@media (orientation:landscape){.board.mob th{font-size:11px}.board.mob td{font-size:13px}.mh div{width:120px}}
+.pane,.cside{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:start}
+.pane>h2,.cside>h2,.cside>h3{grid-column:1/-1}.pane>.legend,.pane>.detail,.cside>.legend{grid-column:2;margin-top:0}
+@media (orientation:portrait){.pane,.cside{column-gap:8px}#panel .legend{font-size:12px}#panel .phead{padding:6px 10px}#panel h2{margin:4px 0 2px}#panel .legend div{gap:4px;padding:2px}#panel .legend .nm{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#panel .legend .v{font-size:11px}#board,#tstat{scroll-margin-top:12px}}
 .board.tal{width:100%}.board.tal td.tc small{display:none}.board.tal th.tc,.board.tal td.tc{width:auto;padding:3px 1px;font-size:10px;white-space:normal}
 .board.tal img.tal{width:30px;height:30px;margin:0 auto}.board.tal td.who{max-width:64px}
 #panel{z-index:100000;padding:0 12px 30px;width:auto;box-shadow:none}
@@ -414,7 +414,7 @@ function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
    g.style.cursor="pointer";g.onclick=()=>onpick(l.x.k);g.onmouseenter=()=>lit(l.x.k);g.onmouseleave=()=>lit(null);svg.appendChild(g)})});
  lg.innerHTML="";
  items.forEach((x,i)=>{const d=document.createElement("div");if(sel===x.k)d.className="sel";d._k=x.k;
-  d.innerHTML=`<span class="sw${unc(dim,x.k)?" unc":""}" style="background-color:${color(dim,x.k,i)}"></span>${img(icon(dim,x.k))}${name(dim,x.k)}${tag(dim,x.k)}<span class="v">${VM()==="pct"?ps(x.v,tot)+(rel()&&x.f!==undefined?" · "+OFW(pct(x.v,x.f)):""):av(x.v)+" · "+(rel()&&x.f!==undefined?OFW(pct(x.v,x.f)):ps(x.v,tot))}</span>`;
+  d.innerHTML=`<span class="sw${unc(dim,x.k)?" unc":""}" style="background-color:${color(dim,x.k,i)}"></span>${img(icon(dim,x.k))}<span class="nm">${name(dim,x.k)}${tag(dim,x.k)}</span><span class="v">${VM()==="pct"?ps(x.v,tot)+(rel()&&x.f!==undefined?" · "+OFW(pct(x.v,x.f)):""):av(x.v)+" · "+(rel()&&x.f!==undefined?OFW(pct(x.v,x.f)):ps(x.v,tot))}</span>`;
   d.onclick=()=>onpick(x.k);d.onmouseenter=()=>lit(x.k);d.onmouseleave=()=>lit(null);lg.appendChild(d);rowsEl.push(d)});
  if(!items.length)lg.innerHTML="<div>"+(VM()==="n"?tr("횟수 없음 — 이 항목은 잡힌 기록 없이 점수로만 채워짐 (절대값·비율로 보세요)","No counts: this item is filled from the score only, no records caught (see Amount / Share)"):tr("기록 없음","No records"))+"</div>";
 }
@@ -524,7 +524,7 @@ document.addEventListener("click",e=>{const c=e.target.closest(".check");if(c&&M
 function panel(extra){
  const pn=document.getElementById("panel"),cm=CMP(),was=pn.style.display;pn.style.display=cur.h===null&&!cm?"none":"";
  const op=pn.style.display!=="none",inl=INL();document.body.style.overflow=MOB()&&!inl&&op?"hidden":"";backHook(op&&!inl);if(MOB()&&!inl&&was==="none"&&op)pn.scrollTop=0;
- const key=op?(cm?"cmp":cur.h)+"/"+cur.tab+"/"+cur.dj:null;if((inl||BELOW())&&op&&key!==panel.last)requestAnimationFrame(()=>pn.scrollIntoView({behavior:"smooth",block:"start"}));panel.last=key;
+ const key=op?(cm?"cmp":cur.h)+"/"+cur.tab+"/"+cur.dj:null;if((inl||BELOW())&&op&&key!==panel.last)requestAnimationFrame(()=>{const b=MOB()&&PORT()&&[...document.querySelectorAll("#board,#tstat")].find(e=>e.offsetHeight);(b&&pn.offsetTop-b.offsetTop<innerHeight*0.6?b:pn).scrollIntoView({behavior:"smooth",block:"start"})});panel.last=key;
  document.querySelector(".main").style.display=cm?"none":"";document.getElementById("cmp").style.display=cm?"":"none";
  if(cm){const n=t=>[...cur.sel].filter(i=>D.heroes[i].team===t).length;
   document.getElementById("phead").innerHTML=`<b>${tr("묶어 비교","Compare")}</b> <span style="color:var(--blueline)">${tr("파랑 "+n(0)+"명","Blue "+n(0))}</span> vs <span style="color:var(--redline)">${tr("빨강 "+n(1)+"명","Red "+n(1))}</span> <button class="tog x">${tr("닫기 ✕","Close ✕")}</button>`;
@@ -587,7 +587,7 @@ function draw(){
  const one=mw<640;mn.style.gridTemplateColumns=one?"minmax(0,1fr)":"";mn.style.overflow=one?"auto":"";mn.classList.toggle("one",one);
  const s1=one?cl(Math.min(mh*0.6,mw/2.1),160,340):cl(Math.min(mh-150,mw*0.5/2.1),160,380),sd1=cl(s1*0.55,110,170),s2=one?cl(mw/2.4,130,260):cl(Math.min(mh*0.45-30,mw*0.45/2.3),130,260),sd2=cl(s2*0.7,105,150);
  let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(!MOB()){const pw=one?mw:mw/2-16,fit=(S,Dd,hf)=>S+2*Dd<=pw?[S,Dd]:pw-240>=170?[pw-240,120]:[cl(Math.min(pw-12,mh*hf),140,300),4];[S1,D1]=fit(S1,D1,0.42);[S2,D2]=fit(S2,D2,0.36)}   // labels beside a donut only when they fit; else the list next to it names the slices
- if(MOB()){const w=document.getElementById("panel").clientWidth-28;S1=cl(Math.min(w*0.66,innerHeight*0.5),150,250);S2=cl(Math.min(w*0.58,innerHeight*0.5),140,220);D1=D2=4}
+ if(MOB()){const w=document.getElementById("panel").clientWidth-28,p=PORT();S1=p?cl(w*0.4,120,200):cl(Math.min(w*0.66,innerHeight*0.5),150,250);S2=p?cl(w*0.36,110,180):cl(Math.min(w*0.58,innerHeight*0.5),140,220);D1=D2=4}   // portrait: donut left, its list right: the board and the donut on one screen
  if(cur.a!==null&&!i1.some(x=>x.k===cur.a))cur.a=null;
  document.getElementById("t1").textContent=hn(H())+" · "+met[1]+" · "+by(dl[d1]);
  donut(document.getElementById("d1"),document.getElementById("l1"),i1,d1,cur.a,k=>{cur.a=cur.a===k?null:k;cur.b=null;draw()},met[1],S1,D1);
