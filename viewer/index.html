@@ -106,6 +106,8 @@ path.slice{cursor:pointer;stroke:var(--surface-1);stroke-width:2}
 .cside{display:flex;flex-direction:column;min-height:0;min-width:0;border-top:3px solid var(--blueline);padding-top:4px}
 .cside.t1{border-top-color:var(--redline)}.cside h2{font-size:14px;margin:2px 0 4px}
 .cside{overflow:auto}.cside .legend{flex:none}.cside h3.c2t{font-size:13px;margin:14px 0 4px;padding-top:8px;border-top:1px solid var(--grid)}.cside h3.c2t small{color:var(--text-secondary);font-weight:400}.cside .empty{color:var(--text-secondary);font-size:13px;padding:30px 0}
+/* upright phone: board first, the detail opens right under it, the rest (range, compare, game notes) folds at the bottom */
+.fold{display:none}
 /* middle width (laptop, small window, tablet): the whole board, the panel slides in over its right side */
 @media (min-width:761px) and (max-width:1559px){
 .wrap{display:block}.left{overflow-x:auto;max-width:100%}
@@ -154,6 +156,18 @@ h1{font-size:16px}.check{display:block}
 .board.tp .tph th.t1 img{border-bottom-color:var(--redline)}.board.tp .tph th.on img{outline:2px solid #ffd27a;outline-offset:1px}
 .board.tp .tb{border-left:2px solid #ffffff40}.board.tp td.top{color:#ffd27a;text-shadow:none}.board.tp td.on{box-shadow:inset 0 0 0 1px #ffd27a88}
 .board.tp .tpk td{border:0;padding-top:6px;cursor:default}.board.tp .pick{margin:0;padding:3px 0;width:26px;font-size:11px}
+@media (orientation:portrait){
+.viz-root{display:flex;flex-direction:column}.toprow,.wrap,.left{display:contents}
+#loadbar{order:1}#empty{order:2}h1{order:3;font-size:15px;margin:0 0 8px}#teams{order:4;margin:0 0 8px}#tabs{order:5;margin:0 0 6px}
+#tstat{order:6}#board{order:7}#panel{order:8}#ff-r{order:9}#tl{order:10}#range{order:11}#ff-c{order:12}#cmpbar{order:13}#ff-i{order:14}#checkbox{order:15}#note{order:16}
+#panel{position:static;inset:auto;z-index:auto;width:auto;height:auto;overflow:visible;margin:10px 0 0;border:1px solid var(--grid);border-radius:8px;padding:0 10px 14px}
+#panel .phead{margin:0 -10px 8px;padding:8px 10px;border-radius:8px 8px 0 0}
+.fold{display:flex;align-items:center;gap:8px;width:100%;margin:10px 0 4px;padding:9px 12px;text-align:left;font-size:13px;font-weight:700;background:var(--surface-2)}
+.fold small{color:var(--text-secondary);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.fold i{margin-left:auto;font-style:normal;transition:transform .15s}
+body.f-r #ff-r i,body.f-c #ff-c i,body.f-i #ff-i i{transform:rotate(180deg)}.fold.off{display:none}
+body:not(.f-r) #tl,body:not(.f-r) #range,body:not(.f-c) #cmpbar,body:not(.f-i) #checkbox,body:not(.f-i) #note{display:none!important}
+#tstat{display:block;overflow-x:auto;max-width:100%}#tl{margin:4px 0}.note{margin-top:4px}.check{max-height:none;display:block}.check::after{content:none}
+}
 @media (orientation:landscape){.board.mob th{font-size:11px}.board.mob td{font-size:13px}.mh div{width:120px}
  .pane,.cside{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:start}
  .pane>h2,.cside>h2,.cside>h3{grid-column:1/-1}.pane>.legend,.pane>.detail,.cside>.legend{grid-column:2;margin-top:0}}
@@ -412,7 +426,18 @@ const COLS=["처치","도움","죽음","공성 피해","영웅 피해","치유",
  COLSE=["Kills","Assists","Deaths","Siege dmg","Hero dmg","Healing","Self heal","XP","Merc dmg","Dmg taken","CC dealt","Time dead"],COLN=()=>LANG==="en"?COLSE:COLS;
 const secs=v=>Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0");
 const clock=loop=>{const v=Math.max(0,(loop-D.gates)/16);return Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0")};   // game clock: 0:00 when the gates open
+const INL=()=>MOB()&&matchMedia("(orientation:portrait)").matches;   // upright phone: the panel sits under the board
+let FOLD=(()=>{try{return JSON.parse(localStorage.getItem("donut.fold")||"{}")}catch(e){return {}}})();
+function folds(){const root=document.querySelector(".viz-root");
+ [["r",tr("범위 · 타임라인","Range · timeline"),cur.rg.mode==="all"?tr("경기 전체","whole game"):tr("범위 지정 중","range set")],
+  ["c",tr("묶어 비교","Compare groups"),cur.sel.size?tr(cur.sel.size+"명 고름",cur.sel.size+" picked"):""],
+  ["i",tr("경기 안내 · 설명","Game check · notes"),""]].forEach(([k,t,sub])=>{let b=document.getElementById("ff-"+k);
+  if(!b){b=document.createElement("button");b.id="ff-"+k;b.className="fold";root.appendChild(b);
+   b.onclick=()=>{FOLD[k]=!FOLD[k];document.body.classList.toggle("f-"+k,!!FOLD[k]);try{localStorage.setItem("donut.fold",JSON.stringify(FOLD))}catch(e){}if(k==="r"&&FOLD[k])timeline()}}
+  document.body.classList.toggle("f-"+k,!!FOLD[k]);b.innerHTML=`<span>${t}</span><small>${sub}</small><i>▾</i>`;
+  b.classList.toggle("off",k==="c"&&cur.tab!=="stat"||k==="r"&&cur.tab==="death")})}
 function board(){
+ folds();
  const t=document.getElementById("teams");
  t.innerHTML=D.teams.map((x,i)=>`<span class="t${i}">${TN(i)} <b>${x.kills}</b> ${tr("킬","kills")} · ${tr(x.level+" 레벨","level "+x.level)}${x.win?" · "+tr("승리","Victory"):""}</span>`).join("");
  const tg=document.getElementById("tabs");tg.innerHTML="";
@@ -431,7 +456,7 @@ function scores(tb,idx){
  const W=D.heroes.map(h=>win(h)),R=rel();
  const val=D.heroes.map((h,i)=>COLS.map((_,c)=>{const v=cellv(h,c,W[i]);if(v===null)return null;return R?(cellv(h,c,ALL)>0?v/cellv(h,c,ALL):null):v}));
  const best=COLS.map((_,c)=>Math.max(...val.map(x=>x[c]||0)));
- if(MOB())return (PORT()?tscores:mscores)(tb,idx,val,best,W,R);
+ if(MOB())return (PORT()&&tb.id==="board"?tscores:mscores)(tb,idx,val,best,W,R);
  tb.className="board";
  tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}">${c}</th>`).join("")+"<th></th></tr>";
  idx.forEach(i=>{const h=D.heroes[i];
@@ -494,7 +519,8 @@ addEventListener("keydown",e=>{const x=document.querySelector("#phead .x");if(e.
 document.addEventListener("click",e=>{const c=e.target.closest(".check");if(c&&MOB())c.classList.toggle("open")});
 function panel(extra){
  const pn=document.getElementById("panel"),cm=CMP(),was=pn.style.display;pn.style.display=cur.h===null&&!cm?"none":"";
- document.body.style.overflow=MOB()&&pn.style.display!=="none"?"hidden":"";backHook(pn.style.display!=="none");if(MOB()&&was==="none"&&pn.style.display!=="none")pn.scrollTop=0;
+ const op=pn.style.display!=="none",inl=INL();document.body.style.overflow=MOB()&&!inl&&op?"hidden":"";backHook(op&&!inl);if(MOB()&&!inl&&was==="none"&&op)pn.scrollTop=0;
+ const key=op?(cm?"cmp":cur.h)+"/"+cur.tab+"/"+cur.dj:null;if(inl&&op&&key!==panel.last)requestAnimationFrame(()=>pn.scrollIntoView({behavior:"smooth",block:"start"}));panel.last=key;
  document.querySelector(".main").style.display=cm?"none":"";document.getElementById("cmp").style.display=cm?"":"none";
  if(cm){const n=t=>[...cur.sel].filter(i=>D.heroes[i].team===t).length;
   document.getElementById("phead").innerHTML=`<b>${tr("묶어 비교","Compare")}</b> <span style="color:var(--blueline)">${tr("파랑 "+n(0)+"명","Blue "+n(0))}</span> vs <span style="color:var(--redline)">${tr("빨강 "+n(1)+"명","Red "+n(1))}</span> <button class="tog x">${tr("닫기 ✕","Close ✕")}</button>`;
