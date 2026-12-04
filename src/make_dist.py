@@ -124,7 +124,7 @@ def codepack(code):
     key = codesign.load_key()
     out = OUT / "code"
     out.mkdir(parents=True, exist_ok=True)
-    z = out / f"code-{code}.zip"
+    z = out / f"code-{code}.cpk"            # a zip (*.zip files are kept out of the site repo)
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for f in sorted(STAGE.rglob("*")):
             rel = f.relative_to(STAGE).as_posix()
@@ -136,7 +136,7 @@ def codepack(code):
     import launcher
     assert codesign.verify(codesign.canonical(man), man["sig"], launcher.PUBKEY), "the key is not the exe's key"
     (out / "latest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1), encoding="utf-8")
-    for old in out.glob("code-*.zip"):
+    for old in out.glob("code-*.*"):
         if old != z:
             old.unlink()
     print(z, f"{z.stat().st_size // 1024} KB", "code", code)

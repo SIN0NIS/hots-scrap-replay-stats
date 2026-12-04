@@ -57,7 +57,7 @@ def site():
     if (code / "latest.json").exists():
         (SITE / "code").mkdir(exist_ok=True)
         man = json.loads((code / "latest.json").read_text(encoding="utf-8"))
-        for old in (SITE / "code").glob("code-*.zip"):
+        for old in (SITE / "code").glob("code-*.*"):
             if old.name != man["zip"]:
                 old.unlink()
         shutil.copyfile(code / man["zip"], SITE / "code" / man["zip"])
