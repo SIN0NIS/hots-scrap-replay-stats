@@ -672,8 +672,8 @@ PAGE = r"""<!DOCTYPE html>
 --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--muted:#6b6b8b;
 --blue:#1b3a6e;--blue2:#21457f;--red:#5a1a3a;--red2:#6a2045;--blueline:#38b6ff;--redline:#ff4d7a}
 body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b20}
-#zoom{position:fixed;right:10px;top:8px;z-index:5;display:flex;gap:4px;align-items:center;font-size:12px;color:var(--text-secondary)}#zoom button{padding:2px 9px}
-.viz-root{background:radial-gradient(ellipse at top,#2a1f5c 0,#14122b 60%);color:var(--text-primary);min-height:100vh;padding:18px 22px;box-sizing:border-box}
+#zoom{position:absolute;right:10px;top:8px;z-index:5;display:flex;gap:4px;align-items:center;font-size:12px;color:var(--text-secondary)}#zoom button{padding:2px 9px}
+.viz-root{position:relative;background:radial-gradient(ellipse at top,#2a1f5c 0,#14122b 60%);color:var(--text-primary);min-height:100vh;padding:18px 22px;box-sizing:border-box}
 .board{border-collapse:separate;border-spacing:0 3px;font-size:15px}
 .board th{color:var(--text-secondary);font-weight:400;font-size:12px;padding:4px 8px;text-align:right}
 .board th:nth-child(-n+2){text-align:left}
@@ -705,6 +705,7 @@ button.on{border-color:var(--text-primary);font-weight:700}
 .sub button{font-size:12px;padding:3px 8px}
 .main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;margin-top:4px;flex:1;min-height:0}
 .pane{display:flex;flex-direction:column;min-height:0}
+.main.one{grid-auto-rows:max-content}.main.one .pane .legend,.main.one .pane.side .detail{flex:none;overflow:visible}
 .pane .legend{flex:1;overflow:auto;min-height:60px;margin-top:2px}
 .pane.side .detail{flex:1;overflow:auto;min-height:60px;max-width:none;min-width:0;border-top:1px solid var(--grid);padding-top:4px}
 .rng input,.rng select{font:inherit;font-size:12px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--grid);border-radius:4px;padding:2px 4px;width:52px}
@@ -775,10 +776,10 @@ path.slice{cursor:pointer;stroke:var(--surface-1);stroke-width:2}
 .cside{overflow:auto}.cside .legend{flex:none}.cside h3.c2t{font-size:13px;margin:14px 0 4px;padding-top:8px;border-top:1px solid var(--grid)}.cside h3.c2t small{color:var(--text-secondary);font-weight:400}.cside .empty{color:var(--text-secondary);font-size:13px;padding:30px 0}
 /* upright phone: board first, the detail opens right under it, the rest (range, compare, game notes) folds at the bottom */
 .fold{display:none}
-/* middle width (laptop, small window, tablet): the whole board, the panel slides in over its right side */
+/* PC, middle width (laptop, small window): no room beside the board, so the panel opens right under it, nothing covered */
 @media (min-width:761px) and (max-width:1559px){
 .wrap{display:block}.left{overflow-x:auto;max-width:100%}
-#panel{position:fixed;top:0;right:0;bottom:0;width:min(820px,100%);height:auto;z-index:100000;border-radius:0;border-width:0 0 0 1px;box-shadow:-10px 0 30px #000a}
+#panel{position:static;height:min(92vh,980px);margin-top:14px}
 }
 /* phone (upright, or on its side): one column, a one-value board, the panel opens full screen */
 @media (max-width:760px),(max-height:500px) and (max-width:1100px){
@@ -823,7 +824,7 @@ h1{font-size:16px}.check{display:block}
 .board.tp .tph th.t1 img{border-bottom-color:var(--redline)}.board.tp .tph th.on img{outline:2px solid #ffd27a;outline-offset:1px}
 .board.tp .tb{border-left:2px solid #ffffff40}.board.tp td.top{color:#ffd27a;text-shadow:none}.board.tp td.on{box-shadow:inset 0 0 0 1px #ffd27a88}
 .board.tp .tpk td{border:0;padding-top:6px;cursor:default}.board.tp .pick{margin:0;padding:3px 0;width:26px;font-size:11px}
-@media (orientation:portrait){
+
 .viz-root{display:flex;flex-direction:column}.toprow,.wrap,.left{display:contents}
 #loadbar{order:1}#empty{order:2}h1{order:3;font-size:15px;margin:0 0 8px}#teams{order:4;margin:0 0 8px}#tabs{order:5;margin:0 0 6px}
 #tstat{order:6}#board{order:7}#panel{order:8}#ff-r{order:9}#tl{order:10}#range{order:11}#ff-c{order:12}#cmpbar{order:13}#ff-i{order:14}#checkbox{order:15}#note{order:16}
@@ -831,10 +832,10 @@ h1{font-size:16px}.check{display:block}
 #panel .phead{margin:0 -10px 8px;padding:8px 10px;border-radius:8px 8px 0 0}
 .fold{display:flex;align-items:center;gap:8px;width:100%;margin:10px 0 4px;padding:9px 12px;text-align:left;font-size:13px;font-weight:700;background:var(--surface-2)}
 .fold small{color:var(--text-secondary);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.fold i{margin-left:auto;font-style:normal;transition:transform .15s}
-body.f-r #ff-r i,body.f-c #ff-c i,body.f-i #ff-i i{transform:rotate(180deg)}.fold.off{display:none}
+body.f-r #ff-r i,body.f-c #ff-c i,body.f-i #ff-i i,body.f-v #ff-v i{transform:rotate(180deg)}.fold.off{display:none}
 body:not(.f-r) #tl,body:not(.f-r) #range,body:not(.f-c) #cmpbar,body:not(.f-i) #checkbox,body:not(.f-i) #note{display:none!important}
 #tstat{display:block;overflow-x:auto;max-width:100%}#tl{margin:4px 0}.note{margin-top:4px}.check{max-height:none;display:block}.check::after{content:none}
-}
+body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6px 0 2px;padding:7px 10px;font-size:12px}
 @media (orientation:landscape){.board.mob th{font-size:11px}.board.mob td{font-size:13px}.mh div{width:120px}
  .pane,.cside{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:start}
  .pane>h2,.cside>h2,.cside>h3{grid-column:1/-1}.pane>.legend,.pane>.detail,.cside>.legend{grid-column:2;margin-top:0}}
@@ -843,7 +844,7 @@ body:not(.f-r) #tl,body:not(.f-r) #range,body:not(.f-c) #cmpbar,body:not(.f-i) #
 #panel{z-index:100000;padding:0 12px 30px;width:auto;box-shadow:none}
 .phead{position:sticky;top:0;z-index:3;background:var(--surface-2);margin:0 -12px 8px;padding:10px 12px;border-bottom:1px solid var(--grid);flex-wrap:nowrap}
 .phead b{overflow:hidden;text-overflow:ellipsis}.phead .x{font-size:14px;padding:7px 14px;flex:none}
-#panel #metrics,#panel #dims{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none;padding-bottom:2px}#panel #metrics::-webkit-scrollbar,#panel #dims::-webkit-scrollbar{display:none}
+#panel #metrics{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none;padding-bottom:2px}#panel #dims{flex-wrap:wrap;row-gap:6px;width:100%}#panel #metrics::-webkit-scrollbar,#panel #dims::-webkit-scrollbar{display:none}
 #panel #metrics button,#panel #dims button,#panel #dims .team{flex:none}
 #cmpbar .lbl{flex:1 1 100%}.board th.tl{white-space:normal;text-align:left}
 .vs .who{max-width:110px}
@@ -1075,7 +1076,8 @@ function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
    if(ic&&D.icons[ic]){const im=svgEl("image",{href:D.icons[ic],x:side?0:-22,y:-11,width:22,height:22});g.appendChild(im);x0=26}
    const nm=name(dim,l.x.k),t=svgEl("text",{x:side?x0:-x0,y:4,"text-anchor":side?"start":"end",fill:css("--text-primary"),"font-size":12});
    const cut=Math.max(5,Math.floor((SIDE-66)/12));t.textContent=(nm.length>cut?nm.slice(0,cut-1)+"…":nm)+" ";const ts=svgEl("tspan",{fill:css("--text-secondary")});ts.textContent=(l.f*100).toFixed(0)+"%";t.appendChild(ts);
-   g.appendChild(t);g.style.cursor="pointer";g.onclick=()=>onpick(l.x.k);g.onmouseenter=()=>lit(l.x.k);g.onmouseleave=()=>lit(null);svg.appendChild(g)})});
+   g.appendChild(t);svg.appendChild(g);const room=SIDE-16-x0-4;for(let n=Math.min(nm.length,cut)-1;n>=1&&t.getComputedTextLength()>room;n--)t.firstChild.textContent=nm.slice(0,n)+"… ";   // a label never runs past the edge
+   g.style.cursor="pointer";g.onclick=()=>onpick(l.x.k);g.onmouseenter=()=>lit(l.x.k);g.onmouseleave=()=>lit(null);svg.appendChild(g)})});
  lg.innerHTML="";
  items.forEach((x,i)=>{const d=document.createElement("div");if(sel===x.k)d.className="sel";d._k=x.k;
   d.innerHTML=`<span class="sw${unc(dim,x.k)?" unc":""}" style="background-color:${color(dim,x.k,i)}"></span>${img(icon(dim,x.k))}${name(dim,x.k)}${tag(dim,x.k)}<span class="v">${VM()==="pct"?ps(x.v,tot)+(rel()&&x.f!==undefined?" · "+OFW(pct(x.v,x.f)):""):av(x.v)+" · "+(rel()&&x.f!==undefined?OFW(pct(x.v,x.f)):ps(x.v,tot))}</span>`;
@@ -1093,7 +1095,7 @@ const COLS=["처치","도움","죽음","공성 피해","영웅 피해","치유",
  COLSE=["Kills","Assists","Deaths","Siege dmg","Hero dmg","Healing","Self heal","XP","Merc dmg","Dmg taken","CC dealt","Time dead"],COLN=()=>LANG==="en"?COLSE:COLS;
 const secs=v=>Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0");
 const clock=loop=>{const v=Math.max(0,(loop-D.gates)/16);return Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0")};   // game clock: 0:00 when the gates open
-const INL=()=>MOB()&&matchMedia("(orientation:portrait)").matches;   // upright phone: the panel sits under the board
+const INL=()=>MOB(),BELOW=()=>!MOB()&&matchMedia("(max-width:1559px)").matches;   // phones / PC middle width: the panel sits under the board
 let FOLD=(()=>{try{return JSON.parse(localStorage.getItem("donut.fold")||"{}")}catch(e){return {}}})();
 function folds(){const root=document.querySelector(".viz-root");
  [["r",tr("범위 · 타임라인","Range · timeline"),cur.rg.mode==="all"?tr("경기 전체","whole game"):tr("범위 지정 중","range set")],
@@ -1187,7 +1189,7 @@ document.addEventListener("click",e=>{const c=e.target.closest(".check");if(c&&M
 function panel(extra){
  const pn=document.getElementById("panel"),cm=CMP(),was=pn.style.display;pn.style.display=cur.h===null&&!cm?"none":"";
  const op=pn.style.display!=="none",inl=INL();document.body.style.overflow=MOB()&&!inl&&op?"hidden":"";backHook(op&&!inl);if(MOB()&&!inl&&was==="none"&&op)pn.scrollTop=0;
- const key=op?(cm?"cmp":cur.h)+"/"+cur.tab+"/"+cur.dj:null;if(inl&&op&&key!==panel.last)requestAnimationFrame(()=>pn.scrollIntoView({behavior:"smooth",block:"start"}));panel.last=key;
+ const key=op?(cm?"cmp":cur.h)+"/"+cur.tab+"/"+cur.dj:null;if((inl||BELOW())&&op&&key!==panel.last)requestAnimationFrame(()=>pn.scrollIntoView({behavior:"smooth",block:"start"}));panel.last=key;
  document.querySelector(".main").style.display=cm?"none":"";document.getElementById("cmp").style.display=cm?"":"none";
  if(cm){const n=t=>[...cur.sel].filter(i=>D.heroes[i].team===t).length;
   document.getElementById("phead").innerHTML=`<b>${tr("묶어 비교","Compare")}</b> <span style="color:var(--blueline)">${tr("파랑 "+n(0)+"명","Blue "+n(0))}</span> vs <span style="color:var(--redline)">${tr("빨강 "+n(1)+"명","Red "+n(1))}</span> <button class="tog x">${tr("닫기 ✕","Close ✕")}</button>`;
@@ -1239,14 +1241,18 @@ function head(cmp){
  const MM=cmp?D.heroes[[...cur.sel][0]].m[cur.m]:M();
  const nt=(VM()==="n"?tr("횟수 = 잡힌 기록 수 (지속 피해·치유는 틱마다 1회, CC 는 걸린 횟수, 평타 추가분은 0회). 점수로 채운 몫(기록 없음·기술 미확인)은 횟수 없음. 공성은 건물·돌격병에 피해 비율로 나눔. ","Count = records caught (damage / healing over time: one per tick; CC: times applied; the auto-attack bonus: 0). Score-filled shares (no record / skill unknown) have none. Siege counts are split between structures and minions by damage. "):"")+(!ADJ()&&MM.raw?tr("보정 끔: 게임 기록 그대로 — 점수에 맞춰 늘리지 않고, 기록에 없는 점수는 '(기록 없음)' 한 조각. CC 는 게임 점수의 종류별 합계만. 이름 뒤 ? 는 기록 번호로 짐작한 이름. ","Estimates off: the game's records as they are — not scaled to the score; score without records is one '(no record)' slice. CC: the score's totals by kind only. A ? after a name: named from the record number by a guess. "):(NOTE(MM)||""))+((cmp?cur.rg.mode!=="all":win())?tr(" — 범위 지정 중: 기록이 없는 몫(기록 없음·기술 미확인)은 빠지고, 점수로 맞춘 항목은 경기 전체 비율을 그대로 씀"," — range set: shares without records (no record / skill unknown) drop out; score-scaled items keep the whole-game scale"):"");
  const mn=document.getElementById("mnote"),es=cur.tab==="death"||!ADJ()&&MM.raw?null:MM.est;mn.innerHTML=(es?`<button class="mest" data-u="${es}">${WHYD()[es].t} ?</button>`:"")+'<span></span>';mn.lastChild.textContent=nt;mn.title=nt;
+ let fv=document.getElementById("ff-v");if(!fv){fv=document.createElement("button");fv.id="ff-v";fv.className="fold";ds.before(fv);
+  fv.onclick=()=>{FOLD.v=!FOLD.v;document.body.classList.toggle("f-v",!!FOLD.v);try{localStorage.setItem("donut.fold",JSON.stringify(FOLD))}catch(e){}}}
+ document.body.classList.toggle("f-v",!!FOLD.v);fv.innerHTML=`<span>${tr("보기 설정","View options")}</span><small>${[...ds.querySelectorAll("button.on")].map(b=>b.textContent).join(" · ")}</small><i>▾</i>`;
 }
 function draw(){
  head();
  const met=MT(),d1=cur.dim,d2=1-d1,dl=[tr("기술","skill"),met[2]];
  const i1=ann(group(d1),group(d1,null,true)),mn=document.querySelector(".main"),mh=mn.clientHeight,mw=mn.clientWidth,cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
- const one=mw<760;mn.style.gridTemplateColumns=one?"minmax(0,1fr)":"";mn.style.overflow=one?"auto":"";
+ const one=mw<640;mn.style.gridTemplateColumns=one?"minmax(0,1fr)":"";mn.style.overflow=one?"auto":"";mn.classList.toggle("one",one);
  const s1=one?cl(Math.min(mh*0.6,mw/2.1),160,340):cl(Math.min(mh-150,mw*0.5/2.1),160,380),sd1=cl(s1*0.55,110,170),s2=one?cl(mw/2.4,130,260):cl(Math.min(mh*0.45-30,mw*0.45/2.3),130,260),sd2=cl(s2*0.7,105,150);
- let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(MOB()){const w=document.getElementById("panel").clientWidth-28;S1=cl(Math.min(w*0.66,innerHeight*0.5),150,250);S2=cl(Math.min(w*0.58,innerHeight*0.5),140,220);D1=D2=4}
+ let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(!MOB()){const pw=one?mw:mw/2-16,fit=(S,Dd,hf)=>S+2*Dd<=pw?[S,Dd]:pw-240>=170?[pw-240,120]:[cl(Math.min(pw-12,mh*hf),140,300),4];[S1,D1]=fit(S1,D1,0.42);[S2,D2]=fit(S2,D2,0.36)}   // labels beside a donut only when they fit; else the list next to it names the slices
+ if(MOB()){const w=document.getElementById("panel").clientWidth-28;S1=cl(Math.min(w*0.66,innerHeight*0.5),150,250);S2=cl(Math.min(w*0.58,innerHeight*0.5),140,220);D1=D2=4}
  if(cur.a!==null&&!i1.some(x=>x.k===cur.a))cur.a=null;
  document.getElementById("t1").textContent=hn(H())+" · "+met[1]+" · "+by(dl[d1]);
  donut(document.getElementById("d1"),document.getElementById("l1"),i1,d1,cur.a,k=>{cur.a=cur.a===k?null:k;cur.b=null;draw()},met[1],S1,D1);
