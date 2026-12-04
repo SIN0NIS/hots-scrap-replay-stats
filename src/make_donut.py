@@ -773,8 +773,13 @@ path.slice{cursor:pointer;stroke:var(--surface-1);stroke-width:2}
 .cside{display:flex;flex-direction:column;min-height:0;min-width:0;border-top:3px solid var(--blueline);padding-top:4px}
 .cside.t1{border-top-color:var(--redline)}.cside h2{font-size:14px;margin:2px 0 4px}
 .cside{overflow:auto}.cside .legend{flex:none}.cside h3.c2t{font-size:13px;margin:14px 0 4px;padding-top:8px;border-top:1px solid var(--grid)}.cside h3.c2t small{color:var(--text-secondary);font-weight:400}.cside .empty{color:var(--text-secondary);font-size:13px;padding:30px 0}
-/* phone / narrow window: one column, the board scrolls sideways under a fixed hero column, the panel opens full screen */
-@media (max-width:760px){
+/* middle width (laptop, small window, tablet): the whole board, the panel slides in over its right side */
+@media (min-width:761px) and (max-width:1559px){
+.wrap{display:block}.left{overflow-x:auto;max-width:100%}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(820px,100%);height:auto;z-index:100000;border-radius:0;border-width:0 0 0 1px;box-shadow:-10px 0 30px #000a}
+}
+/* phone (upright, or on its side): one column, a one-value board, the panel opens full screen */
+@media (max-width:760px),(max-height:500px) and (max-width:1100px){
 .viz-root{padding:10px 10px 40px}
 #zoom{position:static;flex-wrap:wrap;justify-content:flex-end;margin:0 0 8px}
 h1{font-size:16px}.check{display:block}
@@ -797,7 +802,7 @@ h1{font-size:16px}.check{display:block}
 .mnote{white-space:normal}
 .phead{flex-wrap:wrap;font-size:14px}.phead b{white-space:nowrap}
 #cmp{display:block}.cgrid{display:block;overflow:visible!important}.cside{margin-bottom:16px}
-.viz-root{position:relative}#zoom{position:absolute;right:10px;top:10px;margin:0}#zl,#z0{display:none}#zoom button{padding:4px 10px}
+.viz-root{position:relative}#zoom{position:absolute;right:10px;top:10px!important;margin:0}#zl,#z0{display:none}#zoom button{padding:4px 10px}
 .check{display:block;line-height:1.5;max-height:3em;overflow:hidden;cursor:pointer;font-size:12px;position:relative}.check::after{content:"▾";position:absolute;right:6px;bottom:2px;background:var(--surface-2);padding-left:4px}.check.open{max-height:none}.check.open::after{content:none}
 .board.mob{width:100%;table-layout:fixed}.board.mob th{position:static;padding:0}.board.mob td{padding:5px 6px}
 .board.mob tr.hr{cursor:pointer}.board.mob tr.hr td:first-child{position:static;width:44px}
@@ -811,7 +816,7 @@ h1{font-size:16px}.check{display:block}
 .left{overflow-x:visible}
 .board.tal{width:100%}.board.tal td.tc small{display:none}.board.tal th.tc,.board.tal td.tc{width:auto;padding:3px 1px;font-size:10px;white-space:normal}
 .board.tal img.tal{width:30px;height:30px;margin:0 auto}.board.tal td.who{max-width:64px}
-#panel{z-index:100000;padding:0 12px 30px}
+#panel{z-index:100000;padding:0 12px 30px;width:auto;box-shadow:none}
 .phead{position:sticky;top:0;z-index:3;background:var(--surface-2);margin:0 -12px 8px;padding:10px 12px;border-bottom:1px solid var(--grid);flex-wrap:nowrap}
 .phead b{overflow:hidden;text-overflow:ellipsis}.phead .x{font-size:14px;padding:7px 14px;flex:none}
 #panel #metrics,#panel #dims{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none;padding-bottom:2px}#panel #metrics::-webkit-scrollbar,#panel #dims::-webkit-scrollbar{display:none}
@@ -1070,7 +1075,7 @@ function board(){
  const tg=document.getElementById("tabs");tg.innerHTML="";
  [["stat",tr("통계","Stats")],["tal",tr("특성","Talents")],["death",tr("죽은 원인","Deaths")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.tab)b.className="on";
   b.onclick=()=>{if(cur.tab!=="death")cur.keepH=cur.h;const was=cur.tab;cur.tab=k;cur.h=k==="death"?null:cur.keepH;cur.dj=null;if(was==="death"||k==="death")cur.a=cur.b=null;board();show()};tg.appendChild(b)});
- cmpBar();document.querySelectorAll(".mcols").forEach(x=>x.remove());
+ cmpBar();document.querySelectorAll(".mcols").forEach(x=>x.remove());document.getElementById("tstat").className="board";
  document.getElementById("tstat").innerHTML="";
  if(cur.tab==="death")return deaths();
  rangeUI();
@@ -1118,12 +1123,13 @@ function cmpBar(){const el=document.getElementById("cmpbar");el.style.display=cu
  [[tr("파랑팀 전원","All blue"),0],[tr("빨강팀 전원","All red"),1],[tr("양팀 전원","Both teams"),-1]].forEach(([l,t])=>{const b=document.createElement("button");b.textContent=l;
   b.onclick=()=>{if(t<0)cur.sel=new Set(ids(-1));else{cur.sel=new Set([...cur.sel].filter(i=>D.heroes[i].team!==t));ids(t).forEach(i=>cur.sel.add(i))}cur.view="cmp";board();show()};el.appendChild(b)});
  if(cur.sel.size){const b=document.createElement("button");b.textContent=tr("묶음 해제","Clear group");b.onclick=()=>{cur.sel.clear();cur.view=cur.h!==null?"one":null;board();show()};el.appendChild(b)}}
-const MOB=()=>matchMedia("(max-width:760px)").matches;
+const PHONE="(max-width:760px),(max-height:500px) and (max-width:1100px)",MOB=()=>matchMedia(PHONE).matches;
 // phones: the full-screen panel is one history step, so the phone's back button closes it
 let PST=false;
 function backHook(open){if(!MOB())open=false;if(open&&!PST){history.pushState({dp:1},"");PST=true}else if(!open&&PST){PST=false;if(history.state&&history.state.dp)history.back()}}
 addEventListener("popstate",()=>{if(!PST)return;PST=false;const x=document.querySelector("#phead .x");if(x&&document.getElementById("panel").style.display!=="none")x.click()});
-matchMedia("(max-width:760px)").addEventListener("change",()=>{if(D)refresh()});
+matchMedia(PHONE).addEventListener("change",()=>{if(D)refresh()});
+addEventListener("keydown",e=>{const x=document.querySelector("#phead .x");if(e.key==="Escape"&&x&&document.getElementById("panel").style.display!=="none")x.click()});
 document.addEventListener("click",e=>{const c=e.target.closest(".check");if(c&&MOB())c.classList.toggle("open")});
 function panel(extra){
  const pn=document.getElementById("panel"),cm=CMP(),was=pn.style.display;pn.style.display=cur.h===null&&!cm?"none":"";
@@ -1186,7 +1192,7 @@ function draw(){
  const i1=ann(group(d1),group(d1,null,true)),mn=document.querySelector(".main"),mh=mn.clientHeight,mw=mn.clientWidth,cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
  const one=mw<760;mn.style.gridTemplateColumns=one?"minmax(0,1fr)":"";mn.style.overflow=one?"auto":"";
  const s1=one?cl(Math.min(mh*0.6,mw/2.1),160,340):cl(Math.min(mh-150,mw*0.5/2.1),160,380),sd1=cl(s1*0.55,110,170),s2=one?cl(mw/2.4,130,260):cl(Math.min(mh*0.45-30,mw*0.45/2.3),130,260),sd2=cl(s2*0.7,105,150);
- let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(MOB()){const w=document.getElementById("panel").clientWidth-28;S1=cl(w*0.66,150,250);S2=cl(w*0.58,140,220);D1=D2=4}
+ let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(MOB()){const w=document.getElementById("panel").clientWidth-28;S1=cl(Math.min(w*0.66,innerHeight*0.6),150,250);S2=cl(Math.min(w*0.58,innerHeight*0.55),140,220);D1=D2=4}
  if(cur.a!==null&&!i1.some(x=>x.k===cur.a))cur.a=null;
  document.getElementById("t1").textContent=hn(H())+" · "+met[1]+" · "+by(dl[d1]);
  donut(document.getElementById("d1"),document.getElementById("l1"),i1,d1,cur.a,k=>{cur.a=cur.a===k?null:k;cur.b=null;draw()},met[1],S1,D1);
@@ -1214,7 +1220,7 @@ function drawCmp(){
   <div class="track">${sum?S.map(x=>`<div style="flex:${x.tot||0.0001};background:${css(x.t?"--redline":"--blueline")}" title="${TS(x.t)} ${(x.tot/sum*100).toFixed(1)}%"></div>`).join(""):""}</div>
   <div class="t1"><b>${tv(S[1])}</b><div class="who">${TS(1)} ${nm(S[1])}</div></div></div><div class="cgrid">`+
   S.map(x=>`<div class="cside t${x.t}"><h2>${TS(x.t)} · ${met[1]} · ${by(dl[d])}${sum?` <span style="color:var(--text-secondary);font-weight:400">${(x.tot/sum*100).toFixed(0)}%</span>`:""}</h2><div class="donut"></div><div class="legend"></div><h3 class="c2t"></h3><div class="donut d2"></div><div class="legend l2"></div></div>`).join("")+"</div>";
- const g=cm.querySelector(".cgrid"),one=g.clientWidth<720;if(one){g.style.gridTemplateColumns="minmax(0,1fr)";g.style.overflow="auto"}const gw=one?g.clientWidth:g.clientWidth/2-14,gh=one?g.clientHeight/1.4:g.clientHeight,s=MOB()?cl(g.clientWidth*0.62,140,230):cl(Math.min(gh-140,gw/1.9),130,320),sd=MOB()?4:cl(s*0.45,80,150),s2=MOB()?s:cl(s*0.8,130,260),sd2=MOB()?4:cl(s2*0.5,80,140);
+ const g=cm.querySelector(".cgrid"),one=g.clientWidth<720;if(one){g.style.gridTemplateColumns="minmax(0,1fr)";g.style.overflow="auto"}const gw=one?g.clientWidth:g.clientWidth/2-14,gh=one?g.clientHeight/1.4:g.clientHeight,s=MOB()?cl(Math.min(g.clientWidth*0.62,innerHeight*0.6),140,230):cl(Math.min(gh-140,gw/1.9),130,320),sd=MOB()?4:cl(s*0.45,80,150),s2=MOB()?s:cl(s*0.8,130,260),sd2=MOB()?4:cl(s2*0.5,80,140);
  S.forEach((x,j)=>{const side=g.children[j];
   if(!x.ids.length){side.querySelector(".donut").innerHTML='<div class="empty">'+tr("이 팀은 고른 영웅이 없음 — 영웅 줄 끝의 ＋","No heroes picked on this team — ＋ at the end of a hero row")+'</div>';return}
   const t=x.t;if(cur.ca[t]!==null&&!x.it.some(y=>y.k===cur.ca[t]))cur.ca[t]=null;const a=cur.ca[t],d2=cur.cd2,f=a===null?null:[d,a];
