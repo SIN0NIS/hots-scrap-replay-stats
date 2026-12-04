@@ -15,6 +15,7 @@ body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b2
 .board tr.hr.t0:hover td{background:var(--blue2)}.board tr.hr.t1:hover td{background:var(--red2)}
 .board tr.hr td:first-child{border-left:4px solid var(--blueline);padding:0;width:66px}
 .board tr.hr.t1 td:first-child{border-left-color:var(--redline)}
+#tstat{margin-bottom:10px}#tstat:empty{display:none}#tstat td.tsh{text-align:left;color:var(--text-secondary);font-size:13px;padding:6px 2px 2px;background:none!important}
 .board td.who{text-align:left;font-weight:700}
 .board td.who small{display:block;font-size:12px;font-weight:400;color:#8fd0ff}
 .board tr.t1 td.who small{color:#ffadc4}
@@ -135,7 +136,7 @@ h1{font-size:16px}.check{display:block}
 <div id="checkbox"></div>
 <div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl"></div></div>
 <div class="row sub rng" id="range"></div>
-<div class="wrap"><div class="left"><div class="row sub" id="cmpbar"></div><table class="board" id="board"></table></div>
+<div class="wrap"><div class="left"><div class="row sub" id="cmpbar"></div><table class="board" id="tstat"></table><table class="board" id="board"></table></div>
 <div id="panel" style="display:none"><div class="phead" id="phead"></div>
 <div class="row"><div class="row" id="metrics"></div><div class="row sub" id="dims"></div></div>
 <div class="mnote" id="mnote"></div>
@@ -183,7 +184,7 @@ function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.q
 document.getElementById("zoom").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=+b.dataset.z;setZoom(d?Z+d*0.1:1)};
 try{const z=+localStorage.getItem("donut.zoom");if(z)setTimeout(()=>setZoom(z))}catch(e){}
 const H=()=>D.heroes[cur.h], M=()=>cur.tab==="death"?H().deaths[cur.dj]:H().m[cur.m], MT=()=>{if(cur.tab==="death")return ["d",tr("죽은 원인","Death recap"),tr("때린 쪽","attacker")];const x=MET.find(x=>x[0]===cur.m);return [x[0],tr(x[1],x[3]),tr(x[2],x[4])]},
- CMP=()=>cur.tab==="stat"&&cur.view==="cmp"&&cur.sel.size>0, unit=()=>{if(VM()==="n")return tr("회"," hits");const m=CMP()?D.heroes[0].m[cur.m]:M();return m.unit?" "+(m.unit==="초"?tr("초","s"):m.unit):""};
+ CMP=()=>cur.tab!=="death"&&cur.view==="cmp"&&cur.sel.size>0, unit=()=>{if(VM()==="n")return tr("회"," hits");const m=CMP()?D.heroes[0].m[cur.m]:M();return m.unit?" "+(m.unit==="초"?tr("초","s"):m.unit):""};
 // dim 0 = skill, 1 = other side
 function name(dim,k){if(dim===0)return LANG==="en"&&D.sk[k].e?D.sk[k].e:D.sk[k].n;if(dim===2)return hn(D.heroes[k]);return LANG==="en"&&D.whoE?D.whoE[k]:D.who[k]}
 function icon(dim,k){if(dim===0)return D.sk[k].i;if(dim===2)return D.heroes[k].icon;const n=D.who[k];return D.whoIcon[n]||(n==="자신"&&!CMP()&&cur.h!==null?H().icon:null)}
@@ -219,7 +220,7 @@ function cellv(h,c,w){
  return null}
 function rangeUI(){
  timeline();
- const el=document.getElementById("range"),g=cur.rg;el.style.display=cur.tab==="stat"?"":"none";if(cur.tab!=="stat")return;
+ const el=document.getElementById("range"),g=cur.rg;el.style.display=cur.tab!=="death"?"":"none";if(cur.tab==="death")return;
  const maxLv=Math.max(...D.teams.map(t=>Math.max(...Object.keys(t.at).map(Number)))),endM=Math.ceil(D.end/60);
  el.innerHTML='<span class="team">'+tr("범위","Range")+'</span>';
  [["all",tr("전체 경기","Whole game")],["time",tr("시간","Time")],["level",tr("레벨","Level")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(g.mode===k)b.className="on";
@@ -245,12 +246,12 @@ function rangeUI(){
 }
 function refresh(){board();show()}
 // what the panel shows on the stats tab: one hero (view "one") or the picked heroes of each team side by side ("cmp")
-function show(){if(cur.tab!=="stat")return;if(CMP())drawCmp();else if(cur.h!==null)draw();save()}
+function show(){if(cur.tab==="death")return;if(CMP())drawCmp();else if(cur.h!==null)draw();save()}
 // the open panel is kept: across tabs, other games (same player, else same hero) and page reloads
 const keyOf=h=>({p:h.player||"",n:h.name,t:h.team});
 function findHero(k){if(!k)return null;let j=k.p?D.heroes.findIndex(h=>h.player===k.p):-1;if(j<0)j=D.heroes.findIndex(h=>h.name===k.n&&h.team===k.t);return j<0?null:j}
 function save(){try{localStorage.setItem("donut.view",JSON.stringify({m:cur.m,dim:cur.dim,cdim:cur.cdim,cd2:cur.cd2,rel:cur.rel,vm:cur.vm,view:cur.view,
- h:cur.h!==null&&cur.tab==="stat"?keyOf(H()):null,...selSpec()}))}catch(e){}}
+ h:cur.h!==null&&cur.tab!=="death"?keyOf(H()):null,...selSpec()}))}catch(e){}}
 // a whole team picked is kept as "that team" (another game has other players), single picks by player / hero
 function selSpec(){const full=[0,1].filter(t=>D.heroes.every((h,i)=>h.team!==t||cur.sel.has(i)));
  return {selTeams:full,sel:[...cur.sel].filter(i=>!full.includes(D.heroes[i].team)).map(i=>keyOf(D.heroes[i]))}}
@@ -263,7 +264,7 @@ function restore(){let s=null;try{s=JSON.parse(localStorage.getItem("donut.view"
 // tier mark within 10 px), click a stretch of a team's bar to pick that tier's time
 const TIERS=[1,4,7,10,13,16,20];
 function timeline(){
- const el=document.getElementById("tl");el.style.visibility=cur.tab==="stat"?"":"hidden";if(cur.tab!=="stat")return;
+ const el=document.getElementById("tl");el.style.visibility=cur.tab!=="death"?"":"hidden";if(cur.tab==="death")return;
  const W=Math.max(300,el.clientWidth),HH=66,L=40,Rp=12,E=Math.max(D.end,...D.teams.flatMap(t=>Object.values(t.at))),X=t=>L+(W-L-Rp)*Math.min(t,E)/E,T=x=>Math.max(0,Math.min(E,(x-L)/(W-L-Rp)*E));
  const BY=[13,39],BH=12,tc=["--blueline","--redline"];
  let h=`<svg width="${W}" height="${HH}">`;
@@ -357,16 +358,22 @@ function board(){
  t.innerHTML=D.teams.map((x,i)=>`<span class="t${i}">${TN(i)} <b>${x.kills}</b> ${tr("킬","kills")} · ${tr(x.level+" 레벨","level "+x.level)}${x.win?" · "+tr("승리","Victory"):""}</span>`).join("");
  const tg=document.getElementById("tabs");tg.innerHTML="";
  [["stat",tr("통계","Stats")],["tal",tr("특성","Talents")],["death",tr("죽은 원인","Deaths")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.tab)b.className="on";
-  b.onclick=()=>{if(cur.tab==="stat")cur.keepH=cur.h;cur.tab=k;cur.h=k==="stat"?cur.keepH:null;cur.dj=null;cur.a=cur.b=null;board();show()};tg.appendChild(b)});
+  b.onclick=()=>{if(cur.tab!=="death")cur.keepH=cur.h;const was=cur.tab;cur.tab=k;cur.h=k==="death"?null:cur.keepH;cur.dj=null;if(was==="death"||k==="death")cur.a=cur.b=null;board();show()};tg.appendChild(b)});
  cmpBar();
- if(cur.tab==="tal")return talents();
+ document.getElementById("tstat").innerHTML="";
  if(cur.tab==="death")return deaths();
  rangeUI();
- const tb=document.getElementById("board"),W=D.heroes.map(h=>win(h)),R=rel();
+ if(cur.tab==="tal")return talents();
+ scores(document.getElementById("board"),D.heroes.map((_,i)=>i));
+ panel();
+}
+// scoreboard rows of the heroes in idx (best values marked over all ten)
+function scores(tb,idx){
+ const W=D.heroes.map(h=>win(h)),R=rel();
  const val=D.heroes.map((h,i)=>COLS.map((_,c)=>{const v=cellv(h,c,W[i]);if(v===null)return null;return R?(cellv(h,c,ALL)>0?v/cellv(h,c,ALL):null):v}));
  const best=COLS.map((_,c)=>Math.max(...val.map(x=>x[c]||0)));
  tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}">${c}</th>`).join("")+"<th></th></tr>";
- D.heroes.forEach((h,i)=>{
+ idx.forEach(i=>{const h=D.heroes[i];
   const r=tb.insertRow();r.className="hr t"+h.team;
   r.innerHTML=`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`+
    val[i].map((v,c)=>{const ex=c===NB?" ex1":"";if(v===null)return `<td class="dash${ex}" title="${c===7?tr("경험치 기여는 경기 끝 점수만 있어 범위로 나눌 수 없음","XP is only an end-of-game score: no range split"):tr("전체 0","0 in the whole game")}">-</td>`;if(c>=3&&!v||R&&!v&&!cellv(h,c,ALL))return `<td class="dash${ex}">-</td>`;
@@ -375,7 +382,6 @@ function board(){
   r.querySelector(".tog").onclick=()=>{if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()};
   r.querySelector(".pick").onclick=()=>{cur.sel.has(i)?cur.sel.delete(i):cur.sel.add(i);cur.view=cur.sel.size?"cmp":cur.h!==null?"one":null;board();show()};
   if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk")});
- panel();
 }
 function cmpBar(){const el=document.getElementById("cmpbar");el.style.display=cur.tab==="stat"?"":"none";if(cur.tab!=="stat")return;
  el.innerHTML='<span class="lbl">'+tr("묶어 비교 (영웅 줄 끝의 ＋ 로 넣기/빼기, 팀마다 0~5명)","Compare groups (＋ at the end of a hero row adds / removes, 0-5 per team)")+'</span>';
@@ -392,7 +398,7 @@ function panel(extra){
   document.getElementById("phead").innerHTML=`<b>${tr("묶어 비교","Compare")}</b> <span style="color:var(--blueline)">${tr("파랑 "+n(0)+"명","Blue "+n(0))}</span> vs <span style="color:var(--redline)">${tr("빨강 "+n(1)+"명","Red "+n(1))}</span> <button class="tog x">${tr("닫기 ✕","Close ✕")}</button>`;
   document.querySelector("#phead .x").onclick=()=>{cur.sel.clear();cur.view=cur.h!==null?"one":null;board();show()};return}
  if(cur.h!==null){const h=D.heroes[cur.h];document.getElementById("phead").innerHTML=`${h.icon?`<img class="ic" src="${D.icons[h.icon]}" alt="">`:""}<b>${hn(h)}</b> ${extra||tr("세부","detail")} <button class="tog x">${tr("닫기 ✕","Close ✕")}</button>`;
-  document.querySelector("#phead .x").onclick=()=>{cur.h=null;cur.dj=null;if(cur.tab==="stat")cur.view=null;board();save()}}
+  document.querySelector("#phead .x").onclick=()=>{cur.h=null;cur.dj=null;if(cur.tab!=="death")cur.view=null;board();save()}}
 }
 const who=(h,i)=>`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`;
 // talents: one column per tier, like the game's talent tab
@@ -401,8 +407,13 @@ function talents(){
  tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+"</tr>";
  D.heroes.forEach((h,i)=>{const r=tb.insertRow();r.className="hr t"+h.team;
   r.innerHTML=who(h,i)+T.map(t=>{const x=h.talents.find(y=>y.lv===t);
-   return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small></td>`:'<td class="tc dash">-</td>'}).join("")});
- cur.h=null;panel();
+   return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small></td>`:'<td class="tc dash">-</td>'}).join("");
+  r.style.cursor="pointer";r.title=tr("눌러서 이 영웅의 세부 통계","Click for this hero's detail stats");if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk");
+  r.onclick=e=>{if(e.target.closest("button"))return;if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()}});
+ const pick=CMP()?[...cur.sel].sort((a,b)=>a-b):cur.h!==null?[cur.h]:[],ts=document.getElementById("tstat");
+ if(pick.length){scores(ts,pick);ts.insertRow(0).innerHTML=`<td colspan="${COLS.length+3}" class="tsh">${tr("통계","Stats")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""}</td>`}
+ else ts.innerHTML=`<tr><td class="tsh" style="font-weight:400">${tr("영웅 줄을 누르면 그 영웅의 통계와 도넛이 나옵니다","Click a hero row for their stats and donuts")}</td></tr>`;
+ panel();
 }
 // death recap: every death of every hero; a click opens what hit him in the seconds before, in the side panel
 function deaths(){
@@ -475,11 +486,11 @@ function drawCmp(){
   donut(side.querySelector(".d2"),side.querySelector(".l2"),ann(cgroup(t,d2,false,f),cgroup(t,d2,true,f)),d2,null,()=>{},lab,s2,sd2)});
 }
 // start (again) with the data in D: the page carries it, the viewer loads it from a .hsd file
-document.getElementById("langb").onclick=()=>{LANG=LANG==="en"?"ko":"en";try{localStorage.setItem("donut.lang",LANG)}catch(e){}applyLang();if(D){board();if(cur.tab==="stat")show();else if(cur.h!==null&&cur.dj!==null)draw()}};
+document.getElementById("langb").onclick=()=>{LANG=LANG==="en"?"ko":"en";try{localStorage.setItem("donut.lang",LANG)}catch(e){}applyLang();if(D){board();if(cur.tab!=="death")show();else if(cur.h!==null&&cur.dj!==null)draw()}};
 applyLang();
 function start(){colorsFor();D._cnt=D.heroes.some(h=>Object.values(h.m).some(m=>m.rows.some(r=>r.length>4&&r[4]!=null)));cur=Object.assign(cur,{h:null,dj:null,a:null,b:null,ca:[null,null],tab:"stat"});restore();
  if(D.quick&&!CMP()){cur.sel=new Set(D.heroes.map((_,i)=>i));cur.view="cmp";cur.cdim=2}board();show()}
-addEventListener("resize",()=>{if(!D)return;timeline();if(cur.tab==="stat")show();else if(cur.h!==null&&cur.dj!==null)draw()});
+addEventListener("resize",()=>{if(!D)return;timeline();if(cur.tab!=="death")show();else if(cur.h!==null&&cur.dj!==null)draw()});
 if(D)start();
 </script>
 <style>
