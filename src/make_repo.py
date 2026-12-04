@@ -4,7 +4,7 @@
 # viewer/ the viewer page (index.html), written fresh by hsd.write_viewer
 # Not copied: results (.hsd hold players' names), replays, catalog_cal (calibration data), packs (Blizzard's game
 # data: the program downloads them), build folders. README / docs / .gitignore in the repo are kept as they are.
-import shutil, pathlib, sys
+import json, shutil, pathlib, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -12,7 +12,7 @@ import make_dist as MD      # noqa: E402  (its SOURCES / FROM_VIEWER lists)
 
 REPO = HERE.parents[1] / "hots-scrap-replay-stats"
 SITE = HERE.parents[2] / "hots_scrap" / "site" / "donut"     # hotscrap.com/donut/ (the exe downloads packs from /donut/packs/)
-TOOLS = ["make_pack.py", "make_dist.py", "make_repo.py"]
+TOOLS = ["make_pack.py", "make_dist.py", "make_repo.py"] + MD.EXE_ONLY
 
 
 def main():
@@ -53,7 +53,16 @@ def site():
     (SITE / "packs").mkdir(exist_ok=True)
     for f in sorted((HERE / "packs").glob("*.pack.gz")):
         shutil.copyfile(f, SITE / "packs" / f.name)
-    print(SITE, [f.name for f in (SITE / "packs").glob("*.pack.gz")])
+    code = MD.OUT / "code"                    # the signed code pack every exe takes at its next start (launcher.py)
+    if (code / "latest.json").exists():
+        (SITE / "code").mkdir(exist_ok=True)
+        man = json.loads((code / "latest.json").read_text(encoding="utf-8"))
+        for old in (SITE / "code").glob("code-*.zip"):
+            if old.name != man["zip"]:
+                old.unlink()
+        shutil.copyfile(code / man["zip"], SITE / "code" / man["zip"])
+        shutil.copyfile(code / "latest.json", SITE / "code" / "latest.json")
+    print(SITE, [f.name for f in (SITE / "packs").glob("*.pack.gz")], [f.name for f in (SITE / "code").glob("*")])
 
 
 HEROPROTOCOL_MIT = """heroprotocol (vendor/protocol91756.py, vendor/decoders.py) - https://github.com/Blizzard/heroprotocol

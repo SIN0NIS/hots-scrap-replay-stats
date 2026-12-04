@@ -1,14 +1,33 @@
-# Builds the shipped program: 배포/dist/HotSDonut/HotSDonut.exe (PyInstaller, one folder) + the viewer page.
-#   python make_dist.py            (packs/<build>.pack.gz must exist: make_pack.py <build>)
+# Builds the shipped program: 배포/dist/HotSDonut/HotSDonut.exe (PyInstaller, one folder) + the viewer page, and the
+# signed code pack of the same code (배포/code: code-<version>.zip + latest.json, served at hotscrap.com/donut/code/).
+#   python make_dist.py            the exe + its code pack       (packs/<build>.pack.gz must exist: make_pack.py)
+#   python make_dist.py --code     only a new code pack: every exe out there takes it at its next start (launcher.py)
+# The exe starts in launcher.py (with codesign.py the only files a code pack can't replace); bump EXE_VERSION only
+# when a new exe is released (a launcher change: also LAUNCHER in launcher.py and MIN_LAUNCHER here).
 # Only the files the pack-mode pipeline needs are staged (no game extraction, no calibration tools); the replay
 # writer comes from the published camera tool (hots_replay_view/tools: convert_replay, mpqwrite, StormLib.dll).
-import sys, shutil, pathlib, subprocess
+import sys, json, time, shutil, hashlib, zipfile, pathlib, subprocess
 
 HERE = pathlib.Path(__file__).resolve().parent
 VIEWER = HERE if (HERE / "mpqwrite.py").exists() else HERE.parents[1] / "hots_replay_view" / "tools"   # repo: alongside
 OUT = HERE.parent / "배포"
 STAGE = OUT / "stage"
 NAME = "HotSDonut"
+EXE_VERSION = "1.0.2"      # the newest released exe (a code pack tells older exes about it)
+MIN_LAUNCHER = 1           # the loader version this code needs (launcher.LAUNCHER)
+EXE_ONLY = ["launcher.py", "codesign.py"]
+# modules a later code pack may import: the exe holds only what its own code imports, so the standard library a
+# future version might want is built in now
+STDLIB = ["csv", "statistics", "decimal", "fractions", "heapq", "bisect", "dataclasses", "typing", "enum", "uuid", "hmac",
+          "secrets", "base64", "zlib", "lzma", "bz2", "tarfile", "zipfile", "tempfile", "glob", "fnmatch", "difflib",
+          "textwrap", "string", "html", "html.parser", "xml.etree.ElementTree", "xml.dom.minidom", "http.server",
+          "http.client", "urllib.request", "urllib.parse", "ssl", "socket", "selectors", "concurrent.futures", "queue",
+          "subprocess", "ctypes", "ctypes.wintypes", "winreg", "array", "cmath", "random", "calendar", "locale",
+          "unicodedata", "copy", "pprint", "pickle", "logging", "logging.handlers", "inspect", "importlib.util",
+          "contextlib", "weakref", "operator", "collections.abc", "argparse", "platform", "getpass", "mimetypes",
+          "sqlite3", "struct", "itertools", "functools", "shutil", "webbrowser", "tkinter", "tkinter.ttk",
+          "tkinter.filedialog", "tkinter.messagebox", "tkinter.simpledialog", "tkinter.font", "tkinter.scrolledtext",
+          "tkinter.colorchooser"]
 
 SOURCES = ["donut_app.py", "gamedata.py", "effect_history.py", "hsd.py", "make_donut.py", "adjust.py", "cc_table.py",
            "replay_analyze.py", "timeline.py", "stats.py", "stats_check.py", "stats_replay.py", "effect_buttons.py",
@@ -78,6 +97,8 @@ def stage():
         print("note: no packs built in (python make_pack.py <build>); the exe will download them")
     for p in packs:
         shutil.copyfile(p, STAGE / "packs" / p.name)
+    for rel in EXE_ONLY:
+        shutil.copyfile(HERE / rel, STAGE / rel)
     return packs
 
 
@@ -92,10 +113,51 @@ def running():
     return any(line.strip().lower().startswith(root) for line in out.splitlines())
 
 
+def version_file(code):
+    (STAGE / "code_version.json").write_text(json.dumps({"code": code, "exe": EXE_VERSION}), encoding="utf-8")
+
+
+def codepack(code):
+    """the staged code as a signed code pack: 배포/code/code-<code>.zip + latest.json (codesign.KEYFILE needed)"""
+    sys.path.insert(0, str(HERE))
+    import codesign
+    key = codesign.load_key()
+    out = OUT / "code"
+    out.mkdir(parents=True, exist_ok=True)
+    z = out / f"code-{code}.zip"
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for f in sorted(STAGE.rglob("*")):
+            rel = f.relative_to(STAGE).as_posix()
+            if f.is_file() and not rel.startswith("packs/") and rel not in EXE_ONLY and "__pycache__" not in rel:
+                zf.write(f, rel)
+    man = {"code": code, "zip": z.name, "sha256": hashlib.sha256(z.read_bytes()).hexdigest(),
+           "min_launcher": MIN_LAUNCHER, "exe": EXE_VERSION, "made": time.strftime("%Y-%m-%d %H:%M")}
+    man["sig"] = codesign.sign(codesign.canonical(man), key)
+    import launcher
+    assert codesign.verify(codesign.canonical(man), man["sig"], launcher.PUBKEY), "the key is not the exe's key"
+    (out / "latest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1), encoding="utf-8")
+    for old in out.glob("code-*.zip"):
+        if old != z:
+            old.unlink()
+    print(z, f"{z.stat().st_size // 1024} KB", "code", code)
+    return z
+
+
+def code_only():
+    """a new code pack for the exes out there (no new exe)"""
+    stage()
+    code = int(time.strftime("%Y%m%d%H%M"))
+    version_file(code)
+    return codepack(code)
+
+
 def build():
     if running():
         raise SystemExit(f"{NAME}.exe 가 실행 중: 닫고 다시 (실행 중엔 파일이 잠겨 반쯤 지워짐)")
     packs = stage()
+    code = int(time.strftime("%Y%m%d%H%M"))
+    version_file(code)
+    mods = sorted({pathlib.Path(r).stem for r in SOURCES + FROM_VIEWER if r.endswith(".py")})
     sep = ";"
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir", "--name", NAME,
             "--icon", str(STAGE / "donut.ico"),
@@ -104,13 +166,14 @@ def build():
             *(["--add-data", f"{STAGE / 'packs'}{sep}packs"] if packs else []),
             "--add-data", f"{STAGE / 'hero_portraits.json'}{sep}.",
             "--add-data", f"{STAGE / 'donut.ico'}{sep}.",
+            "--add-data", f"{STAGE / 'code_version.json'}{sep}.",
             "--add-data", f"{STAGE / 'vendor' / 'StormLib.dll'}{sep}vendor",
             "--add-data", f"{STAGE / 'vendor' / 'LICENSE-StormLib.txt'}{sep}vendor",
             "--add-data", f"{STAGE / 'vendor' / 'LICENSE-mpyq.txt'}{sep}vendor",
             "--exclude-module", "numpy", "--exclude-module", "PIL", "--exclude-module", "calib",
             "--exclude-module", "catalog_order", "--exclude-module", "allfx_decode",
-            "--hidden-import", "hsd", "--hidden-import", "make_donut", "--hidden-import", "stats_replay",
-            str(STAGE / "donut_app.py")]
+            *[x for m in mods + STDLIB for x in ("--hidden-import", m)],
+            str(STAGE / "launcher.py")]
     subprocess.run(args, check=True, cwd=str(STAGE))
     new, app = OUT / "build_dist" / NAME, OUT / "dist" / NAME       # built aside, then swapped in keeping KEEP
     app.mkdir(parents=True, exist_ok=True)
@@ -127,8 +190,9 @@ def build():
     (app / "README (English).txt").write_text(README_EN, encoding="utf-8-sig")
     size = sum(f.stat().st_size for f in app.rglob("*") if f.is_file())
     print(app, f"{size // 1024 // 1024} MB", "packs:", [p.name for p in packs])
+    codepack(code)
     return app
 
 
 if __name__ == "__main__":
-    build()
+    code_only() if "--code" in sys.argv else build()

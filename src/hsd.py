@@ -7,7 +7,7 @@
 # "c", the estimated breakdown "j" and the plain rows "raw" beside it: added later, old viewers skip them), icon
 # files as indexes into one list, the uncertainty texts left to the viewer. Pictures are not in the file: the viewer
 # loads them from the image library (hotscrap.com/cdn/images, or ?icons=<base url>).
-import gzip, json, pathlib, threading, urllib.parse, functools
+import os, gzip, json, shutil, pathlib, threading, urllib.parse, functools
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 HERE = pathlib.Path(__file__).parent
@@ -60,7 +60,7 @@ def encode(D, check=None):
         x["deaths"] = [_pack(d) for d in h["deaths"]]
         x["talents"] = [[t["lv"], t["loop"], t["id"], t["name"], I(t["icon"]), t.get("ne", t["name"])] for t in h["talents"]]
         heroes.append(x)
-    return {"v": VERSION, "replay": D["replay"], "gates": D["gates"], "slot": D["slot"], "end": D["end"],
+    return {"v": VERSION, "cv": int(os.environ.get("HOTSDONUT_CODE") or 0), "replay": D["replay"], "gates": D["gates"], "slot": D["slot"], "end": D["end"],
             "teams": D["teams"], "who": D["who"], "whoIcon": {k: I(v) for k, v in D["whoIcon"].items()},
             "sk": [[s["n"], int(s["t"]), int(s["o"]), s["u"] or "", I(s["i"]), s["id"], s.get("e", s["n"])] for s in D["sk"]],
             "whoE": D.get("whoE") or D["who"],
@@ -104,6 +104,57 @@ def save(session, meta, out_dir):
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(dumps(D, [same, text, en]))
+    try:
+        keep(session, meta, out_dir, D["replay"])
+    except Exception:
+        pass
+    return out
+
+
+SRC = "원본"      # <results>/원본/<game>/: records.json.gz, meta.json, the replay — enough to compute the game again
+
+
+def keep(session, meta, out_dir, name):
+    """keep what one game's stats are made of, so a newer program can make its .hsd again without playing it"""
+    import effect_history as EH
+    d = pathlib.Path(out_dir) / SRC / name
+    d.mkdir(parents=True, exist_ok=True)
+    EH.dump_json(EH.records(session), d / "records.json.gz")
+    m = meta if isinstance(meta, dict) else json.loads(pathlib.Path(meta).read_text(encoding="utf-8"))
+    rp = pathlib.Path(m["replay"])
+    if rp.exists() and not (d / rp.name).exists():
+        shutil.copyfile(rp, d / rp.name)
+    (d / "meta.json").write_text(json.dumps(dict(m, replay=rp.name), ensure_ascii=False), encoding="utf-8")
+    return d
+
+
+def rebuild(src, out_dir):
+    """<results>/원본/<game> -> <results>/<game>.hsd made again by this program"""
+    import make_donut as MD
+    src = pathlib.Path(src)
+    meta = json.loads((src / "meta.json").read_text(encoding="utf-8"))
+    meta["replay"] = str(src / meta["replay"])
+    D = MD.build(src, meta)
+    same, text, en = MD.check(src, meta)
+    out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".hsd.part")
+    tmp.write_bytes(dumps(D, [same, text, en]))
+    tmp.replace(out)
+    return out
+
+
+def stale(out_dir, code):
+    """kept games whose .hsd was made by older code than `code` (or is missing)"""
+    out = []
+    for d in sorted((pathlib.Path(out_dir) / SRC).glob("*/meta.json")):
+        f = pathlib.Path(out_dir) / f"{d.parent.name}.hsd"
+        try:
+            cv = load(f).get("cv", 0) if f.exists() else -1
+        except Exception:
+            cv = -1
+        if cv < code:
+            out.append(d.parent)
     return out
 
 

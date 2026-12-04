@@ -94,6 +94,20 @@ names and icons).
 The program itself would need an update only if Blizzard changed the replay file format or the way the game saves
 its records during playback.
 
+## The program renews itself
+
+From v1.0.2 the exe checks hotscrap.com at start for **new calculation code** (~0.5 MB) and uses it, so better
+calculations and new features need no new exe.
+
+- Only code **signed** with the maintainer's key runs (the public key is in the exe; a bad signature or a changed
+  file is thrown away).
+- Offline, the code it got before or the code built into the exe runs. If new code fails to start, the built-in
+  code runs.
+- Making stats also keeps the game's **source records** (effect records and a copy of the replay, ~0.3 MB a game)
+  in `통계 결과/원본/`. When new code arrives, past games' `.hsd` files are made again from them, no replay needed.
+- In the rare case the exe itself must change (the loader or Python itself), the window shows a red notice with
+  a link to the Releases page.
+
 ## The `.hsd` file
 
 A `.hsd` is gzip-compressed JSON — one game's stats in a few tens of KB, separate from the viewer, so a newer viewer
@@ -110,7 +124,9 @@ src/
   hsd.py             .hsd encode / decode, viewer page writer, local viewer server
   gamedata.py        game data: this PC's extraction (dev) or a pack (shipped); downloads missing packs
   make_pack.py       writes packs/<build>.pack.gz (maintainer: needs the extracted game data)
-  make_dist.py       builds the exe with PyInstaller
+  make_dist.py       builds the exe with PyInstaller + the signed code pack (--code: only the code pack)
+  launcher.py        the exe's entry: fetches / verifies / loads the newest code pack (codesign.py: RSA signatures)
+  adjust.py          the estimated damage / healing breakdown
   vendor/            mpyq, Blizzard heroprotocol, StormLib (each under its own license)
 viewer/index.html    the viewer page
 ```

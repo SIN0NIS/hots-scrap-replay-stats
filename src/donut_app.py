@@ -85,7 +85,8 @@ def ask_lang(root, current, fixed):
 
 
 def title():
-    return L("리플레이 도넛 통계", "Replay Donut Stats")
+    v = os.environ.get("HOTSDONUT_EXE")
+    return L("리플레이 도넛 통계", "Replay Donut Stats") + (f"  v{v}" if v and v != "0" else "")
 
 
 def documents():
@@ -171,6 +172,34 @@ class App:
         self.status = tk.StringVar()
         self.items = replay_list()
         self.ui()
+        threading.Thread(target=self.renew, daemon=True).start()
+
+    def renew(self):
+        """after the program's code was renewed (launcher.py): the kept games' stats made again with it, and the
+        viewer page next to the exe written again"""
+        code = int(os.environ.get("HOTSDONUT_CODE") or 0)
+        if not FROZEN or not code:
+            return
+        import hsd
+        if settings().get("viewer_code") != code:
+            try:
+                hsd.write_viewer(APP_DIR / "도넛 통계 보기.html")
+                save_settings(viewer_code=code)
+            except Exception:
+                pass
+        todo = hsd.stale(OUT_DIR, code)
+        done = 0
+        for d in todo:
+            if self.job:                  # a playback started: leave the rest for the next start
+                break
+            try:
+                hsd.rebuild(d, OUT_DIR)
+                done += 1
+            except Exception:
+                traceback.print_exc()
+        if done and not self.job:
+            self.say(L(f"새 계산 방식으로 지난 경기 {done}개를 다시 만들었습니다 (통계 결과 폴더)",
+                       f"Remade {done} past game(s) with the new calculation (results folder)"))
 
     def ui(self):
         """the window's widgets, in the current language (built again on a language switch)"""
@@ -188,10 +217,12 @@ class App:
         ttk.Button(head, text="언어 / Language", command=self.change_lang).pack(side="right", anchor="n")
         ttk.Label(head, wraplength=640, text=L(
             "히오스를 켜고 로그인한 상태에서 리플레이를 고르고 [통계 만들기]를 누르세요. 게임에서 통계용 사본이 열리면 "
-            "배속(x8)을 올리고 끝까지 재생하면 됩니다. 끝나면 결과 화면이 브라우저로 열립니다. 원본은 건드리지 않습니다." + chr(10) +
+            "배속(x8)을 올리고 끝까지 재생하면 됩니다. 끝나면 보기 사이트와 결과 파일을 고른 탐색기가 열립니다(파일을 사이트에 끌어다 놓기). "
+            "원본은 건드리지 않습니다." + chr(10) +
             "[간이 통계]는 게임 없이 리플레이 파일만 읽어 몇 초 만에 점수·레벨·특성·킬/죽음을 보여 줍니다(기술별 나눔 없음).",
             "With Heroes of the Storm running and logged in, pick a replay and press [Make stats]. When the game opens the "
-            "stats copy, speed it up (x8) and play it to the end; the result opens in your browser. The original replay is "
+            "stats copy, speed it up (x8) and play it to the end; the viewer site and Explorer with the result file open "
+            "(drop the file on the site). The original replay is "
             "not touched." + chr(10) +
             "[Quick stats] reads the replay file alone, without the game, in seconds: scores, levels, talents, kills / deaths "
             "(no split by skill).")).pack(side="left", anchor="w")
@@ -232,6 +263,13 @@ class App:
             "Open .hsd results with '도넛 통계 보기.html' next to the exe, or on the site hotscrap.com/donut (phones too) — click to open"))
         site.pack(anchor="w", pady=(4, 0))
         site.bind("<Button-1>", lambda e: webbrowser.open("https://hotscrap.com/donut/"))
+        new = os.environ.get("HOTSDONUT_EXE_NEW")
+        if new:            # only a change the downloaded code can't make needs a new exe (launcher.py)
+            up = ttk.Label(top, wraplength=770, foreground="#c01c28", cursor="hand2", text=L(
+                f"새 프로그램 v{new} 이 나왔습니다 (지금 v{os.environ.get('HOTSDONUT_EXE')}) — 누르면 받는 페이지(Releases) 열기",
+                f"A new program v{new} is out (this is v{os.environ.get('HOTSDONUT_EXE')}) — click to open the download page (Releases)"))
+            up.pack(anchor="w", pady=(4, 0))
+            up.bind("<Button-1>", lambda e: webbrowser.open("https://github.com/SIN0NIS/hots-scrap-replay-stats/releases/latest"))
 
     def change_lang(self):
         global LANG
@@ -415,7 +453,8 @@ def selftest(replay, session, meta, ref=None):
         lines.append(("OK   " if ok else "FAIL ") + text)
         log.write_text("".join(x + chr(10) for x in lines), encoding="utf-8")
 
-    say(True, f"frozen={FROZEN} mode={GD.mode()} packs={GD.builds()} app={APP_DIR}")
+    say(True, f"frozen={FROZEN} mode={GD.mode()} packs={GD.builds()} app={APP_DIR} code={os.environ.get('HOTSDONUT_CODE')} "
+             f"from={os.environ.get('HOTSDONUT_CODE_DIR', 'built-in')} exe_new={os.environ.get('HOTSDONUT_EXE_NEW')}")
     try:
         b = build_of(replay)
         say(table_ready(b)[0], f"build {b} ready={table_ready(b)}")
@@ -430,7 +469,8 @@ def selftest(replay, session, meta, ref=None):
         f = hsd.save(session, meta, work)
         say(f.exists(), f"result {f.name} {f.stat().st_size} B")
         if ref:
-            same = hsd.load(f) == hsd.load(ref)
+            strip = lambda o: {k: v for k, v in o.items() if k != "cv"}      # cv: the code that made it
+            same = strip(hsd.load(f)) == strip(hsd.load(ref))
             say(same, f"same as reference {pathlib.Path(ref).name}")
         url = hsd.serve(work)
         lst = json.loads(urllib.request.urlopen(url + "list.json", timeout=5).read())

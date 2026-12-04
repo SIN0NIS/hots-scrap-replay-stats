@@ -17,7 +17,8 @@ def _dirs():
     d = [USER_PACKS]
     if getattr(sys, "frozen", False):
         d.append(pathlib.Path(sys.executable).parent / "packs")
-    return d + [PACKS]
+        d.append(pathlib.Path(sys._MEIPASS) / "packs")     # built in (this code may run from a downloaded code pack)
+    return list(dict.fromkeys(d + [PACKS]))
 
 
 NEED = ("adjust",)       # tables added to packs later: a pack without them is out of date (fetch() renews it)

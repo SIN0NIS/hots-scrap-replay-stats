@@ -37,10 +37,27 @@ def records(path):
     the older ones)."""
     path = pathlib.Path(path)
     if path.is_dir():
-        path = path / "records.pkl"
+        path = path / ("records.json.gz" if (path / "records.json.gz").exists() else "records.pkl")
+    if path.name.endswith(".json.gz"):
+        return load_json(path)
     if path.suffix == ".pkl":
         return pickle.loads(path.read_bytes())
     return parse(path.read_bytes())
+
+
+def dump_json(recs, path):
+    """the records as gzip JSON (kept beside the results so a later program can compute a game again, no replay)"""
+    import gzip
+    rows = [[r["kind"], r["abil"], r["root"], r["effect"], r["behavior"], r["loop"],
+             {str(k): v for k, v in r["amt"].items()}, list(r["src"]), list(r["tgt"])] for r in recs]
+    pathlib.Path(path).write_bytes(gzip.compress(json.dumps(rows, separators=(",", ":")).encode("utf-8"), 9, mtime=0))
+
+
+def load_json(path):
+    import gzip
+    rows = json.loads(gzip.decompress(pathlib.Path(path).read_bytes()).decode("utf-8"))
+    return [dict(kind=k, abil=a, root=ro, effect=e, behavior=b, loop=lo, amt={int(x): v for x, v in amt.items()},
+                 src=tuple(s), tgt=tuple(t)) for k, a, ro, e, b, lo, amt, s, t in rows]
 
 
 def key(r):

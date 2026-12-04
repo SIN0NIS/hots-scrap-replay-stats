@@ -1211,7 +1211,7 @@ def check(sync, meta_path):
     """(same, text): does the playback match the game the replay recorded? Hero damage per player, ours vs the
     replay file's own end score. A replay can play back a different game than was played (even untouched)."""
     import stats_check
-    meta = json.loads(pathlib.Path(meta_path).read_text(encoding="utf-8"))
+    meta = meta_path if isinstance(meta_path, dict) else json.loads(pathlib.Path(meta_path).read_text(encoding="utf-8"))
     try:
         rec = stats_check.recorded(meta["replay"]).get("HeroDamage") or []
     except Exception:
