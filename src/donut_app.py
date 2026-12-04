@@ -2,7 +2,8 @@
 #   1) 원본은 그대로 두고 통계용 사본(full: 모든 유닛이 피해 기록을, 영웅은 치유 기록도 끝까지 남김)을 만들고
 #   2) 실행 중인 게임에서 그 사본을 열고 (배속은 게임에서 직접)
 #   3) 재생하는 동안 게임이 10초마다 쓰는 저장 지점(TempKeyFrameP1)을 모두 읽어 기록을 합치고
-#   4) 끝까지 재생되면 경기 파일(<리플레이>.hsd, hsd.py)을 만들어 보기 화면(브라우저)으로 엽니다.
+#   4) 끝까지 재생되면 경기 파일(<리플레이>.hsd, hsd.py)을 만들고, 보기 사이트(hotscrap.com/donut)와 그 파일을
+#      선택한 탐색기를 엽니다(파일을 사이트에 끌어다 놓으면 됨).
 # 게임 자료: 개발 PC 는 추출 원본, 배포판은 packs/<빌드>.pack.gz (gamedata.py). 새 패치는 묶음이 있어야 함.
 # 개발 PC 에서만: 패치가 바뀌어 효과 번호표가 없으면 [번호표 만들기] (allfx 사본을 1분쯤 재생).
 #   pythonw donut_app.py
@@ -258,6 +259,15 @@ class App:
         url = self.server + f"?lang={LANG}" + (f"&f=files/{urllib.parse.quote(hsd_file.name)}" if hsd_file else "")
         webbrowser.open(url)
 
+    def reveal(self, f):
+        """a finished game: the viewer site, and the file selected in Explorer to drop on it"""
+        webbrowser.open("https://hotscrap.com/donut/")
+        try:
+            import subprocess
+            subprocess.Popen(["explorer", "/select,", str(f)])
+        except Exception:
+            pass
+
     def pick(self):
         f = filedialog.askopenfilename(initialdir=str(documents() / "Heroes of the Storm" / "Accounts"),
                                        filetypes=[("Heroes replay", "*.StormReplay")])
@@ -301,8 +311,9 @@ class App:
             except Exception as e:
                 self.say(L("간이 통계 실패: ", "Quick stats failed: ") + f"{type(e).__name__}: {e}")
                 return
-            self.say(L(f"간이 통계 완료: {out.name} — 자세한 통계는 [통계 만들기]로 재생", f"Quick stats done: {out.name} — for detailed stats play it through with [Make stats]"))
-            self.root.after(0, self.show, out)
+            self.say(L(f"간이 통계 완료: {out.name} — 열린 사이트에 이 파일을 끌어다 놓거나 [경기 파일 열기]로 여세요. 자세한 통계는 [통계 만들기]로 재생",
+                       f"Quick stats done: {out.name} — drop this file on the site that opened or press [Open game file] there. For detailed stats play it through with [Make stats]"))
+            self.root.after(0, self.reveal, out)
         threading.Thread(target=run, daemon=True).start()
 
     def make_table(self):
@@ -381,8 +392,11 @@ class App:
                 import hsd
                 self.say(L("결과를 계산하는 중…", "Computing the result…"))
                 f = hsd.save(session, job["meta"], OUT_DIR)
-                self.say(L(f"완료: {f.name} ({f.stat().st_size // 1024} KB)  — 리플레이는 닫아도 됩니다", f"Done: {f.name} ({f.stat().st_size // 1024} KB)  — you can close the replay"))
-                self.root.after(0, self.show, f)
+                self.say(L(f"완료: {f.name} ({f.stat().st_size // 1024} KB) — 리플레이는 닫아도 됩니다. 열린 사이트(hotscrap.com/donut)에 "
+                           f"이 파일을 끌어다 놓거나 [경기 파일 열기]로 여세요 (파일은 탐색기에 선택해 둠)",
+                           f"Done: {f.name} ({f.stat().st_size // 1024} KB) — you can close the replay. Drop this file on the site "
+                           f"that opened (hotscrap.com/donut) or press [Open game file] there (the file is selected in Explorer)"))
+                self.root.after(0, self.reveal, f)
             self.progress(100)
         except Exception:
             traceback.print_exc()

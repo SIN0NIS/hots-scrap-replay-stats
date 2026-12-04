@@ -20,7 +20,8 @@ README = """리플레이 도넛 통계 (HotSDonut)
 1. 히오스를 켜고 로그인합니다.
 2. HotSDonut.exe 를 실행해 리플레이를 고르고 [통계 만들기]를 누릅니다.
 3. 게임에서 통계용 사본이 열리면 배속(x8)을 올려 끝까지 재생합니다.
-4. 끝나면 결과 화면이 브라우저로 열리고, "통계 결과" 폴더에 <경기>.hsd 파일이 남습니다.
+4. 끝나면 "통계 결과" 폴더에 <경기>.hsd 파일이 생기고, 보기 사이트(https://hotscrap.com/donut/)와 그 파일을 선택한
+   탐색기가 열립니다. 파일을 사이트에 끌어다 놓거나 [경기 파일 열기]로 여세요.
 
 - 원본 리플레이는 건드리지 않습니다(옆에 "(통계-full)" 사본이 생김). 게임의 Maps 폴더에 통계용 맵 사본이 생깁니다.
 - [간이 통계 (재생 없이)]: 게임 없이 리플레이 파일만 읽어 몇 초 만에 점수·레벨·특성·킬/죽음(기술별 나눔 없음).
@@ -39,7 +40,8 @@ README_EN = """Replay Donut Stats (HotSDonut)
 1. Start Heroes of the Storm and log in.
 2. Run HotSDonut.exe, pick a replay and press [Make stats].
 3. When the game opens the stats copy, speed it up (x8) and play it to the end.
-4. The result opens in your browser; a <game>.hsd file is left in the "통계 결과" (results) folder.
+4. A <game>.hsd file is made in the "통계 결과" (results) folder; the viewer site (https://hotscrap.com/donut/) and
+   Explorer with that file selected open: drop the file on the site or press [Open game file] there.
 
 [Quick stats (no playback)] reads the replay file alone, in seconds and without the game: scores, levels,
 talents, kills / deaths (no split by skill or target).
@@ -83,8 +85,11 @@ KEEP = {"통계 결과"}                                # the user's results liv
 
 
 def running():
-    out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {NAME}.exe"], capture_output=True, text=True, errors="ignore").stdout
-    return f"{NAME}.exe" in out
+    """a HotSDonut.exe started from this build folder (it locks the files); copies elsewhere (a user's download) don't"""
+    ps = (f"Get-CimInstance Win32_Process -Filter \"Name='{NAME}.exe'\" | ForEach-Object {{ $_.ExecutablePath }}")
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, errors="ignore").stdout
+    root = str(OUT.resolve()).lower()
+    return any(line.strip().lower().startswith(root) for line in out.splitlines())
 
 
 def build():

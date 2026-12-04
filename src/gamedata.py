@@ -20,12 +20,25 @@ def _dirs():
     return d + [PACKS]
 
 
+NEED = ("adjust",)       # tables added to packs later: a pack without them is out of date (fetch() renews it)
+
+
+@functools.lru_cache(maxsize=16)
+def _keys(path, mtime):
+    try:
+        return set(json.loads(gzip.decompress(pathlib.Path(path).read_bytes()).decode("utf-8")))
+    except Exception:
+        return set()
+
+
+def _current(f):
+    return all(k in _keys(str(f), f.stat().st_mtime) for k in NEED)
+
+
 def _find(build):
-    for d in _dirs():
-        f = d / f"{int(build)}.pack.gz"
-        if f.exists():
-            return f
-    return None
+    """the build's pack: the first up-to-date one (user data, next to the exe, built in), else any"""
+    found = [f for d in _dirs() if (f := d / f"{int(build)}.pack.gz").exists()]
+    return next((f for f in found if _current(f)), found[0] if found else None)
 DEV_XML = HERE.resolve().parents[2] / "hots_xml" if len(HERE.resolve().parents) > 2 else None
 
 
@@ -53,7 +66,8 @@ def fetch(build, timeout=20):
     is here now. Only a whole, readable pack is kept."""
     if mode() != "pack":
         return has(build)
-    if _find(build):
+    f = _find(build)
+    if f and _current(f):
         return True
     try:
         req = urllib.request.Request(PACK_URL.format(build=int(build)), headers={"User-Agent": "HotSDonut"})
@@ -70,7 +84,7 @@ def fetch(build, timeout=20):
         tmp.replace(USER_PACKS / f"{int(build)}.pack.gz")
         return True
     except Exception:
-        return False
+        return f is not None             # offline: an older pack still works (without the newer tables)
 
 
 def has(build):

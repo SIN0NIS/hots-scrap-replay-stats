@@ -48,7 +48,8 @@ The viewer (one HTML page) opens that file on any PC or phone, in Korean or Engl
 3. Pick a replay from the list:
    - **[Quick stats]** — done in a second.
    - **[Make stats]** — start Heroes of the Storm and log in first. The game opens the stats copy: speed it up
-     (x8) and let it play to the end. The result opens in your browser when it finishes.
+     (x8) and let it play to the end. When it finishes, the viewer site (hotscrap.com/donut) and Explorer with the result
+     file selected open: drop the file on the site.
 4. Results are saved as `.hsd` files in the **통계 결과** (results) folder next to the exe.
 
 The original replay is never changed: a `(통계-full)` copy is made next to it, and a stats copy of the map goes into
