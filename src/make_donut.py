@@ -804,16 +804,18 @@ h1{font-size:16px}.check{display:block}
 #cmp{display:block}.cgrid{display:block;overflow:visible!important}.cside{margin-bottom:16px}
 .viz-root{position:relative}#zoom{position:absolute;right:10px;top:10px!important;margin:0}#zl,#z0{display:none}#zoom button{padding:4px 10px}
 .check{display:block;line-height:1.5;max-height:3em;overflow:hidden;cursor:pointer;font-size:12px;position:relative}.check::after{content:"▾";position:absolute;right:6px;bottom:2px;background:var(--surface-2);padding-left:4px}.check.open{max-height:none}.check.open::after{content:none}
-.board.mob{width:100%;table-layout:fixed}.board.mob th{position:static;padding:0}.board.mob td{padding:5px 6px}
-.board.mob tr.hr{cursor:pointer}.board.mob tr.hr td:first-child{position:static;width:44px}
-.board.mob td.who{position:static;max-width:none;width:auto;font-size:14px}.board.mob td.who small{overflow:hidden;text-overflow:ellipsis}
-.board.mob td.mv{text-align:right;width:44%}.mv b{display:block;font-size:15px}
-.mv .mb{height:4px;background:#0005;border-radius:2px;margin:3px 0 3px auto;overflow:hidden}.mv .mb i{display:block;height:100%;margin-left:auto;border-radius:2px;background:var(--blueline)}.t1 .mv .mb i{background:var(--redline)}
-.mv small{display:block;font-size:11px;color:var(--text-secondary);font-weight:400;white-space:nowrap}
-.board.mob td.pkc{width:40px;padding:0 6px 0 2px}.board.mob .pick{margin:0;padding:6px 9px}
-.mcols{display:flex;gap:5px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.mcols::-webkit-scrollbar{display:none}
-.mcols button{flex:none;font-size:12px;font-weight:400;padding:5px 11px;border-radius:14px}.mcols button.on{background:#ffd27a;color:#000;border-color:#ffd27a;font-weight:700}
-.left{overflow-x:visible}
+
+.board.mob{width:100%;border-spacing:0 2px}
+.board.mob th{position:static;padding:2px 4px;font-size:10.5px;line-height:1.2;white-space:normal;text-align:right;vertical-align:bottom;min-width:34px}
+.board.mob th.mh{position:sticky;left:0;z-index:2;background:#1d1940}
+.board.mob td{padding:3px 4px;font-size:12.5px;white-space:nowrap}.board.mob tr.hr{cursor:pointer}
+.board.mob tr.hr td.mh{position:sticky;left:0;z-index:1;width:auto;padding:0 4px 0 0}
+.mh div{display:flex;align-items:center;gap:5px;width:94px}.board.mob .mh .por{width:30px;height:32px;flex:none}
+.mh span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}.mh small{display:block;font-size:10px;font-weight:400;color:#8fd0ff;overflow:hidden;text-overflow:ellipsis}.t1 .mh small{color:#ffadc4}
+.board.mob td.kda{font-weight:400;text-align:center}.board.mob td.pkc{padding:0 4px}.board.mob .pick{margin:0;padding:4px 8px}
+@media (orientation:landscape){.board.mob th{font-size:11px}.board.mob td{font-size:13px}.mh div{width:120px}
+ .pane,.cside{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:start}
+ .pane>h2,.cside>h2,.cside>h3{grid-column:1/-1}.pane>.legend,.pane>.detail,.cside>.legend{grid-column:2;margin-top:0}}
 .board.tal{width:100%}.board.tal td.tc small{display:none}.board.tal th.tc,.board.tal td.tc{width:auto;padding:3px 1px;font-size:10px;white-space:normal}
 .board.tal img.tal{width:30px;height:30px;margin:0 auto}.board.tal td.who{max-width:64px}
 #panel{z-index:100000;padding:0 12px 30px;width:auto;box-shadow:none}
@@ -868,7 +870,7 @@ const WC={};
 function colorsFor(){for(const k in WC)delete WC[k];let wi=0;D.heroes.forEach(h=>{WC[h.name]=COLORS[wi++%8]});
  ["자신","돌격병·건물","용병·중립","기타","적 영웅"].forEach(n=>WC[n]="--muted")}
 const WCAT={"건물":"--s4","돌격병":"--s1","용병":"--s6","소환수":"--s7","기타 (전장 오브젝트 등)":"--s5"};
-let cur={mc:4,h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,cd2:0,ca:[null,null],keepH:null,adj:true};
+let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,cd2:0,ca:[null,null],keepH:null,adj:true};
 const fmt=n=>n.toLocaleString("ko-KR");
 const img=k=>k&&D.icons[k]?`<img class="ic" src="${D.icons[k]}" alt="">`:"";
 const tip=document.getElementById("tip");
@@ -951,14 +953,14 @@ function show(){if(cur.tab==="death")return;if(CMP())drawCmp();else if(cur.h!==n
 // the open panel is kept: across tabs, other games (same player, else same hero) and page reloads
 const keyOf=h=>({p:h.player||"",n:h.name,t:h.team});
 function findHero(k){if(!k)return null;let j=k.p?D.heroes.findIndex(h=>h.player===k.p):-1;if(j<0)j=D.heroes.findIndex(h=>h.name===k.n&&h.team===k.t);return j<0?null:j}
-function save(){try{localStorage.setItem("donut.view",JSON.stringify({mc:cur.mc,m:cur.m,dim:cur.dim,cdim:cur.cdim,cd2:cur.cd2,rel:cur.rel,vm:cur.vm,adj:cur.adj,view:cur.view,
+function save(){try{localStorage.setItem("donut.view",JSON.stringify({m:cur.m,dim:cur.dim,cdim:cur.cdim,cd2:cur.cd2,rel:cur.rel,vm:cur.vm,adj:cur.adj,view:cur.view,
  h:cur.h!==null&&cur.tab!=="death"?keyOf(H()):null,...selSpec()}))}catch(e){}}
 // a whole team picked is kept as "that team" (another game has other players), single picks by player / hero
 function selSpec(){const full=[0,1].filter(t=>D.heroes.every((h,i)=>h.team!==t||cur.sel.has(i)));
  return {selTeams:full,sel:[...cur.sel].filter(i=>!full.includes(D.heroes[i].team)).map(i=>keyOf(D.heroes[i]))}}
 function restore(){let s=null;try{s=JSON.parse(localStorage.getItem("donut.view")||"null")}catch(e){}
  cur.sel=new Set();cur.h=null;cur.keepH=null;cur.view=null;if(!s)return;
- if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n"].includes(s.vm))cur.vm=s.vm;if(s.adj===false)cur.adj=false;if(s.mc>=3&&s.mc<COLS.length)cur.mc=s.mc;
+ if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n"].includes(s.vm))cur.vm=s.vm;if(s.adj===false)cur.adj=false;
  D.heroes.forEach((h,i)=>{if((s.selTeams||[]).includes(h.team))cur.sel.add(i)});(s.sel||[]).forEach(k=>{const j=findHero(k);if(j!==null)cur.sel.add(j)});const j=findHero(s.h);if(j!==null)cur.h=j;
  cur.view=s.view==="cmp"&&cur.sel.size?"cmp":cur.h!==null?"one":null;if(MOB()){cur.h=null;cur.view=null}}
 // level timeline: one time bar per team with the talent tiers marked; drag on it to pick a time range (snaps to a
@@ -1075,7 +1077,7 @@ function board(){
  const tg=document.getElementById("tabs");tg.innerHTML="";
  [["stat",tr("통계","Stats")],["tal",tr("특성","Talents")],["death",tr("죽은 원인","Deaths")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.tab)b.className="on";
   b.onclick=()=>{if(cur.tab!=="death")cur.keepH=cur.h;const was=cur.tab;cur.tab=k;cur.h=k==="death"?null:cur.keepH;cur.dj=null;if(was==="death"||k==="death")cur.a=cur.b=null;board();show()};tg.appendChild(b)});
- cmpBar();document.querySelectorAll(".mcols").forEach(x=>x.remove());document.getElementById("tstat").className="board";
+ cmpBar();document.getElementById("tstat").className="board";
  document.getElementById("tstat").innerHTML="";
  if(cur.tab==="death")return deaths();
  rangeUI();
@@ -1103,16 +1105,17 @@ function scores(tb,idx){
 }
 const openH=i=>{if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()};
 const pickH=i=>{cur.sel.has(i)?cur.sel.delete(i):cur.sel.add(i);cur.view=cur.sel.size?"cmp":cur.h!==null?"one":null;board();show()};
+const MORD=[4,3,5,9,7,6,8,10,11],MSH=["","","","공성","영웅 피해","치유","자가 치유","경험치","용병","받은 피해","가한 CC","죽은 시간"],
+ MSHE=["","","","Siege","Hero dmg","Heal","Self heal","XP","Merc","Taken","CC","Dead"];
+const kfmt=v=>v>=100000?Math.round(v/1000)+"k":v>=1000?(v/1000).toFixed(1)+"k":fmt(Math.round(v));
 function mscores(tb,idx,val,best,W,R){
- const c=cur.mc;tb.className="board mob";
- const mc=document.createElement("div");mc.className="mcols";tb.before(mc);tb.innerHTML="";
- mc.innerHTML=COLN().map((n,k)=>k<3?"":`<button data-c="${k}"${k===c?' class="on"':""}>${n}</button>`).join("");
- mc.querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=b.parentNode.scrollLeft;cur.mc=+b.dataset.c;save();board();document.querySelectorAll(".mcols").forEach(m=>m.scrollLeft=x)});
- idx.forEach(i=>{const h=D.heroes[i],v=val[i][c],r=tb.insertRow();r.className="hr t"+h.team;
+ tb.className="board mob";const N=LANG==="en"?MSHE:MSH;
+ tb.innerHTML=`<tr><th class="mh"></th><th>${tr("처치/도움/죽음","K/A/D")}</th>${MORD.map(c=>`<th>${N[c]}</th>`).join("")}<th></th></tr>`;
+ idx.forEach(i=>{const h=D.heroes[i],r=tb.insertRow();r.className="hr t"+h.team;
   const kda=[0,1,2].map(k=>{const x=cellv(h,k,W[i]);return x===null?"-":fmt(Math.round(x))}).join("/");
-  const txt=!v?"-":R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):fmt(Math.round(v)),w=v>0&&best[c]?Math.max(2,v/best[c]*100):0;
-  r.innerHTML=`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`+
-   `<td class="mv${v&&v===best[c]&&c!==11?" top":""}"><b>${txt}</b><div class="mb"><i style="width:${w}%"></i></div><small>${tr("처치/도움/죽음","K/A/D")} ${kda}</small></td>`+
+  r.innerHTML=`<td class="mh"><div>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}<span>${hn(h)}<small>${h.player||""}</small></span></div></td><td class="kda">${kda}</td>`+
+   MORD.map(c=>{const v=val[i][c];if(v===null||!v||R&&!v&&!cellv(h,c,ALL))return '<td class="dash">-</td>';
+    return `<td class="${c!==11&&v===best[c]?"top":""}">${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):kfmt(v)}</td>`}).join("")+
    `<td class="pkc"><button class="pick${cur.sel.has(i)?" on":""}" title="${tr("묶어 비교에 넣기/빼기","Add to / remove from the compare group")}">${cur.sel.has(i)?"✔":"＋"}</button></td>`;
   r.onclick=e=>{if(!e.target.closest(".pick"))openH(i)};r.querySelector(".pick").onclick=()=>pickH(i);
   if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk")});
@@ -1126,7 +1129,8 @@ function cmpBar(){const el=document.getElementById("cmpbar");el.style.display=cu
 const PHONE="(max-width:760px),(max-height:500px) and (max-width:1100px)",MOB=()=>matchMedia(PHONE).matches;
 // phones: the full-screen panel is one history step, so the phone's back button closes it
 let PST=false;
-function backHook(open){if(!MOB())open=false;if(open&&!PST){history.pushState({dp:1},"");PST=true}else if(!open&&PST){PST=false;if(history.state&&history.state.dp)history.back()}}
+// (closing by its button leaves the step in place and the next opening reuses it: going back here would arrive late and close a panel opened meanwhile)
+function backHook(open){if(!MOB())open=false;if(open&&!PST){if(!(history.state&&history.state.dp))history.pushState({dp:1},"");PST=true}else if(!open)PST=false}
 addEventListener("popstate",()=>{if(!PST)return;PST=false;const x=document.querySelector("#phead .x");if(x&&document.getElementById("panel").style.display!=="none")x.click()});
 matchMedia(PHONE).addEventListener("change",()=>{if(D)refresh()});
 addEventListener("keydown",e=>{const x=document.querySelector("#phead .x");if(e.key==="Escape"&&x&&document.getElementById("panel").style.display!=="none")x.click()});
@@ -1192,7 +1196,7 @@ function draw(){
  const i1=ann(group(d1),group(d1,null,true)),mn=document.querySelector(".main"),mh=mn.clientHeight,mw=mn.clientWidth,cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
  const one=mw<760;mn.style.gridTemplateColumns=one?"minmax(0,1fr)":"";mn.style.overflow=one?"auto":"";
  const s1=one?cl(Math.min(mh*0.6,mw/2.1),160,340):cl(Math.min(mh-150,mw*0.5/2.1),160,380),sd1=cl(s1*0.55,110,170),s2=one?cl(mw/2.4,130,260):cl(Math.min(mh*0.45-30,mw*0.45/2.3),130,260),sd2=cl(s2*0.7,105,150);
- let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(MOB()){const w=document.getElementById("panel").clientWidth-28;S1=cl(Math.min(w*0.66,innerHeight*0.6),150,250);S2=cl(Math.min(w*0.58,innerHeight*0.55),140,220);D1=D2=4}
+ let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(MOB()){const w=document.getElementById("panel").clientWidth-28;S1=cl(Math.min(w*0.66,innerHeight*0.5),150,250);S2=cl(Math.min(w*0.58,innerHeight*0.5),140,220);D1=D2=4}
  if(cur.a!==null&&!i1.some(x=>x.k===cur.a))cur.a=null;
  document.getElementById("t1").textContent=hn(H())+" · "+met[1]+" · "+by(dl[d1]);
  donut(document.getElementById("d1"),document.getElementById("l1"),i1,d1,cur.a,k=>{cur.a=cur.a===k?null:k;cur.b=null;draw()},met[1],S1,D1);
@@ -1220,7 +1224,7 @@ function drawCmp(){
   <div class="track">${sum?S.map(x=>`<div style="flex:${x.tot||0.0001};background:${css(x.t?"--redline":"--blueline")}" title="${TS(x.t)} ${(x.tot/sum*100).toFixed(1)}%"></div>`).join(""):""}</div>
   <div class="t1"><b>${tv(S[1])}</b><div class="who">${TS(1)} ${nm(S[1])}</div></div></div><div class="cgrid">`+
   S.map(x=>`<div class="cside t${x.t}"><h2>${TS(x.t)} · ${met[1]} · ${by(dl[d])}${sum?` <span style="color:var(--text-secondary);font-weight:400">${(x.tot/sum*100).toFixed(0)}%</span>`:""}</h2><div class="donut"></div><div class="legend"></div><h3 class="c2t"></h3><div class="donut d2"></div><div class="legend l2"></div></div>`).join("")+"</div>";
- const g=cm.querySelector(".cgrid"),one=g.clientWidth<720;if(one){g.style.gridTemplateColumns="minmax(0,1fr)";g.style.overflow="auto"}const gw=one?g.clientWidth:g.clientWidth/2-14,gh=one?g.clientHeight/1.4:g.clientHeight,s=MOB()?cl(Math.min(g.clientWidth*0.62,innerHeight*0.6),140,230):cl(Math.min(gh-140,gw/1.9),130,320),sd=MOB()?4:cl(s*0.45,80,150),s2=MOB()?s:cl(s*0.8,130,260),sd2=MOB()?4:cl(s2*0.5,80,140);
+ const g=cm.querySelector(".cgrid"),one=g.clientWidth<720;if(one){g.style.gridTemplateColumns="minmax(0,1fr)";g.style.overflow="auto"}const gw=one?g.clientWidth:g.clientWidth/2-14,gh=one?g.clientHeight/1.4:g.clientHeight,s=MOB()?cl(Math.min(g.clientWidth*0.62,innerHeight*0.5),140,230):cl(Math.min(gh-140,gw/1.9),130,320),sd=MOB()?4:cl(s*0.45,80,150),s2=MOB()?s:cl(s*0.8,130,260),sd2=MOB()?4:cl(s2*0.5,80,140);
  S.forEach((x,j)=>{const side=g.children[j];
   if(!x.ids.length){side.querySelector(".donut").innerHTML='<div class="empty">'+tr("이 팀은 고른 영웅이 없음 — 영웅 줄 끝의 ＋","No heroes picked on this team — ＋ at the end of a hero row")+'</div>';return}
   const t=x.t;if(cur.ca[t]!==null&&!x.it.some(y=>y.k===cur.ca[t]))cur.ca[t]=null;const a=cur.ca[t],d2=cur.cd2,f=a===null?null:[d,a];
