@@ -530,7 +530,7 @@ function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일�
  addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("drag");const f=e.dataTransfer.files[0];if(f)openFile(f)});
  const q=new URLSearchParams(location.search);
  // served by the program: the results folder's list, newest first
- fetch("list.json").then(r=>r.ok?r.json():null).then(L=>{if(!L||!L.length)return;const s=document.getElementById("list");s.hidden=false;
+ if(!window.DONUT_SITE)fetch("list.json").then(r=>r.ok?r.json():null).then(L=>{if(!L||!L.length)return;const s=document.getElementById("list");s.hidden=false;
   s.innerHTML='<option value="">'+tr("내 경기 목록…","My games…")+'</option>'+L.map(x=>`<option value="${encodeURIComponent(x.name)}">${x.date}  ${x.name.replace(/\.hsd$/,"")}</option>`).join("");
   s.onchange=()=>{if(s.value)openUrl("files/"+s.value)}}).catch(()=>{});
  if(q.get("f"))openUrl(q.get("f"));

@@ -11,6 +11,7 @@ sys.path.insert(0, str(HERE))
 import make_dist as MD      # noqa: E402  (its SOURCES / FROM_VIEWER lists)
 
 REPO = HERE.parents[1] / "hots-scrap-replay-stats"
+SITE = HERE.parents[2] / "hots_scrap" / "site" / "donut"     # hotscrap.com/donut/ (the exe downloads packs from /donut/packs/)
 TOOLS = ["make_pack.py", "make_dist.py", "make_repo.py"]
 
 
@@ -31,6 +32,28 @@ def main():
     hsd.write_viewer(REPO / "viewer" / "index.html")
     n = sum(1 for f in REPO.rglob("*") if f.is_file() and ".git" not in f.parts)
     print(REPO, n, "files")
+    site()
+
+
+def site():
+    """the same viewer as an app of the HotS Scrap site (+ its global bar) and the packs the exe downloads; only the
+    working tree is changed (test on 8801, commit there)"""
+    import hsd
+    SITE.mkdir(parents=True, exist_ok=True)
+    page = SITE / "index.html"
+    hsd.write_viewer(page)
+    t = page.read_text(encoding="utf-8")
+    # on the site: below its global bar, its language button (scrap.lang, all apps) instead of ours, no local list
+    head = ("<style>#zoom{top:48px}#langb{display:none}</style><script>window.DONUT_SITE=1;"
+            "try{localStorage.setItem('donut.lang',localStorage.getItem('scrap.lang')==='en'?'en':'ko')}catch(e){}</script>")
+    t = t.replace("</head>", head + "</head>", 1)
+    t = t.replace('<body><div class="viz-root">', '<body><div class="viz-root" data-no-i18n>', 1)   # it has its own English
+    t = t.replace("</body>", '<script src="../shared/scrap.js" defer></script>\n</body>', 1)
+    page.write_text(t, encoding="utf-8")
+    (SITE / "packs").mkdir(exist_ok=True)
+    for f in sorted((HERE / "packs").glob("*.pack.gz")):
+        shutil.copyfile(f, SITE / "packs" / f.name)
+    print(SITE, [f.name for f in (SITE / "packs").glob("*.pack.gz")])
 
 
 HEROPROTOCOL_MIT = """heroprotocol (vendor/protocol91756.py, vendor/decoders.py) - https://github.com/Blizzard/heroprotocol

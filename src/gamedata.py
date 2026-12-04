@@ -59,6 +59,8 @@ def fetch(build, timeout=20):
         req = urllib.request.Request(PACK_URL.format(build=int(build)), headers={"User-Agent": "HotSDonut"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read()
+        if raw[:2] != b"\x1f\x8b":            # a server that took the gzip off on the way: keep it as a pack anyway
+            raw = gzip.compress(raw, 9, mtime=0)
         o = json.loads(gzip.decompress(raw).decode("utf-8"))
         if not all(k in o for k in ("effects", "names", "units", "cc")):
             return False

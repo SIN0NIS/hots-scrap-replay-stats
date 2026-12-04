@@ -56,8 +56,9 @@ the game's `Maps` folder.
 
 ### Viewing on another PC or a phone
 
-Send the `.hsd` file (messenger, mail, cloud drive…), open the viewer page (`도넛 통계 보기.html` in the zip, or
-[`viewer/index.html`](viewer/index.html)) and press **Open game file**. The file already holds everything — numbers,
+Send the `.hsd` file (messenger, mail, cloud drive…), open the viewer — online at
+**[hotscrap.com/donut](https://hotscrap.com/donut/)** (part of the HotS Scrap site), or offline with
+`도넛 통계 보기.html` from the zip / [`viewer/index.html`](viewer/index.html) — and press **Open game file**. The file already holds everything — numbers,
 Korean and English names — so nothing is computed on the phone. Hero and skill icons load from the internet.
 
 ### The viewer
