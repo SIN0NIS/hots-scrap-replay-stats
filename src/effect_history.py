@@ -149,4 +149,12 @@ def hero_units(recs, players):
     5% of its damage records; summons have none or a stray one. Checked: hero damage = score within 1-6% (2 games)."""
     h = collections.Counter(r["tgt"] for r in recs if r["kind"] == 2 and r["tgt"][1] in players)
     d = collections.Counter(r["tgt"] for r in recs if r["kind"] == 0 and r["tgt"][1] in players)
-    return {u for u in set(h) | set(d) if h[u] >= 0.05 * d[u] and h[u]}
+    hu = {u for u in set(h) | set(d) if h[u] >= 0.05 * d[u] and h[u]}
+    # a hero that heals only by lifesteal (Illidan: 22 healing records for 788 hits) misses the 5%: a player left with
+    # no hero unit gets his most-hit unit (no damage taken / death recap for him otherwise)
+    for p in players:
+        if not any(u[1] == p for u in hu):
+            mine = [u for u in d if u[1] == p]
+            if mine:
+                hu.add(max(mine, key=lambda u: d[u]))
+    return hu

@@ -732,6 +732,20 @@ button.on{border-color:var(--text-primary);font-weight:700}
 .legend div{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:4px;cursor:pointer}
 .legend div.sel{background:var(--surface-2);font-weight:700}
 .sw{width:10px;height:10px;border-radius:2px;flex:none}
+#bmbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.bseg{display:inline-flex;border:1px solid var(--grid);border-radius:6px;overflow:hidden;flex:none}
+.bseg button{border:0;border-radius:0;margin:0;padding:4px 11px;font-size:12px;background:none}.bseg button+button{border-left:1px solid var(--grid)}
+.bseg button.on{background:var(--surface-2);font-weight:700;color:var(--text-primary)}
+.bstrip{display:flex;gap:3px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.bstrip button{padding:0;margin:0;border:0;border-bottom:3px solid var(--blueline);border-radius:4px;width:32px;height:32px;overflow:hidden;opacity:.55;flex:none;background:var(--surface-2)}
+.bstrip button.t1{border-bottom-color:var(--redline)}.bstrip button.on{opacity:1;outline:2px solid #ffd27a;outline-offset:1px}
+.bstrip img{width:100%;height:100%;object-fit:cover;display:block}
+body.bm-fold #board,body.bm-fold #tstat{display:none!important}
+.board.tp1{width:100%;border-spacing:0}.board.tp1 td{padding:0;background:none}
+.tp1g{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+.tp1g span{display:flex;flex-direction:column;align-items:center;padding:4px 0;background:#ffffff0f;border-radius:4px;min-width:0}
+.tp1g small{font-size:10px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;max-width:100%}.tp1g b{font-size:13px}.tp1g .top b{color:#ffd27a}
+#tl .hdl{cursor:ew-resize}#tl svg{user-select:none;-webkit-user-select:none}
 .legend .nm{display:contents}.legend .v{margin-left:auto;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .detail{flex:1;min-width:360px;max-width:560px}
 .bar{display:grid;grid-template-columns:minmax(80px,230px) minmax(60px,1fr) minmax(60px,100px);gap:8px;align-items:center;font-size:13px;margin:3px 0}
@@ -827,7 +841,7 @@ h1{font-size:16px}.check{display:block}
 
 .viz-root{display:flex;flex-direction:column}.toprow,.wrap,.left{display:contents}
 #loadbar{order:1}#empty{order:2}h1{order:3;font-size:15px;margin:0 0 8px}#teams{order:4;margin:0 0 8px}#tabs{order:5;margin:0 0 6px}
-#tstat{order:6}#board{order:7}#panel{order:8}#ff-r{order:9}#tl{order:10}#range{order:11}#ff-c{order:12}#cmpbar{order:13}#ff-i{order:14}#checkbox{order:15}#note{order:16}
+#bmbar{order:6}#tstat{order:6}#board{order:7}#panel{order:8}#ff-r{order:9}#tl{order:10}#range{order:11}#ff-c{order:12}#cmpbar{order:13}#ff-i{order:14}#checkbox{order:15}#note{order:16}
 #panel{position:static;inset:auto;z-index:auto;width:auto;height:auto;overflow:visible;margin:10px 0 0;border:1px solid var(--grid);border-radius:8px;padding:0 10px 14px}
 #panel .phead{margin:0 -10px 8px;padding:8px 10px;border-radius:8px 8px 0 0}
 .fold{display:flex;align-items:center;gap:8px;width:100%;margin:10px 0 4px;padding:9px 12px;text-align:left;font-size:13px;font-weight:700;background:var(--surface-2)}
@@ -859,7 +873,7 @@ body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6
 <div id="checkbox">__CHECK__</div>
 <div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl"></div></div>
 <div class="row sub rng" id="range"></div>
-<div class="wrap"><div class="left"><div class="row sub" id="cmpbar"></div><table class="board" id="tstat"></table><table class="board" id="board"></table></div>
+<div class="wrap"><div class="left"><div class="row sub" id="cmpbar"></div><div id="bmbar"></div><table class="board" id="tstat"></table><table class="board" id="board"></table></div>
 <div id="panel" style="display:none"><div class="phead" id="phead"></div>
 <div class="row"><div class="row" id="metrics"></div><div class="row sub" id="dims"></div></div>
 <div class="mnote" id="mnote"></div>
@@ -928,7 +942,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementB
 const mmss=v=>Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0");
 function win(h){const g=cur.rg;h=h||(cur.h!==null?H():null);if(cur.tab==="death"||g.mode==="all"||!h)return null;
  if(g.mode==="time")return [g.lo*60,g.hi*60];
- const at=D.teams[h.team].at;return [at[g.lo]??Infinity,at[g.hi+1]??Infinity]}
+ const at=D.teams[g.base===0||g.base===1?g.base:h.team].at;return [at[g.lo]??Infinity,at[g.hi+1]??Infinity]}   // base: one team's level times for everyone, else each hero's own team
 function inW(r,w){if(!w)return true;if(r[3]<0)return false;const t=(r[3]+0.5)*D.slot;return t>=w[0]&&t<w[1]}
 function inR(r){return inW(r,win())}
 // value shown: "abs" amounts, "pct" each slice's share, "n" hit counts (rows' 5th value; old / quick files have none)
@@ -960,13 +974,15 @@ function rangeUI(){
   const opt=v=>Array.from({length:maxLv},(_,i)=>`<option${i+1===v?" selected":""}>${i+1}</option>`).join("");
   el.insertAdjacentHTML("beforeend",`<select id="rlo">${opt(g.lo)}</select><span class="lbl">${tr("레벨 ~","~")}</span><select id="rhi">${opt(g.hi)}</select><span class="lbl">${tr("레벨","")}</span>`);
   [[1,3],[4,6],[7,9],[10,12],[13,15],[16,19],[20,maxLv]].filter(([a])=>a<=maxLv).forEach(([a,b])=>{b=Math.min(b,maxLv);const x=document.createElement("button");x.textContent=a===b?`${a}`:`${a}~${b}`;if(g.lo===a&&g.hi===b)x.className="on";x.onclick=()=>set(a,b);el.appendChild(x)});
+  el.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:10px">'+tr("기준","Basis")+'</span>');
+  [["both",tr("양팀 각자","Each team")],[0,tr("파랑팀","Blue")],[1,tr("빨강팀","Red")]].forEach(([v,l])=>{const x=document.createElement("button");x.textContent=l;if((g.base??"both")===v)x.className="on";x.onclick=()=>{g.base=v;cur.a=cur.b=null;refresh()};el.appendChild(x)});
  }
  const lo=el.querySelector("#rlo"),hi=el.querySelector("#rhi");
  const rd=v=>{if(g.mode!=="time")return +v;const [m,s]=String(v).split(":");return (+m||0)+(+s||0)/60};
  if(lo){const ch=()=>{let a=rd(lo.value),b=rd(hi.value);if(b<a)[a,b]=[b,a];if(g.mode==="time"&&a===b)b=a+1;set(a,b)};lo.onchange=ch;hi.onchange=ch}
  const span=w=>w[0]===Infinity?tr("그 레벨에 못 감","level not reached"):mmss(w[0])+" ~ "+(w[1]===Infinity?tr("끝","end"):mmss(w[1]));
  if(g.mode==="time")el.insertAdjacentHTML("beforeend",`<span class="now">${tr("경기 시계","Game clock")} ${span([g.lo*60,g.hi*60])}</span>`);
- if(g.mode==="level")el.insertAdjacentHTML("beforeend",`<span class="now">${TN(0)} ${span(win(D.heroes.find(h=>h.team===0)))} · ${TN(1)} ${span(win(D.heroes.find(h=>h.team===1)))} ${tr("(각 영웅은 자기 팀 레벨 기준)","(each hero by their own team's level)")}</span>`);
+ if(g.mode==="level")el.insertAdjacentHTML("beforeend",g.base===0||g.base===1?`<span class="now">${span(win(D.heroes[0]))} ${tr(`(${TN(g.base)} 레벨 기준, 양팀 같은 시간)`,`(${TN(g.base)}'s levels, the same time for both teams)`)}</span>`:`<span class="now">${TN(0)} ${span(win(D.heroes.find(h=>h.team===0)))} · ${TN(1)} ${span(win(D.heroes.find(h=>h.team===1)))} ${tr("(각 영웅은 자기 팀 레벨 기준)","(each hero by their own team's level)")}</span>`);
  if(D.quick&&g.mode!=="all")el.insertAdjacentHTML("beforeend",'<span class="now" style="color:var(--text-secondary)">'+tr("간이 통계: 범위는 처치·도움·죽음·죽어 있던 시간만 (피해·치유는 경기 끝 점수뿐)","Quick stats: a range covers kills, assists, deaths and time dead only (damage / healing are end-of-game scores)")+'</span>');
  if(g.mode!=="all"){el.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("표시","Show")+'</span>');
   [[false,tr("절대값","Absolute")],[true,tr("비율 (범위 / 전체)","Share (range / whole)")]].forEach(([v,l])=>{const b=document.createElement("button");b.textContent=l;if(cur.rel===v)b.className="on";b.onclick=()=>{cur.rel=v;refresh()};el.appendChild(b)})}
@@ -997,11 +1013,13 @@ function timeline(){
  let h=`<svg width="${W}" height="${HH}">`;
  for(let m=0;m*60<=E;m++){const x=X(m*60);h+=`<line x1="${x}" x2="${x}" y1="${BY[0]}" y2="${BY[1]+BH}" stroke="${css("--grid")}" stroke-width="${m%5?0.5:1}"/>`;if(m%5===0)h+=`<text x="${x}" y="${BY[0]+BH+11}" text-anchor="middle">${m}${tr("분","m")}</text>`}
  // selection
- const g=cur.rg;
+ const g=cur.rg,wins=[null,null];
  D.teams.forEach((t,i)=>{const hero=D.heroes.find(x=>x.team===i),w=hero&&win(hero);
   h+=`<text x="${L-6}" y="${BY[i]+10}" text-anchor="end" style="fill:${css(tc[i])}">${TS(i)}</text>`;
   h+=`<rect class="bar" data-t="${i}" x="${L}" y="${BY[i]}" width="${W-L-Rp}" height="${BH}" rx="3" fill="${css(i?"--red":"--blue")}"/>`;
-  if(w&&w[0]<Infinity)h+=`<rect x="${X(w[0])}" y="${BY[i]-2}" width="${Math.max(2,X(Math.min(w[1],E))-X(w[0]))}" height="${BH+4}" rx="3" fill="#ffd27a55" stroke="#ffd27a" stroke-width="1.5" pointer-events="none"/>`;
+  if(w&&w[0]<Infinity){const a=X(w[0]),b=X(Math.min(w[1],E));wins[i]=[w[0],Math.min(w[1],E)];
+   h+=`<rect class="wsel" data-t="${i}" x="${a}" y="${BY[i]-2}" width="${Math.max(2,b-a)}" height="${BH+4}" rx="3" fill="#ffd27a55" stroke="#ffd27a" stroke-width="1.5" pointer-events="none"/>`;
+   [a,b].forEach((x,e)=>{h+=`<g class="hdl" data-t="${i}" data-e="${e}" transform="translate(${x},0)"><rect x="-9" y="${BY[i]-6}" width="18" height="${BH+12}" fill="transparent"/><rect x="-3" y="${BY[i]-5}" width="6" height="${BH+10}" rx="2" fill="#ffd27a" stroke="#1b1840" stroke-width="1"/><line x1="0" x2="0" y1="${BY[i]-1}" y2="${BY[i]+BH+1}" stroke="#1b1840" stroke-width="1"/></g>`})}
   TIERS.forEach(lv=>{const at=t.at[lv];if(at===undefined)return;const x=X(at),up=i===0;
    h+=`<line x1="${x}" x2="${x}" y1="${BY[i]-(up?4:0)}" y2="${BY[i]+BH+(up?0:4)}" stroke="${css(tc[i])}" stroke-width="2" pointer-events="none"/>`;
    h+=`<text class="lv" x="${x}" y="${up?BY[i]-5:BY[i]+BH+13}" text-anchor="middle"><title>${TN(i)} ${tr(lv+"레벨","level "+lv)} ${mmss(at)}</title>${lv}</text>`})});
@@ -1010,20 +1028,27 @@ function timeline(){
  const svg=el.querySelector("svg"),sel=el.querySelector("#tlsel"),snaps=[0,E,...D.teams.flatMap(t=>TIERS.map(l=>t.at[l]).filter(v=>v!==undefined))];
  const snap=x=>{let best=null;snaps.forEach(t=>{const d=Math.abs(X(t)-x);if(d<=10&&(!best||d<best[0]))best=[d,t]});return best?best[1]:T(x)};
  const px=e=>{const b=svg.getBoundingClientRect();return (e.clientX-b.left)*W/(b.width||W)};
- let x0=null;
- svg.onmousedown=e=>{x0=px(e);sel.setAttribute("display","none")};
- svg.onmousemove=e=>{if(x0===null)return;const a=X(snap(x0)),b=X(snap(px(e)));sel.setAttribute("x",Math.min(a,b));sel.setAttribute("width",Math.abs(b-a));sel.setAttribute("display","")};
- svg.onmouseup=e=>{if(x0===null)return;const x1=px(e),a0=x0;x0=null;
+ let x0=null,hd=null;
+ // a handle at either end of the range: drag it to move that end (the range becomes a time range, the same for both teams)
+ const hmove=e=>{const tm=snap(px(e)),w=hd.w.slice();w[hd.e]=tm;const a=Math.min(...w),b=Math.max(...w);hd.now=[a,b];
+  svg.querySelectorAll(".wsel").forEach(r=>{r.setAttribute("x",X(a));r.setAttribute("width",Math.max(2,X(b)-X(a)))});
+  svg.querySelectorAll(".hdl").forEach(q=>q.setAttribute("transform",`translate(${X(+q.dataset.e?b:a)},0)`))};
+ svg.onpointerdown=e=>{const q=e.target.closest&&e.target.closest(".hdl");
+  if(q){const w=wins[+q.dataset.t];if(!w)return;hd={e:+q.dataset.e,w,now:w};svg.setPointerCapture(e.pointerId);e.preventDefault();return}
+  x0=px(e);sel.setAttribute("display","none")};
+ svg.onpointermove=e=>{if(hd)return hmove(e);if(x0===null)return;const a=X(snap(x0)),b=X(snap(px(e)));sel.setAttribute("x",Math.min(a,b));sel.setAttribute("width",Math.abs(b-a));sel.setAttribute("display","")};
+ svg.onpointerup=e=>{if(hd){const [a,b]=hd.now;hd=null;if(b-a<1)return timeline();g.mode="time";g.lo=a/60;g.hi=b/60;cur.a=cur.b=null;return refresh()}
+  if(x0===null)return;const x1=px(e),a0=x0;x0=null;
   if(Math.abs(x1-a0)<4){const bar=e.target.closest&&e.target.closest("rect.bar");if(!bar)return;const t=D.teams[+bar.dataset.t],tm=T(x1);
    const pts=TIERS.map(l=>t.at[l]).filter(v=>v!==undefined);let s0=0,s1=E;pts.forEach(v=>{if(v<=tm)s0=v;else if(v<s1)s1=v});
    g.mode="time";g.lo=s0/60;g.hi=s1/60}
   else{let a=snap(a0),b=snap(x1);if(b<a)[a,b]=[b,a];g.mode="time";g.lo=a/60;g.hi=b/60}
   cur.a=cur.b=null;refresh()};
- svg.onmouseleave=()=>{if(x0!==null){x0=null;sel.setAttribute("display","none")}};
+ svg.onpointerleave=()=>{if(x0!==null&&!hd){x0=null;sel.setAttribute("display","none")}};svg.style.touchAction="pan-y";
 }
 // whole-game value of each item (f) and of all of them (full), for the relative view
 function ann(items,all){const m=new Map(all.map(x=>[x.k,x.v]));items.forEach(x=>x.f=m.get(x.k)||0);items.full=all.reduce((s,x)=>s+x.v,0);return items}
-function group(dim,filt,all){const m=new Map(),J=new Map();RW(M()).forEach(r=>{if(!all&&!inR(r)||filt&&r[filt[0]]!==filt[1])return;m.set(r[dim],(m.get(r[dim])||0)+V(r));jadd(J,r[dim],r)});
+function group(dim,filt,all){const m=new Map(),J=new Map();RW(M()).forEach(r=>{if(!all&&cur.tab!=="death"&&!inR(r)||filt&&r[filt[0]]!==filt[1])return;m.set(r[dim],(m.get(r[dim])||0)+V(r));jadd(J,r[dim],r)});
  return [...m].map(([k,v])=>({k,v,j:J.get(k)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
 // estimated breakdown: rows' record sums ([base, talents, attacker, target, rest, shield, overkill] for damage,
 // [base, healing up/down, rest] for healing) added per slice; shown as shares of the slice's own value
@@ -1113,12 +1138,12 @@ function board(){
  const tg=document.getElementById("tabs");tg.innerHTML="";
  [["stat",tr("통계","Stats")],["tal",tr("특성","Talents")],["death",tr("죽은 원인","Deaths")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.tab)b.className="on";
   b.onclick=()=>{if(cur.tab!=="death")cur.keepH=cur.h;const was=cur.tab;cur.tab=k;cur.h=k==="death"?null:cur.keepH;cur.dj=null;if(was==="death"||k==="death")cur.a=cur.b=null;board();show()};tg.appendChild(b)});
- cmpBar();for(const id of ["tstat","board"]){const e=document.getElementById(id);e.className="board";e.onclick=null}
+ cmpBar();bmbar();for(const id of ["tstat","board"]){const e=document.getElementById(id);e.className="board";e.onclick=null}
  document.getElementById("tstat").innerHTML="";
  if(cur.tab==="death")return deaths();
  rangeUI();
  if(cur.tab==="tal")return talents();
- scores(document.getElementById("board"),D.heroes.map((_,i)=>i));
+ const ix=IDX(),bd=document.getElementById("board");if(ix.length)scores(bd,ix);else bd.innerHTML=HINT();
  panel();
 }
 // scoreboard rows of the heroes in idx (best values marked over all ten)
@@ -1126,7 +1151,7 @@ function scores(tb,idx){
  const W=D.heroes.map(h=>win(h)),R=rel();
  const val=D.heroes.map((h,i)=>COLS.map((_,c)=>{const v=cellv(h,c,W[i]);if(v===null)return null;return R?(cellv(h,c,ALL)>0?v/cellv(h,c,ALL):null):v}));
  const best=COLS.map((_,c)=>Math.max(...val.map(x=>x[c]||0)));
- if(MOB())return (VW()<600&&tb.id==="board"?tscores:mscores)(tb,idx,val,best,W,R);
+ if(MOB())return (VW()<600&&tb.id==="board"?(BMODE==="one"&&idx.length===1?tcard:tscores):mscores)(tb,idx,val,best,W,R);
  tb.className="board";
  tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}">${c}</th>`).join("")+"<th></th></tr>";
  idx.forEach(i=>{const h=D.heroes[i];
@@ -1139,6 +1164,26 @@ function scores(tb,idx){
   r.querySelector(".pick").onclick=()=>{cur.sel.has(i)?cur.sel.delete(i):cur.sel.add(i);cur.view=cur.sel.size?"cmp":cur.h!==null?"one":null;board();show()};
   if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk")});
 }
+// the board: all rows / one row (the hero picked, or the compare group) / folded; a strip of portraits picks the hero
+let BMODE=(()=>{try{return localStorage.getItem("donut.bm")||"all"}catch(e){return "all"}})();
+const IDX=()=>BMODE!=="one"?D.heroes.map((_,i)=>i):CMP()&&cur.tab==="stat"||cur.tab==="tal"&&CMP()?[...cur.sel].sort((a,b)=>a-b):cur.h!==null?[cur.h]:[];
+const HINT=()=>`<tr><td class="tsh" style="font-weight:400" colspan="20">${tr("위 초상화에서 영웅을 고르세요","Pick a hero from the portraits above")}</td></tr>`;
+function bmbar(){
+ const el=document.getElementById("bmbar");document.body.classList.toggle("bm-fold",BMODE==="fold");document.body.classList.toggle("bm-one",BMODE==="one");
+ const on=i=>cur.tab!=="death"&&CMP()?cur.sel.has(i):cur.h===i;
+ el.innerHTML=`<span class="bseg">${[["all",tr("전체","All")],["one",tr("한 줄","One row")],["fold",tr("접기","Fold")]].map(([k,l])=>`<button data-bm="${k}" class="${k===BMODE?"on":""}">${l}</button>`).join("")}</span>`+
+  (BMODE==="all"?"":`<span class="bstrip">${D.heroes.map((h,i)=>`<button data-h="${i}" class="t${h.team}${on(i)?" on":""}" title="${hn(h)} ${h.player||""}">${h.icon?`<img src="${D.icons[h.icon]}" alt="">`:hn(h).slice(0,2)}</button>`).join("")}</span>`);
+ el.onclick=e=>{const b=e.target.closest("[data-bm]");
+  if(b){BMODE=b.dataset.bm;try{localStorage.setItem("donut.bm",BMODE)}catch(_){}board();if(cur.tab!=="death")show();return}
+  const x=e.target.closest("[data-h]");if(!x)return;const i=+x.dataset.h;
+  if(cur.tab==="death"){const n=D.heroes[i].deaths.length,same=cur.h===i;cur.h=i;cur.dj=n?(same&&cur.dj!==null?cur.dj:n-1):null;cur.a=cur.b=null;deaths();if(cur.dj!==null)draw();return}
+  cur.sel.clear();cur.h=i;cur.view="one";cur.a=cur.b=null;board();show()}}
+// one hero on an upright phone: his twelve numbers as a 6 x 2 card
+function tcard(tb,idx,val,best,W,R){const i=idx[0],h=D.heroes[i],N=LANG==="en"?MSHE:MSH,K=[tr("처치","Kills"),tr("도움","Assists"),tr("죽음","Deaths")];
+ tb.className="board tp1";tb.onclick=null;
+ tb.innerHTML=`<tr class="hr t${h.team}"><td><div class="tp1g">${[0,1,2,4,3,5,9,7,6,8,10,11].map(c=>{const v=c<3?cellv(h,c,W[i]):val[i][c];
+  const s=v===null||c>=3&&!v?"-":c<3?fmt(Math.round(v)):R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):kfmt(v);
+  return `<span class="${c>=3&&c!==11&&v&&val[i][c]===best[c]?"top":""}"><small>${c<3?K[c]:N[c]}</small><b>${s}</b></span>`}).join("")}</div></td></tr>`}
 const openH=i=>{if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()};
 const pickH=i=>{cur.sel.has(i)?cur.sel.delete(i):cur.sel.add(i);cur.view=cur.sel.size?"cmp":cur.h!==null?"one":null;board();show()};
 const MORD=[4,3,5,9,7,6,8,10,11],MSH=["","","","공성","영웅 피해","치유","자가 치유","경험치","용병","받은 피해","가한 CC","죽은 시간"],
@@ -1204,7 +1249,8 @@ const who=(h,i)=>`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt=""
 function talents(){
  const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20];tb.className="board tal";
  tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+"</tr>";
- D.heroes.forEach((h,i)=>{const r=tb.insertRow();r.className="hr t"+h.team;
+ const ix=IDX();if(!ix.length)tb.innerHTML+=HINT();
+ D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const r=tb.insertRow();r.className="hr t"+h.team;
   r.innerHTML=who(h,i)+T.map(t=>{const x=h.talents.find(y=>y.lv===t);
    return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small></td>`:'<td class="tc dash">-</td>'}).join("");
   r.style.cursor="pointer";r.title=tr("눌러서 이 영웅의 세부 통계","Click for this hero's detail stats");if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk");
@@ -1216,9 +1262,10 @@ function talents(){
 }
 // death recap: every death of every hero; a click opens what hit him in the seconds before, in the side panel
 function deaths(){
- const tb=document.getElementById("board");tb.className="board";
+ bmbar();const tb=document.getElementById("board"),ix=IDX();tb.className="board";
  tb.innerHTML="<tr><th></th><th></th><th class=\"tl\">"+tr("죽은 시각 — 경기 시계 기준 (누르면 죽기 전 받은 피해)","Deaths — game clock (click: damage taken before the death)")+"</th></tr>";
- D.heroes.forEach((h,i)=>{const r=tb.insertRow();r.className="hr t"+h.team+(cur.h===i?" cur":"");
+ if(!ix.length)tb.innerHTML+=HINT();
+ D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const r=tb.insertRow();r.className="hr t"+h.team+(cur.h===i?" cur":"");
   r.innerHTML=who(h,i)+`<td class="tl">${h.deaths.map((d,j)=>`<button class="chip${cur.h===i&&cur.dj===j?" on":""}" data-j="${j}" title="${tr("처치","Killed by")}: ${KL(d).join(", ")}">${clock(d.loop)}</button>`).join("")||'<span class="dash">'+tr("죽지 않음","No deaths")+'</span>'}</td>`;
   r.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cur.h=i;cur.dj=+b.dataset.j;cur.a=cur.b=null;deaths();draw()})});
  const d=cur.h!==null&&cur.dj!==null?D.heroes[cur.h].deaths[cur.dj]:null;
