@@ -46,6 +46,8 @@ missing, so older files open in newer viewers. `v` changes only if an existing f
 |---|---|
 | `r` | rows, flat, 4 numbers each: **skill index** (`sk`), **other-side index** (`who`), **amount**, **time slot** (-1 = no time: a share filled from the score) |
 | `c` | optional: hit count of each row (null = no records), same order as the rows |
+| `j` | optional (`hero`, `healed`, `self`): the estimated breakdown of each row (null = none), record sums whose shares split the row's amount. Damage: `[base × level, talents, attacker buffs, target armor / reduction, other, shield eaten, overkill]` (the first five add up to the hits; the last two are parts of it the records state). Healing: `[base × level, healing up / down, other]` |
+| `raw` | optional: the plain rows for "estimates off" (`{r, c}` like above): the records as they are, not scaled to the score; score without records is one `(기록 없음)` row; CC as the score's totals by kind |
 | `note` / `ne` | how the total was made, ko / en |
 | `est` | optional estimate code (`scaled`, `cc`…): the viewer explains it |
 | `unit` | optional unit (`초` = seconds, for CC) |

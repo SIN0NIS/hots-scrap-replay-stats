@@ -70,7 +70,10 @@ Korean and English names — so nothing is computed on the phone. Hero and skill
   click a slice for its own breakdown (e.g. one hero's skills, or who a skill hit).
 - **Value**: Amount · Share (%) · Count (hits).
 - **Range**: whole game, a time span (drag on the timeline) or a level span — all values follow it.
-- Estimated slices are hatched; click them for how they were estimated.
+- **Estimates on / off**: *on* adds the estimates — score-scaled shares, CC by skill, and a thin strip under each
+  hero-damage / healing bar splitting it into the skill's XML base × level, picked talents, attacker buffs and the
+  target's armor / reduction (shield eaten and overkill come straight from the records); estimated slices are
+  hatched, click them for how. *Off* shows only what the game recorded.
 - Text size (A− / A+), Korean / English, desktop and phone layouts. The open panel and choices are remembered.
 
 ## New patches without a new program

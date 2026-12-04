@@ -3,7 +3,8 @@
 #   write_viewer(path)             -> the viewer HTML (make_donut.PAGE without data + a file loader)
 #   serve(results)                 -> local http server for the viewer and the results folder (the program uses it
 #                                     to open a finished game straight in the browser)
-# Format v1: make_donut.build's dict with every row list flattened ([skill, other, amount, time slot] x n), icon
+# Format v1: make_donut.build's dict with every row list flattened ([skill, other, amount, time slot] x n; hit counts
+# "c", the estimated breakdown "j" and the plain rows "raw" beside it: added later, old viewers skip them), icon
 # files as indexes into one list, the uncertainty texts left to the viewer. Pictures are not in the file: the viewer
 # loads them from the image library (hotscrap.com/cdn/images, or ?icons=<base url>).
 import gzip, json, pathlib, threading, urllib.parse, functools
@@ -24,18 +25,26 @@ def _rows(f):
 
 def _pack(v):
     """a metric / death recap for the file: rows flat by 4 ("r"), hit counts apart ("c", only when kept)"""
-    out = {a: b for a, b in v.items() if a != "rows"}
+    out = {a: b for a, b in v.items() if a not in ("rows", "raw")}
     out["r"] = _flat(v["rows"])
     if any(len(r) > 4 for r in v["rows"]):
         out["c"] = [r[4] if len(r) > 4 else None for r in v["rows"]]
+    if any(len(r) > 5 for r in v["rows"]):          # the estimated breakdown of each row ("보정")
+        out["j"] = [r[5] if len(r) > 5 else None for r in v["rows"]]
+    if "raw" in v:                                   # the plain rows ("보정 끔")
+        out["raw"] = _pack({"rows": v["raw"]})
     return out
 
 
 def _unpack(v):
-    out = {a: b for a, b in v.items() if a not in ("r", "c")}
+    out = {a: b for a, b in v.items() if a not in ("r", "c", "j", "raw")}
     out["rows"] = _rows(v["r"])
     if "c" in v:
         out["rows"] = [r + [n] for r, n in zip(out["rows"], v["c"])]
+    if "j" in v:
+        out["rows"] = [r + [j] if j is not None else r for r, j in zip(out["rows"], v["j"])]
+    if "raw" in v:
+        out["raw"] = _unpack(v["raw"])["rows"]
     return out
 
 
@@ -126,12 +135,12 @@ const ICON_BASE=new URLSearchParams(location.search).get("icons")||"__ICON_BASE_
 const WHY0=__WHY__,WHYE0=__WHYE__;
 function decodeHsd(o){
  if(o.v!==1)throw new Error(tr("이 보기 화면이 모르는 파일 형식(v"+o.v+")입니다. 보기 화면을 새로 받아 주세요","Unknown file format (v"+o.v+"): get the latest viewer"));
- const I=o.icons,ic=i=>i>=0?I[i]:null,rows=(f,c)=>{const r=[];for(let i=0;i<f.length;i+=4)r.push(f.slice(i,i+4));if(c)r.forEach((x,j)=>x.push(c[j]));return r};
+ const I=o.icons,ic=i=>i>=0?I[i]:null,rows=(f,c,J)=>{const r=[];for(let i=0;i<f.length;i+=4)r.push(f.slice(i,i+4));if(c||J)r.forEach((x,j)=>x.push(c?c[j]:null));if(J)r.forEach((x,j)=>{if(J[j])x.push(J[j])});return r};
  const d={replay:o.replay,gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,whoIcon:{}};
  for(const k in o.whoIcon)d.whoIcon[k]=ic(o.whoIcon[k]);
  d.sk=o.sk.map(([n,t,ob,u,i,id,e])=>({n,e,t:!!t,o:!!ob,u:u||null,i:ic(i),id}));
  d.heroes=o.heroes.map(h=>{const x=Object.assign({},h);x.icon=ic(h.icon);x.m={};
-  for(const k in h.m){const v=Object.assign({},h.m[k]);v.rows=rows(v.r,v.c);delete v.r;delete v.c;x.m[k]=v}
+  for(const k in h.m){const v=Object.assign({},h.m[k]);v.rows=rows(v.r,v.c,v.j);if(v.raw)v.raw=rows(v.raw.r,v.raw.c);delete v.r;delete v.c;delete v.j;x.m[k]=v}
   x.deaths=h.deaths.map(z=>{const v=Object.assign({},z);v.rows=rows(v.r,v.c);delete v.r;delete v.c;return v});
   x.talents=h.talents.map(([lv,loop,id,name,i,ne])=>({lv,loop,id,name,ne,icon:ic(i)}));return x});
  d.icons=new Proxy({},{get:(_,k)=>typeof k==="string"&&k&&!k.startsWith("__")?ICON_BASE+k:undefined});

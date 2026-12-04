@@ -117,7 +117,8 @@ def main(build):
     data = {"build": build, "made": time.strftime("%Y-%m-%d %H:%M"),
             "effects": effects(build), "faces": faces(build, unit_list), "names": GD.strings(build),
             "names_en": GD.strings(build, "en")["strings"],
-            "herodata": hd, "buttons": buttons, "portraits": portraits, "cc": cc(build), "units": units(build)}
+            "herodata": hd, "buttons": buttons, "portraits": portraits, "cc": cc(build), "units": units(build),
+            "adjust": __import__("adjust").table(build)}      # estimated damage / healing breakdown (added later)
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     GD.PACKS.mkdir(exist_ok=True)
     out = GD.PACKS / f"{build}.pack.gz"

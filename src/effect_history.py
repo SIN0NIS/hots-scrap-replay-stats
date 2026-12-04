@@ -3,6 +3,20 @@
 # Record layout (174 bytes, fixed): +2 kind (0 damage history, 2 healing history; damage that heals is in both),
 # +6 ability, +10 root effect, +12 the effect itself, +22 game loop x256, +26 behavior, amounts /4096 at +32..+108
 # (+96 damage dealt, +44 healed), unit refs at +112 (8 x [unit u16][u16][u16][player u8][-]): ref0 source, ref3 target.
+# Field map (2026-12-04, names from core.stormmod TriggerLibs/NativeLib.TriggerLib presets EffectAmount / EffectUnit):
+#   amounts = int32 /4096 at +28 + 4*i, i = c_effectAmount index: 0 Absorbed +28, 1 Damaged +32 (to life, after
+#   armor), 2 Dodged +36, 3 Found +40, 4 Healed +44, 5 Killed +48, 6 Splashed +52, 7 LifeChanged +56 (life actually
+#   lost/gained, overkill cut), 8 ShieldsChanged +60, 9 EnergyChanged +64, 10 LifeLeeched +68 (lifesteal), 11
+#   ShieldsLeeched +72 (Kerrigan), 12 EnergyLeeched +76 (Auriel), 13-15 Life/Shields/EnergyGained +80/+84/+88,
+#   16 BehaviorShield +92 (eaten by a shield behavior; its giver is not recorded), 17 DamageAttempted +96
+#   (= Damaged + BehaviorShield (+ shields); still after armor: no pre-armor amount is stored), 18 LifeAttempted
+#   +100 (includes what a shield ate; overkill = Damaged - LifeChanged), 19 EnergyAttempted +104, 20 ShieldsAttempted +108. Never seen non-zero:
+#   Absorbed, Dodged (blinded hits leave no record), Found, Killed, Splashed, *Gained, EnergyAttempted.
+#   +6 ability, +8 a weapon / behavior link (heals and weapons), +10 root effect, +12 effect, +22 loop x256 (u32),
+#   +26 source behavior (DoTs; not the shield's).
+#   unit refs (8 bytes: unit u16, recycle u16, u16, player u8, u8) at +112 + 8*k: 0 Caster, 1 Outer, 2 Source
+#   (missile / summon), 3 Target, 4 TargetOuter, 5 Origin (unit + player only), 6 = Caster again, 7 the unit that
+#   owns the weapon / healer when it is not the caster (minions, mercs, vehicles), else none.
 # Effect numbers are the engine's internal ones: catalog_cal/<build>_effect_order.json (the game's listed order)
 # shifted by a per-region offset that catalog_cal/<build>_effect_anchors.json pins down (names read off the game).
 import re, json, struct, bisect, pathlib, pickle, collections
