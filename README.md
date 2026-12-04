@@ -66,7 +66,8 @@ Korean and English names — so nothing is computed on the phone. Hero and skill
 - **Scoreboard** like the game's, with the talent and death tabs and a level timeline.
 - **Detail panel** for a hero: two linked donuts (skill ↔ target) and a bar list. Click a slice to split it the
   other way.
-- **Compare**: pick 0–5 heroes per team and see Blue vs Red side by side.
+- **Compare**: pick 0–5 heroes per team and see Blue vs Red side by side — split by hero, skill or target, then
+  click a slice for its own breakdown (e.g. one hero's skills, or who a skill hit).
 - **Value**: Amount · Share (%) · Count (hits).
 - **Range**: whole game, a time span (drag on the timeline) or a level span — all values follow it.
 - Estimated slices are hatched; click them for how they were estimated.

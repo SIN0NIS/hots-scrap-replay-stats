@@ -99,7 +99,7 @@ path.slice{cursor:pointer;stroke:var(--surface-1);stroke-width:2}
 .cgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;min-height:0}
 .cside{display:flex;flex-direction:column;min-height:0;min-width:0;border-top:3px solid var(--blueline);padding-top:4px}
 .cside.t1{border-top-color:var(--redline)}.cside h2{font-size:14px;margin:2px 0 4px}
-.cside .legend{flex:1;overflow:auto;min-height:60px}.cside .empty{color:var(--text-secondary);font-size:13px;padding:30px 0}
+.cside{overflow:auto}.cside .legend{flex:none}.cside h3.c2t{font-size:13px;margin:14px 0 4px;padding-top:8px;border-top:1px solid var(--grid)}.cside h3.c2t small{color:var(--text-secondary);font-weight:400}.cside .empty{color:var(--text-secondary);font-size:13px;padding:30px 0}
 /* phone / narrow window: one column, the board scrolls sideways under a fixed hero column, the panel opens full screen */
 @media (max-width:760px){
 .viz-root{padding:10px 10px 40px}
@@ -169,7 +169,7 @@ const WC={};
 function colorsFor(){for(const k in WC)delete WC[k];let wi=0;D.heroes.forEach(h=>{WC[h.name]=COLORS[wi++%8]});
  ["자신","돌격병·건물","용병·중립","기타","적 영웅"].forEach(n=>WC[n]="--muted")}
 const WCAT={"건물":"--s4","돌격병":"--s1","용병":"--s6","소환수":"--s7","기타 (전장 오브젝트 등)":"--s5"};
-let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,keepH:null};
+let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,cd2:0,ca:[null,null],keepH:null};
 const fmt=n=>n.toLocaleString("ko-KR");
 const img=k=>k&&D.icons[k]?`<img class="ic" src="${D.icons[k]}" alt="">`:"";
 const tip=document.getElementById("tip");
@@ -249,14 +249,14 @@ function show(){if(cur.tab!=="stat")return;if(CMP())drawCmp();else if(cur.h!==nu
 // the open panel is kept: across tabs, other games (same player, else same hero) and page reloads
 const keyOf=h=>({p:h.player||"",n:h.name,t:h.team});
 function findHero(k){if(!k)return null;let j=k.p?D.heroes.findIndex(h=>h.player===k.p):-1;if(j<0)j=D.heroes.findIndex(h=>h.name===k.n&&h.team===k.t);return j<0?null:j}
-function save(){try{localStorage.setItem("donut.view",JSON.stringify({m:cur.m,dim:cur.dim,cdim:cur.cdim,rel:cur.rel,vm:cur.vm,view:cur.view,
+function save(){try{localStorage.setItem("donut.view",JSON.stringify({m:cur.m,dim:cur.dim,cdim:cur.cdim,cd2:cur.cd2,rel:cur.rel,vm:cur.vm,view:cur.view,
  h:cur.h!==null&&cur.tab==="stat"?keyOf(H()):null,...selSpec()}))}catch(e){}}
 // a whole team picked is kept as "that team" (another game has other players), single picks by player / hero
 function selSpec(){const full=[0,1].filter(t=>D.heroes.every((h,i)=>h.team!==t||cur.sel.has(i)));
  return {selTeams:full,sel:[...cur.sel].filter(i=>!full.includes(D.heroes[i].team)).map(i=>keyOf(D.heroes[i]))}}
 function restore(){let s=null;try{s=JSON.parse(localStorage.getItem("donut.view")||"null")}catch(e){}
  cur.sel=new Set();cur.h=null;cur.keepH=null;cur.view=null;if(!s)return;
- if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;cur.rel=!!s.rel;if(["abs","pct","n"].includes(s.vm))cur.vm=s.vm;
+ if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n"].includes(s.vm))cur.vm=s.vm;
  D.heroes.forEach((h,i)=>{if((s.selTeams||[]).includes(h.team))cur.sel.add(i)});(s.sel||[]).forEach(k=>{const j=findHero(k);if(j!==null)cur.sel.add(j)});const j=findHero(s.h);if(j!==null)cur.h=j;
  cur.view=s.view==="cmp"&&cur.sel.size?"cmp":cur.h!==null?"one":null}
 // level timeline: one time bar per team with the talent tiers marked; drag on it to pick a time range (snaps to a
@@ -420,7 +420,10 @@ function head(cmp){
   b.onclick=()=>{cur.m=k;cur.a=cur.b=null;if(cur.tab==="death")draw();else show()};m.appendChild(b)});
  const lab=MT()[2],ds=document.getElementById("dims");ds.innerHTML='<span class="team">'+(cmp?tr("나누기","Split"):tr("먼저","First"))+'</span>';
  (cmp?[[By(tr("영웅","hero")),2],[By(tr("기술","skill")),0],[By(lab),1]]:[[By(tr("기술","skill")),0],[By(lab),1]]).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===(cmp?cur.cdim:cur.dim))b.className="on";
-  b.onclick=()=>{if(cmp)cur.cdim=d;else cur.dim=d;cur.a=cur.b=null;if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
+  b.onclick=()=>{if(cmp)cur.cdim=d;else cur.dim=d;cur.a=cur.b=null;cur.ca=[null,null];if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
+ if(cmp){if(cur.cd2===cur.cdim)cur.cd2=cur.cdim===0?1:0;ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("그다음","Then")+'</span>');
+  [[By(tr("영웅","hero")),2],[By(tr("기술","skill")),0],[By(lab),1]].filter(([_,d])=>d!==cur.cdim).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===cur.cd2)b.className="on";
+   b.onclick=()=>{cur.cd2=d;show()};ds.appendChild(b)})}
  ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("값","Value")+'</span>');
  [["abs",tr("절대값","Amount")],["pct",tr("비율","Share")],["n",tr("횟수","Count")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===VM())b.className="on";
   if(k==="n"&&!D._cnt){b.disabled=true;b.title=D.quick?tr("간이 통계엔 횟수가 없음 — 재생해서 자세한 통계를 만드세요","Quick stats have no counts: make the full stats by playing the replay"):tr("이 파일엔 횟수가 없음 — 다시 만들면 생김","This file has no counts: make it again")}
@@ -449,8 +452,8 @@ function draw(){
   bars(name(d2,cur.b)+(cur.a===null?"":" · "+name(d1,cur.a))+" → "+by(dl[d1]),ann([...m].map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v),[...fm].map(([k,v])=>({k,v}))),d1)}
 }
 // compare: each team's picked heroes added up, one donut per team (split by hero / skill / other side), totals bar on top
-function cgroup(t,dim,all){const m=new Map();[...cur.sel].filter(i=>D.heroes[i].team===t).forEach(i=>{const h=D.heroes[i],w=all?null:win(h);
- h.m[cur.m].rows.forEach(r=>{if(!inW(r,w))return;const k=dim===2?i:r[dim];m.set(k,(m.get(k)||0)+V(r))})});
+function cgroup(t,dim,all,filt){const m=new Map(),key=(r,i,d)=>d===2?i:r[d];[...cur.sel].filter(i=>D.heroes[i].team===t).forEach(i=>{const h=D.heroes[i],w=all?null:win(h);
+ h.m[cur.m].rows.forEach(r=>{if(!inW(r,w)||filt&&key(r,i,filt[0])!==filt[1])return;const k=key(r,i,dim);m.set(k,(m.get(k)||0)+V(r))})});
  return [...m].map(([k,v])=>({k,v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
 function drawCmp(){
  panel();head(true);
@@ -462,16 +465,19 @@ function drawCmp(){
  cm.innerHTML=`<div class="vs"><div class="t0"><b>${tv(S[0])}</b><div class="who">${TS(0)} ${nm(S[0])}</div></div>
   <div class="track">${sum?S.map(x=>`<div style="flex:${x.tot||0.0001};background:${css(x.t?"--redline":"--blueline")}" title="${TS(x.t)} ${(x.tot/sum*100).toFixed(1)}%"></div>`).join(""):""}</div>
   <div class="t1"><b>${tv(S[1])}</b><div class="who">${TS(1)} ${nm(S[1])}</div></div></div><div class="cgrid">`+
-  S.map(x=>`<div class="cside t${x.t}"><h2>${TS(x.t)} · ${met[1]} · ${by(dl[d])}${sum?` <span style="color:var(--text-secondary);font-weight:400">${(x.tot/sum*100).toFixed(0)}%</span>`:""}</h2><div class="donut"></div><div class="legend"></div></div>`).join("")+"</div>";
- const g=cm.querySelector(".cgrid"),one=g.clientWidth<720;if(one){g.style.gridTemplateColumns="minmax(0,1fr)";g.style.overflow="auto"}const gw=one?g.clientWidth:g.clientWidth/2-14,gh=one?g.clientHeight/1.4:g.clientHeight,s=MOB()?cl(g.clientWidth-16,140,280):cl(Math.min(gh-140,gw/1.9),130,320),sd=MOB()?4:cl(s*0.45,80,150);
+  S.map(x=>`<div class="cside t${x.t}"><h2>${TS(x.t)} · ${met[1]} · ${by(dl[d])}${sum?` <span style="color:var(--text-secondary);font-weight:400">${(x.tot/sum*100).toFixed(0)}%</span>`:""}</h2><div class="donut"></div><div class="legend"></div><h3 class="c2t"></h3><div class="donut d2"></div><div class="legend l2"></div></div>`).join("")+"</div>";
+ const g=cm.querySelector(".cgrid"),one=g.clientWidth<720;if(one){g.style.gridTemplateColumns="minmax(0,1fr)";g.style.overflow="auto"}const gw=one?g.clientWidth:g.clientWidth/2-14,gh=one?g.clientHeight/1.4:g.clientHeight,s=MOB()?cl(g.clientWidth-16,140,280):cl(Math.min(gh-140,gw/1.9),130,320),sd=MOB()?4:cl(s*0.45,80,150),s2=MOB()?s:cl(s*0.8,130,260),sd2=MOB()?4:cl(s2*0.5,80,140);
  S.forEach((x,j)=>{const side=g.children[j];
   if(!x.ids.length){side.querySelector(".donut").innerHTML='<div class="empty">'+tr("이 팀은 고른 영웅이 없음 — 영웅 줄 끝의 ＋","No heroes picked on this team — ＋ at the end of a hero row")+'</div>';return}
-  donut(side.querySelector(".donut"),side.querySelector(".legend"),x.it,d,null,()=>{},x.ids.length===1?hn(D.heroes[x.ids[0]]):tr(x.ids.length+"명 합계",x.ids.length+" heroes total"),s,sd)});
+  const t=x.t;if(cur.ca[t]!==null&&!x.it.some(y=>y.k===cur.ca[t]))cur.ca[t]=null;const a=cur.ca[t],d2=cur.cd2,f=a===null?null:[d,a];
+  donut(side.querySelector(".donut"),side.querySelector(".legend"),x.it,d,a,k=>{cur.ca[t]=cur.ca[t]===k?null:k;drawCmp();const h=document.querySelector(".cside.t"+t+" .c2t");if(cur.ca[t]===null||!h)return;if(MOB())h.scrollIntoView({block:"nearest",behavior:"smooth"});else{const s=h.closest(".cside");s.scrollBy({top:h.getBoundingClientRect().top-s.getBoundingClientRect().top-4,behavior:"smooth"})}},x.ids.length===1?hn(D.heroes[x.ids[0]]):tr(x.ids.length+"명 합계",x.ids.length+" heroes total"),s,sd);
+  const lab=a===null?tr("전체","All"):name(d,a);side.querySelector(".c2t").innerHTML=lab+" → "+by(dl[d2])+(a===null?` <small>${tr("(위 조각을 누르면 그것만)","(click a slice above for just that)")}</small>`:"");
+  donut(side.querySelector(".d2"),side.querySelector(".l2"),ann(cgroup(t,d2,false,f),cgroup(t,d2,true,f)),d2,null,()=>{},lab,s2,sd2)});
 }
 // start (again) with the data in D: the page carries it, the viewer loads it from a .hsd file
 document.getElementById("langb").onclick=()=>{LANG=LANG==="en"?"ko":"en";try{localStorage.setItem("donut.lang",LANG)}catch(e){}applyLang();if(D){board();if(cur.tab==="stat")show();else if(cur.h!==null&&cur.dj!==null)draw()}};
 applyLang();
-function start(){colorsFor();D._cnt=D.heroes.some(h=>Object.values(h.m).some(m=>m.rows.some(r=>r.length>4&&r[4]!=null)));cur=Object.assign(cur,{h:null,dj:null,a:null,b:null,tab:"stat"});restore();
+function start(){colorsFor();D._cnt=D.heroes.some(h=>Object.values(h.m).some(m=>m.rows.some(r=>r.length>4&&r[4]!=null)));cur=Object.assign(cur,{h:null,dj:null,a:null,b:null,ca:[null,null],tab:"stat"});restore();
  if(D.quick&&!CMP()){cur.sel=new Set(D.heroes.map((_,i)=>i));cur.view="cmp";cur.cdim=2}board();show()}
 addEventListener("resize",()=>{if(!D)return;timeline();if(cur.tab==="stat")show();else if(cur.h!==null&&cur.dj!==null)draw()});
 if(D)start();
