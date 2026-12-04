@@ -260,7 +260,7 @@ const H=()=>D.heroes[cur.h], M=()=>cur.tab==="death"?H().deaths[cur.dj]:H().m[cu
 const HASADJ=()=>D&&D.heroes.some(h=>Object.values(h.m).some(m=>m.raw)),ADJ=()=>cur.adj||!HASADJ(),RW=m=>!ADJ()&&m.raw?m.raw:m.rows;
 const GUESS={pre:1,nm:1,other:1};
 // dim 0 = skill, 1 = other side
-function name(dim,k){if(dim===0)return (LANG==="en"&&D.sk[k].e?D.sk[k].e:D.sk[k].n)+(!ADJ()&&GUESS[D.sk[k].u]?" ?":"");if(dim===2)return hn(D.heroes[k]);return LANG==="en"&&D.whoE?D.whoE[k]:D.who[k]}
+function name(dim,k){if(dim===0)return (LANG==="en"&&D.sk[k].e?D.sk[k].e:D.sk[k].n)+(!ADJ()&&GUESS[D.sk[k].u]?" ?":"");if(dim===2)return hn(D.heroes[k]);return (LANG==="en"&&D.whoE?D.whoE[k]:D.who[k])??tr("전체","All")}   // older files: a score with no records had no side
 function icon(dim,k){if(dim===0)return D.sk[k].i;if(dim===2)return D.heroes[k].icon;const n=D.who[k];return D.whoIcon[n]||(n==="자신"&&!CMP()&&cur.h!==null?H().icon:null)}
 function color(dim,k,rank){if(dim===2)return css(WC[D.heroes[k].name]||"--muted");if(dim===1){const n=D.who[k];return css(WCAT[n]||WC[n]||"--muted")}return css(COLORS[rank%8])}
 function tag(dim,k){return dim!==0?"":(D.sk[k].t?'<span class="tag">'+tr("특성","Talent")+'</span>':"")+(D.sk[k].o?'<span class="tag obj">'+tr("오브젝트","Objective")+'</span>':"")+

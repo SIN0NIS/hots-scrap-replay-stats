@@ -143,7 +143,34 @@ class Names:
         return best[1] if best else f"#{num}"
 
 
-def hero_units(recs, players):
+def hero_units(recs, players, taken=None):
+    """taken: {player: the replay's DamageTaken score}. Hero-like units of a player (Abathur's Monstrosity and his
+    Ultimate Evolution clone, an ally hit under Abathur's number while his Symbiote rides it) pass the healing test too
+    but are not his hero: of a player's candidates the set whose damage taken comes closest to his score is kept
+    (one unit for most heroes, two for D.Va, three for the Vikings). Checked: Abathur 23,307 -> about his 123; hero
+    damage of the other team then matches the score for more heroes."""
+    hu = _hero_units(recs, players)
+    if not taken:
+        return hu
+    import itertools
+    dv = collections.Counter()
+    for r in recs:
+        if r["kind"] == 0 and r["tgt"] in hu:
+            dv[r["tgt"]] += r["amt"].get(96, 0)
+    out = set()
+    for p in players:
+        mine = sorted((u for u in hu if u[1] == p), key=lambda u: -dv[u])
+        s = taken.get(p)
+        if not s or len(mine) <= 1 or len(mine) > 10:
+            out.update(mine)
+            continue
+        best = min((c for n in range(1, len(mine) + 1) for c in itertools.combinations(mine, n)),
+                   key=lambda c: (abs(sum(dv[u] for u in c) - s), -len(c)))
+        out.update(best)
+    return out
+
+
+def _hero_units(recs, players):
     """{(unit, player)} that are heroes: a "full" copy keeps the history of summons too (same player). Only hero unit
     types keep a healing history, so a hero unit (any form: Alexstrasza's dragon too) has healing records for at least
     5% of its damage records; summons have none or a stray one. Checked: hero damage = score within 1-6% (2 games)."""

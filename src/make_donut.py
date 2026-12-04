@@ -313,7 +313,8 @@ def build(sync, meta_path):
         ids[lab].add(eff)
 
     recs = [] if quick else EH.records(sync)
-    HU = EH.hero_units(recs, players)
+    _dt = score.get("DamageTaken") or []
+    HU = EH.hero_units(recs, players, {p: _dt[p - 1] for p in players if p - 1 < len(_dt) and _dt[p - 1]})
     # estimated breakdown (base x level / talents / attacker / target / rest) of each hero-vs-hero hit and hero heal:
     # rows carry it as an extra item the viewer shows when "보정" is on (none: an old pack without the table)
     try:
@@ -492,7 +493,7 @@ def build(sync, meta_path):
                 if total <= 0:
                     continue
                 if not got:
-                    out[(NOREC, False, None), (cat, None)] += total
+                    out[(NOREC, False, None), (cat or "전체", None)] += total    # healing: no category, the whole score
                     continue
                 for s, sn in srcs:
                     srcn[id(sn)] = sn
@@ -927,7 +928,7 @@ const H=()=>D.heroes[cur.h], M=()=>cur.tab==="death"?H().deaths[cur.dj]:H().m[cu
 const HASADJ=()=>D&&D.heroes.some(h=>Object.values(h.m).some(m=>m.raw)),ADJ=()=>cur.adj||!HASADJ(),RW=m=>!ADJ()&&m.raw?m.raw:m.rows;
 const GUESS={pre:1,nm:1,other:1};
 // dim 0 = skill, 1 = other side
-function name(dim,k){if(dim===0)return (LANG==="en"&&D.sk[k].e?D.sk[k].e:D.sk[k].n)+(!ADJ()&&GUESS[D.sk[k].u]?" ?":"");if(dim===2)return hn(D.heroes[k]);return LANG==="en"&&D.whoE?D.whoE[k]:D.who[k]}
+function name(dim,k){if(dim===0)return (LANG==="en"&&D.sk[k].e?D.sk[k].e:D.sk[k].n)+(!ADJ()&&GUESS[D.sk[k].u]?" ?":"");if(dim===2)return hn(D.heroes[k]);return (LANG==="en"&&D.whoE?D.whoE[k]:D.who[k])??tr("전체","All")}   // older files: a score with no records had no side
 function icon(dim,k){if(dim===0)return D.sk[k].i;if(dim===2)return D.heroes[k].icon;const n=D.who[k];return D.whoIcon[n]||(n==="자신"&&!CMP()&&cur.h!==null?H().icon:null)}
 function color(dim,k,rank){if(dim===2)return css(WC[D.heroes[k].name]||"--muted");if(dim===1){const n=D.who[k];return css(WCAT[n]||WC[n]||"--muted")}return css(COLORS[rank%8])}
 function tag(dim,k){return dim!==0?"":(D.sk[k].t?'<span class="tag">'+tr("특성","Talent")+'</span>':"")+(D.sk[k].o?'<span class="tag obj">'+tr("오브젝트","Objective")+'</span>':"")+
@@ -1372,13 +1373,15 @@ def check(sync, meta_path):
     import stats_check
     meta = meta_path if isinstance(meta_path, dict) else json.loads(pathlib.Path(meta_path).read_text(encoding="utf-8"))
     try:
-        rec = stats_check.recorded(meta["replay"]).get("HeroDamage") or []
+        allrec = stats_check.recorded(meta["replay"])
+        rec = allrec.get("HeroDamage") or []
     except Exception:
         return None, "실제 점수를 읽지 못함", "Could not read the recorded score"
     team = {int(p): v["team"] for p, v in meta["players"].items()}
     ours = collections.Counter()
     recs = EH.records(sync)
-    hu = EH.hero_units(recs, team)
+    _dt = allrec.get("DamageTaken") or []
+    hu = EH.hero_units(recs, team, {p: _dt[p - 1] for p in team if p - 1 < len(_dt) and _dt[p - 1]})
     for r in recs:
         s, t = r["src"][1], r["tgt"][1]
         if r["kind"] == 0 and s in team and t in team and team[s] != team[t] and r["tgt"] in hu:
