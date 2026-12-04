@@ -813,6 +813,14 @@ h1{font-size:16px}.check{display:block}
 .mh div{display:flex;align-items:center;gap:5px;width:94px}.board.mob .mh .por{width:30px;height:32px;flex:none}
 .mh span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}.mh small{display:block;font-size:10px;font-weight:400;color:#8fd0ff;overflow:hidden;text-overflow:ellipsis}.t1 .mh small{color:#ffadc4}
 .board.mob td.kda{font-weight:400;text-align:center}.board.mob td.pkc{padding:0 4px}.board.mob .pick{margin:0;padding:4px 8px}
+.board.tp{width:100%;table-layout:fixed;border-spacing:0;margin-top:4px}
+.board.tp th,.board.tp td{position:static;padding:4px 0;text-align:center;font-size:10.5px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;background:none}
+.board.tp td{font-weight:700;border-top:1px solid #ffffff12;cursor:pointer}.board.tp td.dash{font-weight:400}
+.board.tp tr>th:first-child{width:50px;text-align:left;padding-left:2px;font-size:11px;letter-spacing:0;color:var(--text-secondary);white-space:normal;line-height:1.15}
+.board.tp .tph th{padding:0 1px 4px;cursor:pointer}.board.tp .tph img{width:100%;max-width:34px;aspect-ratio:1;object-fit:cover;border-radius:4px;display:block;margin:0 auto;border-bottom:3px solid var(--blueline);box-sizing:border-box}
+.board.tp .tph th.t1 img{border-bottom-color:var(--redline)}.board.tp .tph th.on img{outline:2px solid #ffd27a;outline-offset:1px}
+.board.tp .tb{border-left:2px solid #ffffff40}.board.tp td.top{color:#ffd27a;text-shadow:none}.board.tp td.on{box-shadow:inset 0 0 0 1px #ffd27a88}
+.board.tp .tpk td{border:0;padding-top:6px;cursor:default}.board.tp .pick{margin:0;padding:3px 0;width:26px;font-size:11px}
 @media (orientation:landscape){.board.mob th{font-size:11px}.board.mob td{font-size:13px}.mh div{width:120px}
  .pane,.cside{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:start}
  .pane>h2,.cside>h2,.cside>h3{grid-column:1/-1}.pane>.legend,.pane>.detail,.cside>.legend{grid-column:2;margin-top:0}}
@@ -1077,7 +1085,7 @@ function board(){
  const tg=document.getElementById("tabs");tg.innerHTML="";
  [["stat",tr("통계","Stats")],["tal",tr("특성","Talents")],["death",tr("죽은 원인","Deaths")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.tab)b.className="on";
   b.onclick=()=>{if(cur.tab!=="death")cur.keepH=cur.h;const was=cur.tab;cur.tab=k;cur.h=k==="death"?null:cur.keepH;cur.dj=null;if(was==="death"||k==="death")cur.a=cur.b=null;board();show()};tg.appendChild(b)});
- cmpBar();document.getElementById("tstat").className="board";
+ cmpBar();for(const id of ["tstat","board"]){const e=document.getElementById(id);e.className="board";e.onclick=null}
  document.getElementById("tstat").innerHTML="";
  if(cur.tab==="death")return deaths();
  rangeUI();
@@ -1090,7 +1098,7 @@ function scores(tb,idx){
  const W=D.heroes.map(h=>win(h)),R=rel();
  const val=D.heroes.map((h,i)=>COLS.map((_,c)=>{const v=cellv(h,c,W[i]);if(v===null)return null;return R?(cellv(h,c,ALL)>0?v/cellv(h,c,ALL):null):v}));
  const best=COLS.map((_,c)=>Math.max(...val.map(x=>x[c]||0)));
- if(MOB())return mscores(tb,idx,val,best,W,R);
+ if(MOB())return (PORT()?tscores:mscores)(tb,idx,val,best,W,R);
  tb.className="board";
  tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}">${c}</th>`).join("")+"<th></th></tr>";
  idx.forEach(i=>{const h=D.heroes[i];
@@ -1108,6 +1116,21 @@ const pickH=i=>{cur.sel.has(i)?cur.sel.delete(i):cur.sel.add(i);cur.view=cur.sel
 const MORD=[4,3,5,9,7,6,8,10,11],MSH=["","","","공성","영웅 피해","치유","자가 치유","경험치","용병","받은 피해","가한 CC","죽은 시간"],
  MSHE=["","","","Siege","Hero dmg","Heal","Self heal","XP","Merc","Taken","CC","Dead"];
 const kfmt=v=>v>=100000?Math.round(v/1000)+"k":v>=1000?(v/1000).toFixed(1)+"k":fmt(Math.round(v));
+// upright phone: the board turned on its side — heroes are columns (portraits), stats are rows; a cell's shade = its
+// share of the row's best, so who did most reads at a glance
+const PORT=()=>matchMedia("(orientation:portrait)").matches;
+function tscores(tb,idx,val,best,W,R){
+ tb.className="board tp";const N=LANG==="en"?MSHE:MSH,K=[tr("처치","Kills"),tr("도움","Assists"),tr("죽음","Deaths")],ROWS=[0,1,2,4,3,5,9,7,6,8,10,11];
+ const tb2=i=>idx.indexOf(i)>0&&D.heroes[i].team!==D.heroes[idx[idx.indexOf(i)-1]].team?" tb":"",on=i=>!CMP()&&cur.h===i?" on":"";
+ tb.innerHTML=`<tr class="tph"><th></th>${idx.map(i=>{const h=D.heroes[i];return `<th class="t${h.team}${tb2(i)}${on(i)}" data-i="${i}" title="${hn(h)} ${h.player||""}">${h.icon?`<img src="${D.icons[h.icon]}" alt="">`:hn(h).slice(0,2)}</th>`}).join("")}</tr>`+
+  ROWS.map(c=>{const mx=Math.max(...idx.map(i=>val[i][c]||0));
+   return `<tr><th>${c<3?K[c]:N[c]}</th>`+idx.map(i=>{const h=D.heroes[i],v=c<3?cellv(h,c,W[i]):val[i][c];
+    if(v===null||(c>=3&&!v)||R&&c>=3&&!cellv(h,c,ALL))return `<td class="dash${tb2(i)}${on(i)}" data-i="${i}">-</td>`;
+    const a=mx>0&&v>0?(c<3?v/mx:val[i][c]/mx):0,col=h.team?"255,77,122":"56,182,255";
+    return `<td class="${c>=3&&c!==11&&val[i][c]===best[c]?"top":""}${tb2(i)}${on(i)}" data-i="${i}" style="background:rgba(${col},${(0.08+0.5*a).toFixed(2)})">${c<3?fmt(Math.round(v)):R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):kfmt(v)}</td>`}).join("")+"</tr>"}).join("")+
+  `<tr class="tpk"><th>${tr("비교","Compare")}</th>${idx.map(i=>`<td class="${tb2(i).trim()}"><button class="pick${cur.sel.has(i)?" on":""}" data-p="${i}">${cur.sel.has(i)?"✔":"＋"}</button></td>`).join("")}</tr>`;
+ tb.onclick=e=>{const b=e.target.closest("[data-p]");if(b)return pickH(+b.dataset.p);const c=e.target.closest("[data-i]");if(c)openH(+c.dataset.i)};
+}
 function mscores(tb,idx,val,best,W,R){
  tb.className="board mob";const N=LANG==="en"?MSHE:MSH;
  tb.innerHTML=`<tr><th class="mh"></th><th>${tr("처치/도움/죽음","K/A/D")}</th>${MORD.map(c=>`<th>${N[c]}</th>`).join("")}<th></th></tr>`;
@@ -1132,7 +1155,8 @@ let PST=false;
 // (closing by its button leaves the step in place and the next opening reuses it: going back here would arrive late and close a panel opened meanwhile)
 function backHook(open){if(!MOB())open=false;if(open&&!PST){if(!(history.state&&history.state.dp))history.pushState({dp:1},"");PST=true}else if(!open)PST=false}
 addEventListener("popstate",()=>{if(!PST)return;PST=false;const x=document.querySelector("#phead .x");if(x&&document.getElementById("panel").style.display!=="none")x.click()});
-matchMedia(PHONE).addEventListener("change",()=>{if(D)refresh()});
+let LAY="";const layKey=()=>MOB()?(matchMedia("(orientation:portrait)").matches?"p":"l"):"w";   // the board is drawn per layout: redraw when it changes
+addEventListener("resize",()=>{const k=layKey();if(D&&LAY&&k!==LAY)refresh();LAY=k});setTimeout(()=>LAY=layKey());
 addEventListener("keydown",e=>{const x=document.querySelector("#phead .x");if(e.key==="Escape"&&x&&document.getElementById("panel").style.display!=="none")x.click()});
 document.addEventListener("click",e=>{const c=e.target.closest(".check");if(c&&MOB())c.classList.toggle("open")});
 function panel(extra){
