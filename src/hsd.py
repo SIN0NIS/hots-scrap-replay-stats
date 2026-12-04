@@ -179,7 +179,7 @@ LOADER = r"""<style>
 #empty .alt{margin-top:14px;padding-top:12px;border-top:1px solid var(--grid);font-size:14px}#empty a{color:inherit;text-decoration:underline}
 #empty{margin:40px auto;max-width:640px;text-align:center;border:2px dashed var(--grid);border-radius:12px;padding:40px;color:var(--text-secondary);font-size:15px;line-height:1.8}
 body.drag #empty,body.drag .viz-root{outline:3px dashed #ffd27a;outline-offset:-6px}
-@media (max-width:760px),(max-height:500px) and (max-width:1100px){#loadbar{flex-wrap:wrap;margin:0 0 10px}#loadbar select{max-width:100%;flex:1 1 100%}#hint{display:none}#empty{margin:20px 0;padding:20px}}
+@media (max-width:1023px),(max-height:500px) and (max-width:1100px){#loadbar{flex-wrap:wrap;margin:0 0 10px}#loadbar select{max-width:100%;flex:1 1 100%}#hint{display:none}#empty{margin:20px 0;padding:20px}}
 </style>
 <script>
 const ICON_BASE=new URLSearchParams(location.search).get("icons")||"__ICON_BASE__";
