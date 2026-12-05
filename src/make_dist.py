@@ -33,6 +33,9 @@ SOURCES = ["donut_app.py", "gamedata.py", "effect_history.py", "hsd.py", "make_d
            "replay_analyze.py", "timeline.py", "stats.py", "stats_check.py", "stats_replay.py", "effect_buttons.py",
            "make_view.py", "icons.py", "versioned.py", "kf_pos.py", "pos_script.py",
            "vendor/CascExtractor.exe", "vendor/LICENSE-CascExtractor.txt", "hero_portraits.json", "donut.ico", "vendor/mpyq.py", "vendor/protocol91756.py", "vendor/decoders.py"]
+# the 2D replay page's own parser (hotscrap.com/replay), kept in the site repo: the .hsd's "rv" (hsd._add_rv)
+SITE_TOOLS = HERE.parents[2] / "hots_scrap" / "tools"
+FROM_SITE = ["make_rv.py"]
 FROM_VIEWER = ["convert_replay.py", "mpqwrite.py", "vendor/StormLib.dll", "vendor/LICENSE-StormLib.txt",
                "vendor/LICENSE-mpyq.txt"]
 README = """리플레이 세부 통계 (HotSDonut)
@@ -92,6 +95,8 @@ def stage():
     for rel in FROM_VIEWER:                       # the viewer's versions win (stats_replay imports these)
         (STAGE / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(VIEWER / rel, STAGE / rel)
+    for rel in FROM_SITE:
+        shutil.copyfile(SITE_TOOLS / rel, STAGE / rel)
     (STAGE / "packs").mkdir(parents=True)
     packs = sorted((HERE / "packs").glob("*.pack.gz"))
     if not packs:          # still works: the program downloads the pack of each patch it meets (gamedata.fetch)
@@ -158,7 +163,7 @@ def build():
     packs = stage()
     code = int(time.strftime("%Y%m%d%H%M"))
     version_file(code)
-    mods = sorted({pathlib.Path(r).stem for r in SOURCES + FROM_VIEWER if r.endswith(".py")})
+    mods = sorted({pathlib.Path(r).stem for r in SOURCES + FROM_VIEWER + FROM_SITE if r.endswith(".py")})
     sep = ";"
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir", "--name", NAME,
             "--icon", str(STAGE / "donut.ico"),

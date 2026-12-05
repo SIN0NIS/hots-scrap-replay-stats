@@ -65,7 +65,8 @@ def encode(D, check=None):
             "sk": [[s["n"], int(s["t"]), int(s["o"]), s["u"] or "", I(s["i"]), s["id"], s.get("e", s["n"])] for s in D["sk"]],
             "whoE": D.get("whoE") or D["who"],
             "icons": icons, "heroes": heroes, "check": check, **({"quick": 1} if D.get("quick") else {}),
-            **({"pos": D["pos"]} if D.get("pos") else {})}
+            **({"pos": D["pos"]} if D.get("pos") else {}),
+            **({"rv": D["rv"]} if D.get("rv") else {})}
 
 
 def decode(o):
@@ -102,6 +103,7 @@ def save(session, meta, out_dir):
     import make_donut as MD
     D = MD.build(session, meta)
     _add_pos(D, session)
+    _add_rv(D, (meta if isinstance(meta, dict) else json.loads(pathlib.Path(meta).read_text(encoding="utf-8")))["replay"])
     same, text, en = MD.check(session, meta)
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -111,6 +113,25 @@ def save(session, meta, out_dir):
     except Exception:
         pass
     return out
+
+
+def _add_rv(D, replay):
+    """what the 2D replay page (hotscrap.com/replay) plays from, made here from the replay (make_rv, the page's own
+    parser): D["rv"]. With it one .hsd plays there on its own, no replay file (and no chat) in it; the moves come
+    from pos.live. Skipped quietly when it can't be made (the page then asks for the replay too)."""
+    try:
+        replay = pathlib.Path(replay)
+        if not replay.exists():
+            return
+        try:
+            import make_rv
+        except ImportError:   # this PC: the page's copy (hots_scrap/tools/make_rv.py); exe / code pack: built in
+            import sys
+            sys.path.append(str(pathlib.Path(__file__).resolve().parents[3] / "hots_scrap" / "tools"))
+            import make_rv
+        D["rv"] = make_rv.make_rv(str(replay))
+    except Exception:
+        pass
 
 
 def _add_pos(D, folder):
@@ -161,6 +182,7 @@ def rebuild(src, out_dir):
     meta["replay"] = str(src / meta["replay"])
     D = MD.build(src, meta)
     _add_pos(D, src)
+    _add_rv(D, meta["replay"])
     same, text, en = MD.check(src, meta)
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)

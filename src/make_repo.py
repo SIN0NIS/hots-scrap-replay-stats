@@ -1,4 +1,4 @@
-# Copies what the public repository holds (SIN0NIS/hots-scrap-replay-stats) into its folder, next to this project:
+# Copies what the public repository holds (SIN0NIS/hots-scrap-replay-stats) into its folder, inside this project:
 #   python make_repo.py
 # src/    the program (the same files make_dist.py packs) + make_pack / make_dist / make_repo
 # viewer/ the viewer page (index.html), written fresh by hsd.write_viewer
@@ -10,7 +10,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import make_dist as MD      # noqa: E402  (its SOURCES / FROM_VIEWER lists)
 
-REPO = HERE.parents[1] / "hots-scrap-replay-stats"
+REPO = HERE.parent / "hots-scrap-replay-stats"
 SITE = HERE.parents[2] / "hots_scrap" / "site" / "donut"     # hotscrap.com/donut/ (the exe downloads packs from /donut/packs/)
 TOOLS = ["make_pack.py", "make_dist.py", "make_repo.py"] + MD.EXE_ONLY
 
@@ -25,6 +25,8 @@ def main():
     for rel in MD.FROM_VIEWER:
         (src / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(MD.VIEWER / rel, src / rel)
+    for rel in MD.FROM_SITE:
+        shutil.copyfile(MD.SITE_TOOLS / rel, src / rel)
     lic = src / "vendor" / "LICENSE-heroprotocol.txt"
     lic.write_text(HEROPROTOCOL_MIT, encoding="utf-8")
     import hsd
