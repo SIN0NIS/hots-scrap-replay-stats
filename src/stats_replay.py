@@ -126,7 +126,7 @@ def main(replay, minimal=False, variant=None):
                        f'    <EffectHistoryLimit index="Healing" value="{HIST_LIMIT}"/>\r\n  </CUnit>\r\n' for u in units)
         put["Base.StormData\\GameData\\UnitData.xml"] = (
             '<?xml version="1.0" encoding="utf-8"?>\r\n<Catalog>\r\n' + body + "</Catalog>\r\n").encode("utf-8")
-    elif variant == "full":       # histlimit + every other unit keeps its damage history too (siege targets)
+    elif variant in ("full", "fullpos") or str(variant)[:2].isdigit():   # histlimit + every other unit keeps its damage history too (siege targets)
         heroes = ["StormHero", "StormHeroMounted"] + sorted({v["hero"] for v in info["players"].values() if v["hero"]})
         import gamedata
         others = [u for u in gamedata.unit_ids(int(str(info["build"]).rsplit(".", 1)[-1]), mods) if u not in heroes]
@@ -137,6 +137,17 @@ def main(replay, minimal=False, variant=None):
         put["Base.StormData" + BS + "GameData" + BS + "UnitData.xml"] = (
             '<?xml version="1.0" encoding="utf-8"?>' + NL + "<Catalog>" + NL + body + "</Catalog>" + NL).encode("utf-8")
         print("units  ", len(heroes), "heroes +", len(others), "others")
+        import pos_script
+        mode = "pass" if variant == "fullpos" else pos_script.TESTS.get(variant)   # fullpos: 09 (1/8 s)
+        if mode:  # + hero positions every 2 loops (or a drift test of it): no new trigger, see pos_script.py
+            try:
+                put[pos_script.LIB_PATH] = pos_script.patch_gamelib(pos_script.gamelib_source(info["build"]), replay_id, mode)
+                print("pos    ", pos_script.LIB_PATH, "(recorder id", replay_id, ")")
+            except SystemExit as e:
+                if variant != "fullpos":
+                    raise
+                # a build without our GameLib copy, or one whose per-loop trigger changed shape: the stats as before
+                print("pos     skipped:", e)
     elif variant == "calib":      # catalog calibration (calib.py): the playback may drift, only the catalogs are read
         import calib
         put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")

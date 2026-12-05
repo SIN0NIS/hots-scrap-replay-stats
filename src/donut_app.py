@@ -14,6 +14,8 @@ from tkinter import ttk, filedialog, messagebox
 HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import effect_history as EH       # noqa: E402
+import kf_pos as KP               # noqa: E402  (hero positions from the same keyframes)
+import pos_script as PS           # noqa: E402  (hero positions every 2 game loops, "fullpos" copies)
 import gamedata as GD             # noqa: E402
 
 FROZEN = getattr(sys, "frozen", False)
@@ -238,6 +240,8 @@ class Collector:
         self.on_loop, self.stop = on_loop, threading.Event()
         self.session = KF / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         self.seen, self.done, self.last = {}, {}, -1
+        self.pos = {}                                   # keyframe loop -> player units (kf_pos)
+        self.loops = {}                                 # per-loop position blocks (pos_script, "fullpos")
         self.started = time.time()
         threading.Thread(target=self.run, daemon=True).start()
 
@@ -254,7 +258,13 @@ class Collector:
                 if new:
                     time.sleep(1.0)                      # let the game finish writing the newest
                     for f, m in new:
-                        EH.merge(self.seen, EH.parse(f.read_bytes()))
+                        data = f.read_bytes()
+                        EH.merge(self.seen, EH.parse(data))
+                        try:                         # positions: never in the way of the stats
+                            KP.add(self.pos, f.name[:10], data)
+                            PS.add(self.loops, data)
+                        except Exception:
+                            traceback.print_exc()
                         self.done[f.name] = m
                         self.last = max(self.last, int(f.name[:10]))
                     self.save()
@@ -268,6 +278,12 @@ class Collector:
         tmp.write_bytes(pickle.dumps(EH.flatten(self.seen)))
         os.replace(tmp, self.session / "records.pkl")
         (self.session / "loop.txt").write_text(str(self.last))
+        try:
+            KP.save(self.pos, self.session)
+            if self.loops:
+                PS.save(self.loops, self.session)
+        except Exception:
+            traceback.print_exc()
 
 
 class App:
@@ -900,7 +916,13 @@ class App:
         try:
             import stats_replay
             build = build_of(f)
-            if variant in ("histlimit", "full"):
+            nopos = None
+            if variant == "full":        # + hero positions every 2 loops when this PC can ("fullpos"; pos_script)
+                self.say(L("위치 기록 준비 중… (처음 한 번은 몇 초)", "Getting the position recorder ready… (a few seconds, once)"))
+                nopos = PS.ready(build)
+                if nopos is None:
+                    variant = "fullpos"
+            if variant in ("histlimit", "full", "fullpos"):
                 if GD.mode() == "pack" and not GD.has(build):
                     self.say(L(f"새 패치(빌드 {build}) 자료를 받는 중…", f"Downloading the data for the new patch (build {build})…"))
                     GD.fetch(build)
@@ -927,12 +949,14 @@ class App:
                 return
             total = json.loads(pathlib.Path(meta).read_text(encoding="utf-8")).get("total_loops") or 1
             end = 940 if variant == "allfx" else int(total)
-            job = {"replay": f, "copy": copy, "meta": meta, "end": end, "variant": variant, "build": build}
+            job = {"replay": f, "copy": copy, "meta": meta, "end": end, "variant": variant, "build": build, "nopos": nopos}
             job["collector"] = Collector(lambda loop: self.on_loop(job, loop))
             self.job = job
             os.startfile(str(copy))
             self.say(L(f"게임에서 사본을 여는 중: {copy.name}", f"Opening the copy in the game: {copy.name}") + chr(10)
-                     + ("1분 10초쯤까지 재생해 주세요" if variant == "allfx" else L("배속을 올리고 끝까지 재생해 주세요", "Speed it up and play it to the end")))
+                     + ("1분 10초쯤까지 재생해 주세요" if variant == "allfx" else L("배속을 올리고 끝까지 재생해 주세요", "Speed it up and play it to the end"))
+                     + (chr(10) + L(f"⚠ 위치정보 추출 불가: {nopos.ko} (나머지 통계는 정상)",
+                                    f"⚠ Hero positions unavailable: {nopos.en} (the rest of the stats are fine)") if nopos else ""))
         except Exception:
             traceback.print_exc()
             self.say(L("실패: ", "Failed: ") + traceback.format_exc(limit=2).splitlines()[-1])
@@ -962,10 +986,15 @@ class App:
                 import hsd
                 self.say(L("결과를 계산하는 중…", "Computing the result…"))
                 f = hsd.save(session, job["meta"], OUT_DIR)
+                note = job.get("nopos")
+                if note is None and job["variant"] == "fullpos" and not job["collector"].loops:
+                    note = PS.NoPos("게임에서 위치 기록이 나오지 않음", "the game gave no position records")
                 self.say(L(f"완료: {f.name} ({f.stat().st_size // 1024} KB) — 리플레이는 닫아도 됩니다. 보기 화면에 열었습니다 "
                            f"(오른쪽 결과 목록에서 언제든 다시 열기)",
                            f"Done: {f.name} ({f.stat().st_size // 1024} KB) — you can close the replay. It is open in the viewer "
-                           f"(open it again any time from the results list on the right)"))
+                           f"(open it again any time from the results list on the right)")
+                         + (chr(10) + L(f"⚠ 위치정보 추출 불가: {note.ko} — 나머지 통계는 정상입니다",
+                                        f"⚠ Hero positions unavailable: {note.en} — the rest of the stats are fine") if note else ""))
                 self.root.after(0, self.refresh)
                 self.root.after(0, self.reveal, f)
             self.progress(100)

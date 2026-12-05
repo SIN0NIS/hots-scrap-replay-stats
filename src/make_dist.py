@@ -31,7 +31,8 @@ STDLIB = ["csv", "statistics", "decimal", "fractions", "heapq", "bisect", "datac
 
 SOURCES = ["donut_app.py", "gamedata.py", "effect_history.py", "hsd.py", "make_donut.py", "adjust.py", "cc_table.py",
            "replay_analyze.py", "timeline.py", "stats.py", "stats_check.py", "stats_replay.py", "effect_buttons.py",
-           "make_view.py", "icons.py", "versioned.py", "hero_portraits.json", "donut.ico", "vendor/mpyq.py", "vendor/protocol91756.py", "vendor/decoders.py"]
+           "make_view.py", "icons.py", "versioned.py", "kf_pos.py", "pos_script.py",
+           "vendor/CascExtractor.exe", "vendor/LICENSE-CascExtractor.txt", "hero_portraits.json", "donut.ico", "vendor/mpyq.py", "vendor/protocol91756.py", "vendor/decoders.py"]
 FROM_VIEWER = ["convert_replay.py", "mpqwrite.py", "vendor/StormLib.dll", "vendor/LICENSE-StormLib.txt",
                "vendor/LICENSE-mpyq.txt"]
 README = """리플레이 세부 통계 (HotSDonut)

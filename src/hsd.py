@@ -64,7 +64,8 @@ def encode(D, check=None):
             "teams": D["teams"], "who": D["who"], "whoIcon": {k: I(v) for k, v in D["whoIcon"].items()},
             "sk": [[s["n"], int(s["t"]), int(s["o"]), s["u"] or "", I(s["i"]), s["id"], s.get("e", s["n"])] for s in D["sk"]],
             "whoE": D.get("whoE") or D["who"],
-            "icons": icons, "heroes": heroes, "check": check, **({"quick": 1} if D.get("quick") else {})}
+            "icons": icons, "heroes": heroes, "check": check, **({"quick": 1} if D.get("quick") else {}),
+            **({"pos": D["pos"]} if D.get("pos") else {})}
 
 
 def decode(o):
@@ -100,6 +101,7 @@ def save(session, meta, out_dir):
     """build the stats of one playback and write <out_dir>/<replay>.hsd"""
     import make_donut as MD
     D = MD.build(session, meta)
+    _add_pos(D, session)
     same, text, en = MD.check(session, meta)
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -109,6 +111,25 @@ def save(session, meta, out_dir):
     except Exception:
         pass
     return out
+
+
+def _add_pos(D, folder):
+    """hero positions from the keyframes (kf_pos), when the playback kept them: D["pos"] (old viewers skip it)"""
+    try:
+        import kf_pos
+        frames = kf_pos.load(pathlib.Path(folder) if pathlib.Path(folder).is_dir() else pathlib.Path(folder).parent)
+        if frames:
+            D["pos"] = kf_pos.tracks(frames)
+    except Exception:
+        pass
+    try:   # every game loop ("fullpos" playbacks, pos_script): D["pos"]["live"]
+        import pos_script
+        store = pos_script.load(pathlib.Path(folder) if pathlib.Path(folder).is_dir() else pathlib.Path(folder).parent)
+        live = pos_script.track(store) if store else None
+        if live:
+            D.setdefault("pos", {})["live"] = live
+    except Exception:
+        pass
 
 
 SRC = "원본"      # <results>/원본/<game>/: records.json.gz, meta.json, the replay — enough to compute the game again
@@ -124,6 +145,10 @@ def keep(session, meta, out_dir, name):
     rp = pathlib.Path(m["replay"])
     if rp.exists() and not (d / rp.name).exists():
         shutil.copyfile(rp, d / rp.name)
+    if (pathlib.Path(session) / "positions.json.gz").exists():
+        shutil.copyfile(pathlib.Path(session) / "positions.json.gz", d / "positions.json.gz")
+    if (pathlib.Path(session) / "loops.json.gz").exists():
+        shutil.copyfile(pathlib.Path(session) / "loops.json.gz", d / "loops.json.gz")
     (d / "meta.json").write_text(json.dumps(dict(m, replay=rp.name), ensure_ascii=False), encoding="utf-8")
     return d
 
@@ -135,6 +160,7 @@ def rebuild(src, out_dir):
     meta = json.loads((src / "meta.json").read_text(encoding="utf-8"))
     meta["replay"] = str(src / meta["replay"])
     D = MD.build(src, meta)
+    _add_pos(D, src)
     same, text, en = MD.check(src, meta)
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
