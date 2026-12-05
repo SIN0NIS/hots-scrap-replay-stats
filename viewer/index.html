@@ -343,6 +343,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementB
 const mmss=v=>Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0");
 function win(h){const g=cur.rg;h=h||(cur.h!==null?H():null);if(cur.tab==="death"||g.mode==="all"||!h)return null;
  if(g.mode==="time")return [g.lo*60,g.hi*60];
+ if(g.mode==="split")return (g.tw&&g.tw[h.team])||[0,Infinity];
  const at=D.teams[g.base===0||g.base===1?g.base:h.team].at;return [at[g.lo]??Infinity,at[g.hi+1]??Infinity]}   // base: one team's level times for everyone, else each hero's own team
 function inW(r,w){if(!w)return true;if(r[3]<0)return false;const t=(r[3]+0.5)*D.slot;return t>=w[0]&&t<w[1]}
 function inR(r){return inW(r,win())}
@@ -365,12 +366,16 @@ function rangeUI(){
  const el=document.getElementById("range"),g=cur.rg;el.style.display=cur.tab!=="death"?"":"none";if(cur.tab==="death")return;
  const maxLv=Math.max(...D.teams.map(t=>Math.max(...Object.keys(t.at).map(Number)))),endM=Math.ceil(D.end/60);
  el.innerHTML='<span class="team">'+tr("범위","Range")+'</span>';
- [["all",tr("전체 경기","Whole game")],["time",tr("시간","Time")],["level",tr("레벨","Level")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(g.mode===k)b.className="on";
+ [["all",tr("전체 경기","Whole game")],["time",tr("시간","Time")],["level",tr("레벨","Level")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(g.mode===k||k==="time"&&g.mode==="split")b.className="on";
   b.onclick=()=>{g.mode=k;if(k==="time"){g.lo=0;g.hi=Math.min(5,endM)}if(k==="level"){g.lo=1;g.hi=Math.min(4,maxLv)}cur.a=cur.b=null;refresh()};el.appendChild(b)});
  const set=(lo,hi)=>{g.lo=lo;g.hi=hi;cur.a=cur.b=null;refresh()};
  if(g.mode==="time"){
   el.insertAdjacentHTML("beforeend",`<input id="rlo" value="${mmss(g.lo*60)}"><span class="lbl">~</span><input id="rhi" value="${mmss(g.hi*60)}"><span class="lbl">${tr("(분:초)","(m:ss)")}</span>`);
   [[0,5],[5,10],[10,15],[15,20],[20,endM]].filter(([a])=>a<endM).forEach(([a,b])=>{const x=document.createElement("button");x.textContent=`${a}~${Math.min(b,endM)}${tr("분"," min")}`;if(g.lo===a&&g.hi===Math.min(b,endM))x.className="on";x.onclick=()=>set(a,Math.min(b,endM));el.appendChild(x)});
+ }else if(g.mode==="split"){
+  const E2=Math.max(D.end,1);el.insertAdjacentHTML("beforeend",D.teams.map((_,i)=>`<span class="lbl" style="color:${css(i?"--redline":"--blueline")}">${TS(i)}</span><input data-tl="${i}" value="${mmss(g.tw[i][0])}"><span class="lbl">~</span><input data-th="${i}" value="${mmss(Math.min(g.tw[i][1],E2))}">`).join(""));
+  const rs=v=>{const [m,s]=String(v).split(":");return ((+m||0)*60+(+s||0))};
+  el.querySelectorAll("[data-tl],[data-th]").forEach(inp=>inp.onchange=()=>{const i=+(inp.dataset.tl??inp.dataset.th);let a=rs(el.querySelector(`[data-tl="${i}"]`).value),b=rs(el.querySelector(`[data-th="${i}"]`).value);if(b<a)[a,b]=[b,a];if(b-a<1)b=a+1;g.tw[i]=[a,b];cur.a=cur.b=null;refresh()});
  }else if(g.mode==="level"){
   const opt=v=>Array.from({length:maxLv},(_,i)=>`<option${i+1===v?" selected":""}>${i+1}</option>`).join("");
   el.insertAdjacentHTML("beforeend",`<select id="rlo">${opt(g.lo)}</select><span class="lbl">${tr("레벨 ~","~")}</span><select id="rhi">${opt(g.hi)}</select><span class="lbl">${tr("레벨","")}</span>`);
@@ -382,7 +387,11 @@ function rangeUI(){
  const rd=v=>{if(g.mode!=="time")return +v;const [m,s]=String(v).split(":");return (+m||0)+(+s||0)/60};
  if(lo){const ch=()=>{let a=rd(lo.value),b=rd(hi.value);if(b<a)[a,b]=[b,a];if(g.mode==="time"&&a===b)b=a+1;set(a,b)};lo.onchange=ch;hi.onchange=ch}
  const span=w=>w[0]===Infinity?tr("그 레벨에 못 감","level not reached"):mmss(w[0])+" ~ "+(w[1]===Infinity?tr("끝","end"):mmss(w[1]));
+ if(g.mode==="time"||g.mode==="split"){el.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:10px">'+tr("양팀","Teams")+'</span>');
+  [["time",tr("같이","Together")],["split",tr("따로","Apart")]].forEach(([k,l])=>{const x=document.createElement("button");x.textContent=l;if(g.mode===k)x.className="on";
+   x.onclick=()=>{if(g.mode===k)return;if(k==="split"){const w=[g.lo*60,g.hi*60];g.tw=[w.slice(),w.slice()]}else{const w=g.tw[0];g.lo=w[0]/60;g.hi=Math.min(w[1],D.end)/60}g.mode=k;cur.a=cur.b=null;refresh()};el.appendChild(x)})}
  if(g.mode==="time")el.insertAdjacentHTML("beforeend",`<span class="now">${tr("경기 시계","Game clock")} ${span([g.lo*60,g.hi*60])}</span>`);
+ if(g.mode==="split")el.insertAdjacentHTML("beforeend",`<span class="now">${tr("위 막대에서 팀 줄마다 따로 끌어서 정함","drag on each team's bar above")}</span>`);
  if(g.mode==="level")el.insertAdjacentHTML("beforeend",g.base===0||g.base===1?`<span class="now">${span(win(D.heroes[0]))} ${tr(`(${TN(g.base)} 레벨 기준, 양팀 같은 시간)`,`(${TN(g.base)}'s levels, the same time for both teams)`)}</span>`:`<span class="now">${TN(0)} ${span(win(D.heroes.find(h=>h.team===0)))} · ${TN(1)} ${span(win(D.heroes.find(h=>h.team===1)))} ${tr("(각 영웅은 자기 팀 레벨 기준)","(each hero by their own team's level)")}</span>`);
  if(D.quick&&g.mode!=="all")el.insertAdjacentHTML("beforeend",'<span class="now" style="color:var(--text-secondary)">'+tr("간이 통계: 범위는 처치·도움·죽음·죽어 있던 시간만 (피해·치유는 경기 끝 점수뿐)","Quick stats: a range covers kills, assists, deaths and time dead only (damage / healing are end-of-game scores)")+'</span>');
  if(g.mode!=="all"){el.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("표시","Show")+'</span>');
@@ -431,21 +440,23 @@ function timeline(){
  const svg=el.querySelector("svg"),sel=el.querySelector("#tlsel"),snaps=[0,E,...D.teams.flatMap(t=>TIERS.map(l=>t.at[l]).filter(v=>v!==undefined))];
  const snap=x=>{let best=null;snaps.forEach(t=>{const d=Math.abs(X(t)-x);if(d<=10&&(!best||d<best[0]))best=[d,t]});return best?best[1]:T(x)};
  const px=e=>{const b=svg.getBoundingClientRect();return (e.clientX-b.left)*W/(b.width||W)};
- let x0=null,hd=null;
+ let x0=null,hd=null,t0=0;const sep=g.mode==="split"||g.mode==="level"&&(g.base??"both")==="both",rowOf=y=>y<(BY[0]+BH+BY[1])/2?0:1,
+  py=e=>{const b=svg.getBoundingClientRect();return (e.clientY-b.top)*HH/(b.height||HH)},
+  apart=(i,w)=>{const tw=[0,1].map(k=>wins[k]?wins[k].slice():[0,E]);tw[i]=w;g.tw=tw;g.mode="split"};
  // a handle at either end of the range: drag it to move that end (the range becomes a time range, the same for both teams)
  const hmove=e=>{const tm=snap(px(e)),w=hd.w.slice();w[hd.e]=tm;const a=Math.min(...w),b=Math.max(...w);hd.now=[a,b];
-  svg.querySelectorAll(".wsel").forEach(r=>{r.setAttribute("x",X(a));r.setAttribute("width",Math.max(2,X(b)-X(a)))});
-  svg.querySelectorAll(".hdl").forEach(q=>q.setAttribute("transform",`translate(${X(+q.dataset.e?b:a)},0)`))};
+  svg.querySelectorAll(".wsel").forEach(r=>{if(sep&&+r.dataset.t!==hd.t)return;r.setAttribute("x",X(a));r.setAttribute("width",Math.max(2,X(b)-X(a)))});
+  svg.querySelectorAll(".hdl").forEach(q=>{if(sep&&+q.dataset.t!==hd.t)return;q.setAttribute("transform",`translate(${X(+q.dataset.e?b:a)},0)`)})};
  svg.onpointerdown=e=>{const q=e.target.closest&&e.target.closest(".hdl");
-  if(q){const w=wins[+q.dataset.t];if(!w)return;hd={e:+q.dataset.e,w,now:w};svg.setPointerCapture(e.pointerId);e.preventDefault();return}
-  x0=px(e);sel.setAttribute("display","none")};
+  if(q){const w=wins[+q.dataset.t];if(!w)return;hd={t:+q.dataset.t,e:+q.dataset.e,w,now:w};svg.setPointerCapture(e.pointerId);e.preventDefault();return}
+  x0=px(e);t0=rowOf(py(e));if(g.mode==="split"){sel.setAttribute("y",BY[t0]-3);sel.setAttribute("height",BH+6)}else{sel.setAttribute("y",BY[0]-3);sel.setAttribute("height",BY[1]+BH-BY[0]+6)}sel.setAttribute("display","none")};
  svg.onpointermove=e=>{if(hd)return hmove(e);if(x0===null)return;const a=X(snap(x0)),b=X(snap(px(e)));sel.setAttribute("x",Math.min(a,b));sel.setAttribute("width",Math.abs(b-a));sel.setAttribute("display","")};
- svg.onpointerup=e=>{if(hd){const [a,b]=hd.now;hd=null;if(b-a<1)return timeline();g.mode="time";g.lo=a/60;g.hi=b/60;cur.a=cur.b=null;return refresh()}
+ svg.onpointerup=e=>{if(hd){const [a,b]=hd.now,ht=hd.t;hd=null;if(b-a<1)return timeline();if(sep)apart(ht,[a,b]);else{g.mode="time";g.lo=a/60;g.hi=b/60}cur.a=cur.b=null;return refresh()}
   if(x0===null)return;const x1=px(e),a0=x0;x0=null;
   if(Math.abs(x1-a0)<4){const bar=e.target.closest&&e.target.closest("rect.bar");if(!bar)return;const t=D.teams[+bar.dataset.t],tm=T(x1);
    const pts=TIERS.map(l=>t.at[l]).filter(v=>v!==undefined);let s0=0,s1=E;pts.forEach(v=>{if(v<=tm)s0=v;else if(v<s1)s1=v});
-   g.mode="time";g.lo=s0/60;g.hi=s1/60}
-  else{let a=snap(a0),b=snap(x1);if(b<a)[a,b]=[b,a];g.mode="time";g.lo=a/60;g.hi=b/60}
+   if(g.mode==="split")g.tw[+bar.dataset.t]=[s0,s1];else{g.mode="time";g.lo=s0/60;g.hi=s1/60}}
+  else{let a=snap(a0),b=snap(x1);if(b<a)[a,b]=[b,a];if(g.mode==="split")g.tw[t0]=[a,b];else{g.mode="time";g.lo=a/60;g.hi=b/60}}
   cur.a=cur.b=null;refresh()};
  svg.onpointerleave=()=>{if(x0!==null&&!hd){x0=null;sel.setAttribute("display","none")}};svg.style.touchAction="pan-y";
 }
