@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>리플레이 도넛 통계</title>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>리플레이 세부 통계</title>
 <style>
 .viz-root{color-scheme:dark;--surface-1:#14122b;--surface-2:#221f44;--text-primary:#eef0ff;--text-secondary:#a3a6cf;--grid:#3a3768;
 --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--muted:#6b6b8b;
@@ -203,7 +203,7 @@ body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6
 </style></head>
 <body><div class="viz-root">
 <div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button></div>
-<h1 id="title">리플레이 도넛 통계</h1>
+<h1 id="title">리플레이 세부 통계</h1>
 <div id="checkbox"></div>
 <div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl"></div></div>
 <div class="row sub rng" id="range"></div>
@@ -724,14 +724,14 @@ function emptyText(){const R="https://github.com/SIN0NIS/hots-scrap-replay-stats
  +"<br>"+tr("파일은 "+a(R,"리플레이 세부 통계 프로그램")+"(Windows)이 만듭니다. 받기: "+a(R+"/releases/latest","Releases 페이지"),
   "The files are made by the "+a(R,"Replay Stats program")+" (Windows). Get it on the "+a(R+"/releases/latest","Releases page")+".")
  +'<div class="alt">'+(window.DONUT_SITE
-  ?tr("이 화면은 받은 zip 안의 <b>도넛 통계 보기.html</b> 로도 똑같이 열립니다(인터넷 없이).","The same viewer is in the downloaded zip as <b>도넛 통계 보기.html</b> (works offline).")
+  ?tr("이 화면은 받은 zip 안의 <b>세부 통계 보기.html</b> 로도 똑같이 열립니다(인터넷 없이).","The same viewer is in the downloaded zip as <b>세부 통계 보기.html</b> (works offline).")
   :tr("설치 없이 사이트에서도 열 수 있습니다(폰 포함): ","You can also open files on the site, nothing to install (phones too): ")+a(S,"hotscrap.com/donut"))+"</div>"}
 // the loader's own words, again on a language switch
 function loaderLang(){const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};
  t("pick","경기 파일 열기 (.hsd)","Open game file (.hsd)");t("hint","파일을 이 창에 끌어다 놓아도 됩니다","or drop a file on this window");
  const em=document.getElementById("empty");if(em)em.innerHTML=emptyText();
  const o=document.querySelector("#list option[value='']");if(o)o.textContent=tr("내 경기 목록…","My games…");
- if(D)gameHead();else document.getElementById("title").textContent=tr("리플레이 도넛 통계","Replay Donut Stats")}
+ if(D)gameHead();else document.getElementById("title").textContent=tr("리플레이 세부 통계","Replay Detailed Stats")}
 async function openUrl(u){try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);await openBytes(await r.arrayBuffer())}catch(e){alert(tr("파일을 열지 못했습니다: ","Could not open the file: ")+e.message)}}
 function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일을 열지 못했습니다: ","Could not open the file: ")+e.message))}
 (function(){

@@ -214,14 +214,14 @@ function emptyText(){const R="https://github.com/SIN0NIS/hots-scrap-replay-stats
  +"<br>"+tr("파일은 "+a(R,"리플레이 세부 통계 프로그램")+"(Windows)이 만듭니다. 받기: "+a(R+"/releases/latest","Releases 페이지"),
   "The files are made by the "+a(R,"Replay Stats program")+" (Windows). Get it on the "+a(R+"/releases/latest","Releases page")+".")
  +'<div class="alt">'+(window.DONUT_SITE
-  ?tr("이 화면은 받은 zip 안의 <b>도넛 통계 보기.html</b> 로도 똑같이 열립니다(인터넷 없이).","The same viewer is in the downloaded zip as <b>도넛 통계 보기.html</b> (works offline).")
+  ?tr("이 화면은 받은 zip 안의 <b>세부 통계 보기.html</b> 로도 똑같이 열립니다(인터넷 없이).","The same viewer is in the downloaded zip as <b>세부 통계 보기.html</b> (works offline).")
   :tr("설치 없이 사이트에서도 열 수 있습니다(폰 포함): ","You can also open files on the site, nothing to install (phones too): ")+a(S,"hotscrap.com/donut"))+"</div>"}
 // the loader's own words, again on a language switch
 function loaderLang(){const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};
  t("pick","경기 파일 열기 (.hsd)","Open game file (.hsd)");t("hint","파일을 이 창에 끌어다 놓아도 됩니다","or drop a file on this window");
  const em=document.getElementById("empty");if(em)em.innerHTML=emptyText();
  const o=document.querySelector("#list option[value='']");if(o)o.textContent=tr("내 경기 목록…","My games…");
- if(D)gameHead();else document.getElementById("title").textContent=tr("리플레이 도넛 통계","Replay Donut Stats")}
+ if(D)gameHead();else document.getElementById("title").textContent=tr("리플레이 세부 통계","Replay Detailed Stats")}
 async function openUrl(u){try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);await openBytes(await r.arrayBuffer())}catch(e){alert(tr("파일을 열지 못했습니다: ","Could not open the file: ")+e.message)}}
 function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일을 열지 못했습니다: ","Could not open the file: ")+e.message))}
 (function(){
@@ -249,7 +249,7 @@ function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일�
 def viewer_html():
     import make_donut as MD
     why = {k: {"t": t, "why": w, "how": h} for k, (t, w, h) in MD.WHY.items()}
-    return (MD.PAGE.replace("__TITLE__", "리플레이 도넛 통계").replace("__CHECK__", "").replace("__DATA__", "null")
+    return (MD.PAGE.replace("__TITLE__", "리플레이 세부 통계").replace("__CHECK__", "").replace("__DATA__", "null")
             .replace("__LOADER__", LOADER.replace("__ICON_BASE__", ICON_BASE)
                      .replace("__WHY__", json.dumps(why, ensure_ascii=False))
                      .replace("__WHYE__", json.dumps({k: {"t": t, "why": w, "how": h} for k, (t, w, h) in MD.WHY_EN.items()}, ensure_ascii=False))))

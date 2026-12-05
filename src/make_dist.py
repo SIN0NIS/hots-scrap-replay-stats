@@ -34,7 +34,7 @@ SOURCES = ["donut_app.py", "gamedata.py", "effect_history.py", "hsd.py", "make_d
            "make_view.py", "icons.py", "versioned.py", "hero_portraits.json", "donut.ico", "vendor/mpyq.py", "vendor/protocol91756.py", "vendor/decoders.py"]
 FROM_VIEWER = ["convert_replay.py", "mpqwrite.py", "vendor/StormLib.dll", "vendor/LICENSE-StormLib.txt",
                "vendor/LICENSE-mpyq.txt"]
-README = """리플레이 도넛 통계 (HotSDonut)
+README = """리플레이 세부 통계 (HotSDonut)
 
 1. 히오스를 켜고 로그인합니다.
 2. HotSDonut.exe 를 실행해 리플레이를 고르고 [통계 만들기]를 누릅니다.
@@ -45,7 +45,7 @@ README = """리플레이 도넛 통계 (HotSDonut)
 - 원본 리플레이는 건드리지 않습니다(옆에 "(통계-full)" 사본이 생김). 게임의 Maps 폴더에 통계용 맵 사본이 생깁니다.
 - [간이 통계 (재생 없이)]: 게임 없이 리플레이 파일만 읽어 몇 초 만에 점수·레벨·특성·킬/죽음(기술별 나눔 없음).
 - 언어: 시작할 때 고름("다음부터 이 언어로만 시작" 을 체크하면 묻지 않음). [언어 / Language] 버튼으로 언제든 바꿈.
-- .hsd 파일은 경기당 수십 KB 입니다. 보기 화면(도넛 통계 보기.html)에 끌어다 놓으면 다른 PC 에서도 열립니다.
+- .hsd 파일은 경기당 수십 KB 입니다. 보기 화면(세부 통계 보기.html)에 끌어다 놓으면 다른 PC 에서도 열립니다.
   설치 없이 사이트에서도 열 수 있습니다(폰 포함): https://hotscrap.com/donut/
 - 새 판은 https://github.com/SIN0NIS/hots-scrap-replay-stats/releases 에서 받습니다.
 - 새 패치: 프로그램을 새로 받을 필요 없음. [통계 만들기]를 누르면 그 패치 자료(약 0.8MB)를 hotscrap.com 에서 저절로 받아 옵니다
@@ -54,7 +54,7 @@ README = """리플레이 도넛 통계 (HotSDonut)
 - 칼바람 나락·난투 리플레이는 간이 통계만 됩니다.
 - 비공식 도구입니다. 게임 파일·메모리는 건드리지 않고, 리플레이 사본과 게임이 스스로 쓰는 임시 저장 파일만 읽습니다.
 """
-README_EN = """Replay Donut Stats (HotSDonut)
+README_EN = """Replay Detailed Stats (HotSDonut)
 
 1. Start Heroes of the Storm and log in.
 2. Run HotSDonut.exe, pick a replay and press [Make stats].
@@ -67,7 +67,7 @@ talents, kills / deaths (no split by skill or target).
 
 - The original replay is not touched (a "(통계-full)" copy appears next to it); a stats copy of the map is put in
   the game's Maps folder.
-- A .hsd file is a few tens of KB. Drop it on the viewer page (도넛 통계 보기.html) to open it on another PC.
+- A .hsd file is a few tens of KB. Drop it on the viewer page (세부 통계 보기.html) to open it on another PC.
   Or open it on the site, nothing to install (phones too): https://hotscrap.com/donut/
 - New versions: https://github.com/SIN0NIS/hots-scrap-replay-stats/releases
 - Language: chosen at start ("Always start in this language" skips the question); change it any time with the
@@ -185,7 +185,7 @@ def build():
     new.rmdir()
     sys.path.insert(0, str(HERE))
     import hsd
-    hsd.write_viewer(app / "도넛 통계 보기.html")
+    hsd.write_viewer(app / "세부 통계 보기.html")
     (app / "읽어보기.txt").write_text(README, encoding="utf-8-sig")
     (app / "README (English).txt").write_text(README_EN, encoding="utf-8-sig")
     size = sum(f.stat().st_size for f in app.rglob("*") if f.is_file())

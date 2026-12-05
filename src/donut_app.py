@@ -1,4 +1,4 @@
-# 리플레이 도넛 통계: 히오스를 켜고(로그인) 이 창에서 리플레이를 고르면
+# 리플레이 세부 통계 (HotSDonut.exe): 히오스를 켜고(로그인) 이 창에서 리플레이를 고르면
 #   1) 원본은 그대로 두고 통계용 사본(full: 모든 유닛이 피해 기록을, 영웅은 치유 기록도 끝까지 남김)을 만들고
 #   2) 실행 중인 게임에서 그 사본을 열고 (배속은 게임에서 직접)
 #   3) 재생하는 동안 게임이 10초마다 쓰는 저장 지점(TempKeyFrameP1)을 모두 읽어 기록을 합치고
@@ -22,6 +22,7 @@ SRC = pathlib.Path(os.environ["TEMP"]) / "Heroes of the Storm" / "TempKeyFrameP1
 KF = pathlib.Path(os.environ["LOCALAPPDATA"]) / "SinonisReplay" / "kf"
 OUT_DIR = APP_DIR / "통계 결과"
 SKIP = ("(통계", "(변환")
+VIEWER = "세부 통계 보기.html"
 SETTINGS = pathlib.Path(os.environ["LOCALAPPDATA"]) / "SinonisReplay" / "donut_settings.json"
 LANG = "ko"
 
@@ -86,7 +87,7 @@ def ask_lang(root, current, fixed):
 
 def title():
     v = os.environ.get("HOTSDONUT_EXE")
-    return L("리플레이 도넛 통계", "Replay Donut Stats") + (f"  v{v}" if v and v != "0" else "")
+    return L("리플레이 세부 통계", "Replay Detailed Stats") + (f"  v{v}" if v and v != "0" else "")
 
 
 def documents():
@@ -96,16 +97,59 @@ def documents():
     return pathlib.Path(buf.value)
 
 
-def replay_list(limit=300):
+REGION = {"1": "NA", "2": "EU", "3": "KR", "5": "CN", "98": "PTR"}
+
+
+def accounts():
+    """[(key "<account id>/<region-Hero-realm-toon>", [(mtime, replay) newest first])], the latest played first. One
+    Accounts/<id> folder is one Battle.net account; each region's toon folder keeps its own replays."""
     acc = documents() / "Heroes of the Storm" / "Accounts"
-    found = [p for p in acc.glob("*/*/Replays/Multiplayer/**/*.StormReplay") if not any(s in p.name for s in SKIP)]
-    found.sort(key=lambda p: -p.stat().st_mtime)
-    seen, out = set(), []
-    for p in found:
-        if p.name not in seen:
-            seen.add(p.name)
-            out.append(p)
-    return out[:limit]
+    groups = {}
+    for p in acc.glob("*/*/Replays/Multiplayer/**/*.StormReplay"):
+        if not any(s in p.name for s in SKIP):
+            groups.setdefault("/".join(p.relative_to(acc).parts[:2]), []).append((p.stat().st_mtime, p))
+    for v in groups.values():
+        v.sort(key=lambda t: -t[0])
+    return sorted(groups.items(), key=lambda kv: -kv[1][0][0])
+
+
+def account_name(key, replay):
+    """the player's name in his own replay (the toon folder's number is his toon id); kept in the settings"""
+    names = settings().get("acc_names", {})
+    if key in names:
+        return names[key]
+    name = ""
+    try:
+        import timeline as T
+        reg, _, _, tid = key.split("/")[1].split("-")
+        det = T.protocol.decode_replay_details(T.mpyq.MPQArchive(str(replay)).read_file("replay.details"))
+        for pl in det["m_playerList"]:
+            if pl["m_toon"]["m_id"] == int(tid) and pl["m_toon"]["m_region"] == int(reg):
+                name = pl["m_name"].decode("utf-8", "replace")
+    except Exception:
+        pass
+    if name:
+        names[key] = name
+        save_settings(acc_names=names)
+    return name
+
+
+def account_label(key, items):
+    toon = key.split("/")[1]
+    reg, tid = toon.split("-")[0], toon.split("-")[-1]
+    name = account_name(key, items[0][1]) or "?"
+    last = time.strftime("%Y-%m-%d", time.localtime(items[0][0]))
+    return L(f"{name}  ({REGION.get(reg, reg)} {tid})  — {len(items)}판, 마지막 {last}",
+             f"{name}  ({REGION.get(reg, reg)} {tid})  — {len(items)} games, last {last}")
+
+
+def result_of(replay):
+    """the game's result file if it was made: full stats first, else quick stats"""
+    stem = pathlib.Path(replay).stem
+    for f in (OUT_DIR / f"{stem}.hsd", OUT_DIR / f"{stem} (간이).hsd"):
+        if f.exists():
+            return f
+    return None
 
 
 def build_of(replay):
@@ -168,9 +212,16 @@ class App:
     def __init__(self, root):
         self.root, self.job = root, None
         self.server = None
-        root.geometry("800x580")
+        root.geometry("840x640")
         self.status = tk.StringVar()
-        self.items = replay_list()
+        self.accs = accounts()
+        self.picked = []                  # files from [Pick a file…], on top of the list
+        s = settings()
+        keys = [k for k, _ in self.accs]
+        # the account last chosen, else the one played last; "" = every account
+        self.acc = s.get("account") if s.get("account") in keys + [""] else (keys[0] if keys else "")
+        self.done_only = tk.BooleanVar(value=bool(s.get("done_only")))
+        self.items = []
         self.ui()
         threading.Thread(target=self.renew, daemon=True).start()
 
@@ -183,7 +234,10 @@ class App:
         import hsd
         if settings().get("viewer_code") != code:
             try:
-                hsd.write_viewer(APP_DIR / "도넛 통계 보기.html")
+                hsd.write_viewer(APP_DIR / VIEWER)
+                old = APP_DIR / "도넛 통계 보기.html"      # the page's old name (same page)
+                if old.exists():
+                    old.unlink()
                 save_settings(viewer_code=code)
             except Exception:
                 pass
@@ -226,22 +280,34 @@ class App:
             "not touched." + chr(10) +
             "[Quick stats] reads the replay file alone, without the game, in seconds: scores, levels, talents, kills / deaths "
             "(no split by skill).")).pack(side="left", anchor="w")
+        ar = ttk.Frame(top)
+        ar.pack(fill="x", pady=(8, 0))
+        ttk.Label(ar, text=L("계정", "Account")).pack(side="left")
+        total = sum(len(v) for _, v in self.accs)
+        self.acc_keys = [""] + [k for k, _ in self.accs]
+        labels = [L(f"모든 계정 ({len(self.accs)}개, {total}판)", f"All accounts ({len(self.accs)}, {total} games)")] + \
+                 [account_label(k, v) for k, v in self.accs]
+        self.acc_box = ttk.Combobox(ar, state="readonly", values=labels, width=58)
+        self.acc_box.current(self.acc_keys.index(self.acc) if self.acc in self.acc_keys else 0)
+        self.acc_box.pack(side="left", padx=6)
+        self.acc_box.bind("<<ComboboxSelected>>", lambda e: self.pick_account())
+        ttk.Checkbutton(ar, text=L("결과 있는 경기만", "Only games with results"), variable=self.done_only,
+                        command=lambda: (save_settings(done_only=self.done_only.get()), self.fill())).pack(side="left", padx=6)
         self.lst = tk.Listbox(top, height=16, activestyle="none")
+        self.lst.bind("<Double-Button-1>", lambda e: self.view())
         b = GD.builds() if GD.mode() == "pack" else []
         if b:
             ttk.Label(top, foreground="#777", text=L(f"받아 둔 패치(빌드): {', '.join(map(str, b))} — 새 패치는 [통계 만들기]를 누를 때 자료를 저절로 받아 옵니다",
                                                      f"Patches on this PC (build): {', '.join(map(str, b))} — a new patch's data is downloaded by itself when you press [Make stats]")).pack(anchor="w")
         self.lst.pack(fill="both", expand=True, pady=8)
-        for f in self.items:
-            self.lst.insert("end", f"{time.strftime('%m-%d %H:%M', time.localtime(f.stat().st_mtime))}   {f.stem}")
-        if self.items:
-            self.lst.selection_set(0)
+        self.fill()
         row = ttk.Frame(top)
         row.pack(fill="x")
         self.go = ttk.Button(row, text=L("통계 만들기", "Make stats"), command=self.start)
         self.go.pack(side="left")
         ttk.Button(row, text=L("간이 통계 (재생 없이)", "Quick stats (no playback)"), command=self.quick).pack(side="left", padx=6)
-        ttk.Button(row, text=L("파일 고르기…", "Pick a file…"), command=self.pick).pack(side="left", padx=6)
+        ttk.Button(row, text=L("결과 보기", "View result"), command=self.view).pack(side="left", padx=6)
+        ttk.Button(row, text=L("파일 고르기…", "Pick a file…"), command=self.pick).pack(side="left")
         self.cancel_btn = ttk.Button(row, text=L("그만두기", "Stop"), command=self.cancel, state="normal" if self.job else "disabled")
         self.cancel_btn.pack(side="left")
         if self.job:
@@ -249,7 +315,7 @@ class App:
         if GD.mode() == "dev":
             ttk.Button(row, text="번호표 만들기(새 패치)", command=self.make_table).pack(side="left", padx=6)
         ttk.Button(row, text=L("결과 폴더", "Results folder"), command=lambda: os.startfile(OUT_DIR) if OUT_DIR.exists() else None).pack(side="right")
-        ttk.Button(row, text=L("지난 경기 보기", "Past games"), command=lambda: self.show(None)).pack(side="right", padx=6)
+        ttk.Button(row, text=L("결과 목록", "All results"), command=lambda: self.show(None)).pack(side="right", padx=6)
         ttk.Label(top, textvariable=self.status, wraplength=770, foreground="#444").pack(anchor="w", pady=(8, 0))
         self.bar = ttk.Progressbar(top, maximum=100)
         self.bar.pack(fill="x", pady=4)
@@ -259,8 +325,8 @@ class App:
             "ARAM / brawl replays can't use [Make stats] (quick stats work). The top of the result page tells whether the "
             "playback matched the real game (compared with the scores saved in the replay).")).pack(anchor="w")
         site = ttk.Label(top, wraplength=770, foreground="#1a5fb4", cursor="hand2", text=L(
-            ".hsd 결과는 exe 옆 '도넛 통계 보기.html' 또는 사이트 hotscrap.com/donut 에서 열립니다(폰 포함) — 누르면 사이트 열기",
-            "Open .hsd results with '도넛 통계 보기.html' next to the exe, or on the site hotscrap.com/donut (phones too) — click to open"))
+            f".hsd 결과는 [결과 보기], exe 옆 '{VIEWER}', 또는 사이트 hotscrap.com/donut 에서 열립니다(폰 포함) — 누르면 사이트 열기",
+            f"Open .hsd results with [View result], '{VIEWER}' next to the exe, or on the site hotscrap.com/donut (phones too) — click to open"))
         site.pack(anchor="w", pady=(4, 0))
         site.bind("<Button-1>", lambda e: webbrowser.open("https://hotscrap.com/donut/"))
         new = os.environ.get("HOTSDONUT_EXE_NEW")
@@ -289,6 +355,56 @@ class App:
         sel = self.lst.curselection()
         return self.items[sel[0]] if sel else None
 
+    def pick_account(self):
+        self.acc = self.acc_keys[self.acc_box.current()]
+        save_settings(account=self.acc)
+        self.fill()
+
+    def fill(self, limit=300):
+        """the replay list of the chosen account; a game with a result is marked (✔ full stats, ○ quick stats)"""
+        keep = self.selected()
+        if self.acc:
+            rows = dict(self.accs).get(self.acc, [])
+        else:                             # every account: newest first, a game kept by two accounts once
+            seen, rows = set(), []
+            for t in sorted((t for _, v in self.accs for t in v), key=lambda t: -t[0]):
+                if t[1].name not in seen:
+                    seen.add(t[1].name)
+                    rows.append(t)
+        rows = [(None, p) for p in self.picked] + rows
+        if self.done_only.get():
+            rows = [t for t in rows if result_of(t[1])]
+        rows = rows[:limit]
+        self.items = [p for _, p in rows]
+        self.lst.delete(0, "end")
+        for i, (mt, p) in enumerate(rows):
+            r = result_of(p)
+            mark = "" if not r else L("   ✔ 세부 통계", "   ✔ full stats") if not r.stem.endswith("(간이)") else L("   ○ 간이 통계", "   ○ quick stats")
+            when = L("(선택)", "(picked)") if mt is None else time.strftime("%m-%d %H:%M", time.localtime(mt))
+            self.lst.insert("end", f"{when}   {p.stem}{mark}")
+            if r:
+                self.lst.itemconfig(i, foreground="#1a7f37" if not r.stem.endswith("(간이)") else "#8a6d00")
+        if not rows:
+            self.lst.insert("end", L("  (결과 있는 경기가 없습니다)", "  (no games with results)") if self.done_only.get()
+                            else L("  (리플레이가 없습니다)", "  (no replays)"))
+        at = self.items.index(keep) if keep in self.items else 0 if self.items else None
+        if at is not None:
+            self.lst.selection_set(at)
+            self.lst.see(at)
+
+    def view(self):
+        """the chosen game's result in the viewer (made before: full stats, else quick stats)"""
+        f = self.selected()
+        if not f:
+            return
+        r = result_of(f)
+        if r:
+            self.show(r)
+            self.status.set(L(f"결과 여는 중: {r.name}", f"Opening the result: {r.name}"))
+        else:
+            self.status.set(L("이 경기는 아직 결과가 없습니다 — [통계 만들기] 또는 [간이 통계]를 먼저 하세요",
+                              "No result for this game yet — use [Make stats] or [Quick stats] first"))
+
     def show(self, hsd_file):
         """open the viewer (local server on 127.0.0.1) at one game, or at the list of past games"""
         import hsd
@@ -307,13 +423,19 @@ class App:
             pass
 
     def pick(self):
-        f = filedialog.askopenfilename(initialdir=str(documents() / "Heroes of the Storm" / "Accounts"),
+        acc = documents() / "Heroes of the Storm" / "Accounts"
+        start = acc / self.acc / "Replays" / "Multiplayer" if self.acc else acc     # the chosen account's replays
+        f = filedialog.askopenfilename(initialdir=str(start if start.exists() else acc),
                                        filetypes=[("Heroes replay", "*.StormReplay")])
         if f:
-            self.items.insert(0, pathlib.Path(f))
-            self.lst.insert(0, L("(선택)", "(picked)") + f"   {pathlib.Path(f).stem}")
+            f = pathlib.Path(f)
+            if f not in self.picked:
+                self.picked.insert(0, f)
             self.lst.selection_clear(0, "end")
-            self.lst.selection_set(0)
+            self.fill()
+            self.lst.selection_clear(0, "end")
+            if f in self.items:
+                self.lst.selection_set(self.items.index(f))
 
     def busy(self, on):
         self.go.configure(state="disabled" if on else "normal")
@@ -351,6 +473,7 @@ class App:
                 return
             self.say(L(f"간이 통계 완료: {out.name} — 열린 사이트에 이 파일을 끌어다 놓거나 [경기 파일 열기]로 여세요. 자세한 통계는 [통계 만들기]로 재생",
                        f"Quick stats done: {out.name} — drop this file on the site that opened or press [Open game file] there. For detailed stats play it through with [Make stats]"))
+            self.root.after(0, self.fill)
             self.root.after(0, self.reveal, out)
         threading.Thread(target=run, daemon=True).start()
 
@@ -434,6 +557,7 @@ class App:
                            f"이 파일을 끌어다 놓거나 [경기 파일 열기]로 여세요 (파일은 탐색기에 선택해 둠)",
                            f"Done: {f.name} ({f.stat().st_size // 1024} KB) — you can close the replay. Drop this file on the site "
                            f"that opened (hotscrap.com/donut) or press [Open game file] there (the file is selected in Explorer)"))
+                self.root.after(0, self.fill)
                 self.root.after(0, self.reveal, f)
             self.progress(100)
         except Exception:

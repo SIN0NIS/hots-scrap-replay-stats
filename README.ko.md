@@ -59,7 +59,7 @@
 
 `.hsd` 파일을 보내고(메신저·메일·클라우드 등), 보기 화면을 열어 **경기 파일 열기** 를 누릅니다. 보기 화면은 온라인
 **[hotscrap.com/donut](https://hotscrap.com/donut/)**(HotS Scrap 사이트의 한 화면) 또는 오프라인으로 zip 안의
-`도넛 통계 보기.html` / [`viewer/index.html`](viewer/index.html) 어느 쪽이든 됩니다. 숫자·한국어/영어 이름이 파일에
+`세부 통계 보기.html`(옛 zip 은 `도넛 통계 보기.html`) / [`viewer/index.html`](viewer/index.html) 어느 쪽이든 됩니다. 숫자·한국어/영어 이름이 파일에
 다 들어 있어서 폰에서 따로 계산하지 않습니다. 영웅·기술 아이콘만 인터넷에서 받아옵니다.
 
 ### 보기 화면
