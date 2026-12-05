@@ -79,6 +79,7 @@ body.bm-fold #board,body.bm-fold #tstat{display:none!important}
 .tp1g span{display:flex;flex-direction:column;align-items:center;padding:4px 0;background:#ffffff0f;border-radius:4px;min-width:0}
 .tp1g small{font-size:10px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;max-width:100%}.tp1g b{font-size:13px}.tp1g .top b{color:#ffd27a}
 #tl .hdl{cursor:ew-resize}#tl svg{user-select:none;-webkit-user-select:none}
+#metrics button.none{opacity:.38;cursor:not-allowed;text-decoration:line-through;text-decoration-color:#ff4d7a99}
 .legend .nm{display:contents}.legend .v{margin-left:auto;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .detail{flex:1;min-width:360px;max-width:560px}
 .bar{display:grid;grid-template-columns:minmax(80px,230px) minmax(60px,1fr) minmax(60px,100px);gap:8px;align-items:center;font-size:13px;margin:3px 0}
@@ -606,7 +607,11 @@ function deaths(){
 }
 function head(cmp){
  const m=document.getElementById("metrics");m.innerHTML="";
+ // a stat with nothing for the hero(es) shown (in the range set) gets ✕ and can't be picked; the shown one moves off it
+ const who=cmp?[...cur.sel]:cur.h!==null?[cur.h]:[],ok=k=>who.some(i=>{const h=D.heroes[i],x=h.m[k],w=win(h);return !!x&&RW(x).some(r=>r[2]>0&&inW(r,w))});
+ if(cur.tab!=="death"&&who.length&&!ok(cur.m)){const f=MET.find(x=>ok(x[0]));if(f){cur.m=f[0];cur.a=cur.b=null}}
  if(cur.tab!=="death")MET.forEach(([k,l,_,le])=>{const b=document.createElement("button");b.textContent=tr(l,le);if(k===cur.m)b.className="on";
+  if(who.length&&!ok(k)){b.disabled=true;b.className="none";b.textContent+=" ✕";b.title=tr("기록 없음 (이 범위)","Nothing recorded (in this range)")}
   b.onclick=()=>{cur.m=k;cur.a=cur.b=null;if(cur.tab==="death")draw();else show()};m.appendChild(b)});
  const lab=MT()[2],ds=document.getElementById("dims");ds.innerHTML='<span class="team">'+(cmp?tr("나누기","Split"):tr("먼저","First"))+'</span>';
  (cmp?[[By(tr("영웅","hero")),2],[By(tr("기술","skill")),0],[By(lab),1]]:[[By(tr("기술","skill")),0],[By(lab),1]]).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===(cmp?cur.cdim:cur.dim))b.className="on";
