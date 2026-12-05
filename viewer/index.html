@@ -3,10 +3,24 @@
 <style>
 .viz-root{color-scheme:dark;--surface-1:#14122b;--surface-2:#221f44;--text-primary:#eef0ff;--text-secondary:#a3a6cf;--grid:#3a3768;
 --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--muted:#6b6b8b;
---blue:#1b3a6e;--blue2:#21457f;--red:#5a1a3a;--red2:#6a2045;--blueline:#38b6ff;--redline:#ff4d7a}
+--blue:#1b3a6e;--blue2:#21457f;--red:#5a1a3a;--red2:#6a2045;--blueline:#38b6ff;--redline:#ff4d7a;
+--hi:#ffd27a;--hi2:#ffd27a88;--hi3:#ffd27a22;--pu:#c9b8ff;--pu2:#c9b8ff33;--bsub:#8fd0ff;--rsub:#ffadc4;--stick:#1d1940;--w06:#ffffff0f;--w07:#ffffff12;--w13:#ffffff22;--w25:#ffffff40;
+--tab:#1d1a45;--tabb:#4a46a0;--tabon:#3b3590;--tabonb:#9b95ff;--top:#fff;--topg:#8ad;--bg:radial-gradient(ellipse at top,#2a1f5c 0,#14122b 60%);font-family:"Malgun Gothic",system-ui,sans-serif}
+.viz-root.light{color-scheme:light;--surface-1:#f4f5fa;--surface-2:#ffffff;--text-primary:#1b1d2e;--text-secondary:#585d75;--grid:#c9cde0;--muted:#a0a3b8;
+--blue:#dce9fb;--blue2:#c8dcf6;--red:#fbe1e9;--red2:#f5cddb;--blueline:#1f78c8;--redline:#d22b5b;
+--hi:#d99a00;--hi2:#d99a0088;--hi3:#d99a0022;--pu:#6a4fc8;--pu2:#6a4fc833;--bsub:#1f6fb8;--rsub:#c0305c;--stick:#eef0f8;--w06:#0000000a;--w07:#00000014;--w13:#00000018;--w25:#00000030;
+--tab:#e8eaf5;--tabb:#c3c6e0;--tabon:#dcd6ff;--tabonb:#6a5fd8;--top:#000;--topg:transparent;--bg:linear-gradient(#e9e8f7,#f4f5fa 300px)}
+.viz-root.light .rng .now,.viz-root.light .board th.exh,.viz-root.light .tp1g .top b,.viz-root.light .board.tp td.top,.viz-root.light .tag.obj{color:#9a6400}
+.board.stair td.sv{position:relative;font-size:13px;padding-bottom:7px}.board.stair td.sv i{position:absolute;left:4px;bottom:2px;height:3px;max-width:calc(100% - 8px);background:var(--hi);border-radius:2px;opacity:.8}
+#stairbox{order:2;flex:1;min-width:0;background:var(--surface-2);border:1px solid var(--grid);border-radius:8px;padding:10px 12px;box-sizing:border-box;overflow-x:auto}
+.wrap>.left{order:1}.wrap>#panel{order:3}.wrap.stairleft>#stairbox{order:0}.wrap.single>.left{flex:1}.wrap.noboard{flex-wrap:wrap;row-gap:4px}.wrap.noboard>.left{flex:1 1 100%;order:-1}.wrap.noboard>#heropick{max-width:none}.wrap:not(.single)>#stairbox{min-width:460px}
+.panes{display:inline-flex;gap:4px;align-items:center;margin-left:14px}.panes .pl,#heropick .pl{font-size:12px;color:var(--text-secondary);margin-right:2px}.panes button{font-size:12px;padding:4px 10px}
+#heropick{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 8px}#heropick button{padding:2px;border-width:2px}#heropick button.t0{border-color:var(--blue2)}#heropick button.t1{border-color:var(--red2)}#heropick button.on{border-color:var(--hi)}#heropick img{width:40px;height:32px;object-fit:cover;display:block;border-radius:3px}.board.stair td.sv small{display:block;font-size:10px;font-weight:400;color:var(--text-secondary)}.board.stair .selc{background:var(--hi3)!important}.board.stair th small{display:block;font-weight:400;font-size:10px}.board.stair .sw{display:inline-block;width:14px;height:14px;border-radius:3px;margin:0 6px}#stairbox .lvb{cursor:pointer}#stairbox svg text.elab{fill:var(--text-primary);font-size:12px;font-weight:600}#stairbox svg text.elab.v{fill:var(--text-secondary);font-weight:400;font-size:11px}#stairbox svg text{pointer-events:none}.stctl,.stpick{margin:0 0 6px;flex-wrap:wrap;row-gap:4px}.stctl .pl,.stpick .pl{font-size:12px;color:var(--text-secondary)}.stsel{font:inherit;font-size:13px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--grid);border-radius:6px;padding:4px 6px}.stpick .chips{display:inline-flex;flex-wrap:wrap;gap:3px;margin-left:6px}.stpick .hc{padding:1px;border-width:2px}.stpick .hc.t0{border-color:var(--blue2)}.stpick .hc.t1{border-color:var(--red2)}.stpick .hc.on{border-color:var(--hi)}.stpick .hc img{width:30px;height:24px;object-fit:cover;display:block;border-radius:3px}.stc{margin-bottom:8px}#stairbox .sth{font-size:13px;font-weight:700;margin-bottom:4px;color:var(--text-primary)}
+#stairbox svg text{font-size:11px;fill:var(--text-secondary)}#stairbox .slg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin:4px 0}#stairbox .slg i{display:inline-block;width:22px;margin-right:5px;vertical-align:middle}
+.mform{font-size:12px;color:var(--text-secondary);margin:0 0 4px;line-height:1.5}.mform b{color:var(--pu);font-weight:700}.mform:empty{display:none}.mform details.fx{margin-top:2px}.mform details.fx summary{cursor:pointer;color:var(--pu);width:max-content}.mform details.fx>div{margin:4px 0 2px 4px}.mform details.fx ul{margin:2px 0 4px 18px;padding:0}.mform details.fx b.y{color:var(--good,#5ec27a)}.mform details.fx b.n{color:var(--text-secondary)}
 body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b20}
 #zoom{position:absolute;right:10px;top:8px;z-index:5;display:flex;gap:4px;align-items:center;font-size:12px;color:var(--text-secondary)}#zoom button{padding:2px 9px}
-.viz-root{position:relative;background:radial-gradient(ellipse at top,#2a1f5c 0,#14122b 60%);color:var(--text-primary);min-height:100vh;padding:18px 22px;box-sizing:border-box}
+.viz-root{position:relative;background:var(--bg);color:var(--text-primary);min-height:100vh;padding:18px 22px;box-sizing:border-box}
 .board{border-collapse:separate;border-spacing:0 3px;font-size:15px}
 .board th{color:var(--text-secondary);font-weight:400;font-size:12px;padding:4px 8px;text-align:right}
 .board th:nth-child(-n+2){text-align:left}
@@ -17,17 +31,17 @@ body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b2
 .board tr.hr.t1 td:first-child{border-left-color:var(--redline)}
 #tstat{margin-bottom:10px}#tstat:empty{display:none}#tstat td.tsh{text-align:left;color:var(--text-secondary);font-size:13px;padding:6px 2px 2px;background:none!important}
 .board td.who{text-align:left;font-weight:700}
-.board td.who small{display:block;font-size:12px;font-weight:400;color:#8fd0ff}
-.board tr.t1 td.who small{color:#ffadc4}
+.board td.who small{display:block;font-size:12px;font-weight:400;color:var(--bsub)}
+.board tr.t1 td.who small{color:var(--rsub)}
 .board .por{width:66px;height:52px;object-fit:cover;display:block}
-.board td.top{color:#fff;text-shadow:0 0 8px #8ad}
+.board td.top{color:var(--top);text-shadow:0 0 8px var(--topg)}
 .board td.dash{color:var(--text-secondary);font-weight:400}
 .board tr.open td{background:var(--surface-2);text-align:left;padding:14px 18px;font-weight:400;font-size:13px}
 .board .tog{font-size:12px;padding:4px 10px;white-space:nowrap}
-.tabs{display:flex;gap:6px;margin:0 0 8px}.tabs button{font-size:14px;padding:6px 22px;background:#1d1a45;border-color:#4a46a0}.tabs button.on{background:#3b3590;border-color:#9b95ff}
+.tabs{display:flex;gap:6px;margin:0 0 8px}.tabs button{font-size:14px;padding:6px 22px;background:var(--tab);border-color:var(--tabb)}.tabs button.on{background:var(--tabon);border-color:var(--tabonb)}
 .board th.tc,.board td.tc{text-align:center;width:96px}.board td.tc small{display:block;font-size:11px;font-weight:400;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
 .board img.tal{width:36px;height:36px;border-radius:4px;display:block;margin:0 auto 2px}
-.board th.tl,.board td.tl{text-align:left}.chip{font-size:13px;padding:3px 10px;margin:2px 4px 2px 0;font-variant-numeric:tabular-nums}.chip.on{background:#ffd27a;color:#000;border-color:#ffd27a}
+.board th.tl,.board td.tl{text-align:left}.chip{font-size:13px;padding:3px 10px;margin:2px 4px 2px 0;font-variant-numeric:tabular-nums}.chip.on{background:var(--hi);color:#000;border-color:var(--hi)}
 .teams{display:flex;align-items:center;gap:30px;margin:4px 0 12px;font-size:15px}
 .teams b{font-size:30px}.teams .t0{color:var(--blueline)}.teams .t1{color:var(--redline)}
 h1{font-size:18px;margin:0 0 12px}
@@ -42,7 +56,7 @@ button.on{border-color:var(--text-primary);font-weight:700}
 .pane .legend{flex:1;overflow:auto;min-height:60px;margin-top:2px}
 .pane.side .detail{flex:1;overflow:auto;min-height:60px;max-width:none;min-width:0;border-top:1px solid var(--grid);padding-top:4px}
 .rng input,.rng select{font:inherit;font-size:12px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--grid);border-radius:4px;padding:2px 4px;width:52px}
-.rng .lbl{font-size:12px;color:var(--text-secondary)}.rng .now{font-size:12px;color:#ffd27a;margin-left:6px}
+.rng .lbl{font-size:12px;color:var(--text-secondary)}.rng .now{font-size:12px;color:var(--hi);margin-left:6px}
 #tl{flex:1;min-width:300px;height:66px;user-select:none}#tl svg{display:block;cursor:crosshair}
 #tl text{font-size:11px;fill:var(--text-secondary)}#tl .lv{font-size:11px;font-weight:700;fill:var(--text-primary)}
 .toprow{display:flex;align-items:center;gap:30px;margin:0 0 8px}.toprow .teams,.toprow .tabs{margin:0}
@@ -51,12 +65,12 @@ button.on{border-color:var(--text-primary);font-weight:700}
 #panel{flex:1;min-width:0;position:sticky;top:8px;height:calc(100vh - 16px);display:flex;flex-direction:column;overflow:hidden;background:var(--surface-2);border:1px solid var(--grid);border-radius:8px;padding:12px 16px;box-sizing:border-box}
 .phead{display:flex;align-items:center;gap:8px;font-size:16px;margin-bottom:6px}
 #panel .row{margin-bottom:4px;flex-wrap:wrap;row-gap:4px}#panel button{white-space:nowrap}#panel .row .row{margin:0}.phead .x{margin-left:auto}
-.board tr.hr.cur td{box-shadow:inset 0 2px 0 #ffd27a,inset 0 -2px 0 #ffd27a}
+.board tr.hr.cur td{box-shadow:inset 0 2px 0 var(--hi),inset 0 -2px 0 var(--hi)}
 .pane .legend{max-width:none}
 .legend div.hov{background:var(--surface-1)}
 .board th.ex,.board td.ex{background-clip:padding-box}
 .board tr.hr td.ex1{border-left:2px solid var(--grid)}
-.board th.exh{color:#ffd27a}
+.board th.exh{color:var(--hi)}
 .pane h2,.detail h2{font-size:14px;margin:2px 0 4px}
 .donut{position:relative}
 .center{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
@@ -71,13 +85,13 @@ button.on{border-color:var(--text-primary);font-weight:700}
 .bseg button.on{background:var(--surface-2);font-weight:700;color:var(--text-primary)}
 .bstrip{display:flex;gap:3px;overflow-x:auto;scrollbar-width:none;max-width:100%}
 .bstrip button{padding:0;margin:0;border:0;border-bottom:3px solid var(--blueline);border-radius:4px;width:32px;height:32px;overflow:hidden;opacity:.55;flex:none;background:var(--surface-2)}
-.bstrip button.t1{border-bottom-color:var(--redline)}.bstrip button.on{opacity:1;outline:2px solid #ffd27a;outline-offset:1px}
+.bstrip button.t1{border-bottom-color:var(--redline)}.bstrip button.on{opacity:1;outline:2px solid var(--hi);outline-offset:1px}
 .bstrip img{width:100%;height:100%;object-fit:cover;display:block}
 body.bm-fold #board,body.bm-fold #tstat{display:none!important}
 .board.tp1{width:100%;border-spacing:0}.board.tp1 td{padding:0;background:none}
 .tp1g{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
-.tp1g span{display:flex;flex-direction:column;align-items:center;padding:4px 0;background:#ffffff0f;border-radius:4px;min-width:0}
-.tp1g small{font-size:10px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;max-width:100%}.tp1g b{font-size:13px}.tp1g .top b{color:#ffd27a}
+.tp1g span{display:flex;flex-direction:column;align-items:center;padding:4px 0;background:var(--w06);border-radius:4px;min-width:0}
+.tp1g small{font-size:10px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;max-width:100%}.tp1g b{font-size:13px}.tp1g .top b{color:var(--hi)}
 #tl .hdl{cursor:ew-resize}#tl svg{user-select:none;-webkit-user-select:none}
 #metrics button.none{opacity:.38;cursor:not-allowed;text-decoration:line-through;text-decoration-color:#ff4d7a99}
 .legend .nm{display:contents}.legend .v{margin-left:auto;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -96,22 +110,22 @@ body.bm-fold #board,body.bm-fold #tstat{display:none!important}
 button .ic{width:24px;height:24px;margin:-3px 6px -3px -4px}
 .check{font-size:13px;margin:-4px 0 12px;padding:6px 10px;border-radius:6px;background:var(--surface-2);display:inline-block}
 .check b{margin-right:6px}
-.tag.obj{border-color:#ffd27a;color:#ffd27a;background:#ffd27a22}
+.tag.obj{border-color:var(--hi);color:var(--hi);background:var(--hi3)}
 .tag{font-size:11px;border:1px solid var(--text-secondary);color:var(--text-secondary);border-radius:3px;padding:0 3px;margin-left:4px}
 .mnote{font-size:12px;color:var(--text-secondary);margin:0 0 2px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .note{font-size:12px;color:var(--text-secondary);margin-top:18px;max-width:900px;line-height:1.5}
 #tip{position:fixed;pointer-events:none;background:var(--surface-2);border:1px solid var(--grid);color:var(--text-primary);font-size:12px;padding:6px 8px;border-radius:6px;display:none}
-.tag.unc{border-color:#c9b8ff;color:#c9b8ff;cursor:help}.tag.unc:hover{background:#c9b8ff33}
+.tag.unc{border-color:var(--pu);color:var(--pu);cursor:help}.tag.unc:hover{background:var(--pu2)}
 .sw.unc,.bar .f.unc{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.55) 0 2px,transparent 2px 5px)}
-.mest{font-size:11px;padding:1px 6px;margin-right:6px;border-color:#c9b8ff;color:#c9b8ff;cursor:help}
+.mest{font-size:11px;padding:1px 6px;margin-right:6px;border-color:var(--pu);color:var(--pu);cursor:help}
 #why{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:9}
 #why[hidden]{display:none}
-#why .box{background:var(--surface-2);border:1px solid #c9b8ff;border-radius:8px;padding:14px 18px;max-width:560px;font-size:13px;line-height:1.6;position:relative}
-#why h3{margin:0 0 8px;font-size:15px;color:#c9b8ff}#why .wl{font-size:12px;color:var(--text-secondary);margin-top:6px}#why p{margin:2px 0 6px}
+#why .box{background:var(--surface-2);border:1px solid var(--pu);border-radius:8px;padding:14px 18px;max-width:560px;font-size:13px;line-height:1.6;position:relative}
+#why h3{margin:0 0 8px;font-size:15px;color:var(--pu)}#why .wl{font-size:12px;color:var(--text-secondary);margin-top:6px}#why p{margin:2px 0 6px}
 #why .x{position:absolute;right:10px;top:10px;font-size:12px;padding:2px 8px}
 path.slice{cursor:pointer;stroke:var(--surface-1);stroke-width:2}
-.board .pick{font-size:13px;padding:3px 7px;margin-left:4px}.board .pick.on{background:#ffd27a;color:#000;border-color:#ffd27a}
-.board tr.hr.pk td{box-shadow:inset 0 2px 0 #ffd27a88,inset 0 -2px 0 #ffd27a88}
+.board .pick{font-size:13px;padding:3px 7px;margin-left:4px}.board .pick.on{background:var(--hi);color:#000;border-color:var(--hi)}
+.board tr.hr.pk td{box-shadow:inset 0 2px 0 var(--hi2),inset 0 -2px 0 var(--hi2)}
 #cmpbar{margin:0 0 4px}#cmpbar .lbl{font-size:12px;color:var(--text-secondary)}
 #cmp{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .vs{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:13px}
@@ -143,7 +157,7 @@ h1{font-size:16px}.check{display:block}
 .board .por{width:40px;height:34px}
 .board tr.hr td:first-child{width:40px;position:sticky;left:0;z-index:1}
 .board td.who{position:sticky;left:44px;z-index:1;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.board th:nth-child(-n+2){position:sticky;left:0;z-index:1;background:#1d1940}.board th:nth-child(2){left:44px}
+.board th:nth-child(-n+2){position:sticky;left:0;z-index:1;background:var(--stick)}.board th:nth-child(2){left:44px}
 #panel{position:fixed;inset:0;z-index:8;height:auto;border:0;border-radius:0;overflow-y:auto;padding:10px 12px;display:block}
 .main{display:block;overflow:visible!important}#cmpbar{position:sticky;left:0}
 .pane .legend,.pane.side .detail,.cside .legend{flex:none;overflow:visible}
@@ -158,24 +172,24 @@ h1{font-size:16px}.check{display:block}
 
 .board.mob{width:100%;border-spacing:0 2px}
 .board.mob th{position:static;padding:2px 4px;font-size:10.5px;line-height:1.2;white-space:normal;text-align:right;vertical-align:bottom;min-width:34px}
-.board.mob th.mh{position:sticky;left:0;z-index:2;background:#1d1940}
+.board.mob th.mh{position:sticky;left:0;z-index:2;background:var(--stick)}
 .board.mob td{padding:3px 4px;font-size:12.5px;white-space:nowrap}.board.mob tr.hr{cursor:pointer}
 .board.mob tr.hr td.mh{position:sticky;left:0;z-index:1;width:auto;padding:0 4px 0 0}
 .mh div{display:flex;align-items:center;gap:5px;width:94px}.board.mob .mh .por{width:30px;height:32px;flex:none}
-.mh span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}.mh small{display:block;font-size:10px;font-weight:400;color:#8fd0ff;overflow:hidden;text-overflow:ellipsis}.t1 .mh small{color:#ffadc4}
+.mh span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}.mh small{display:block;font-size:10px;font-weight:400;color:var(--bsub);overflow:hidden;text-overflow:ellipsis}.t1 .mh small{color:var(--rsub)}
 .board.mob td.kda{font-weight:400;text-align:center}.board.mob td.pkc{padding:0 4px}.board.mob .pick{margin:0;padding:4px 8px}
 .board.tp{width:100%;table-layout:fixed;border-spacing:0;margin-top:4px}
 .board.tp th,.board.tp td{position:static;padding:4px 0;text-align:center;font-size:10.5px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;background:none}
-.board.tp td{font-weight:700;border-top:1px solid #ffffff12;cursor:pointer}.board.tp td.dash{font-weight:400}
+.board.tp td{font-weight:700;border-top:1px solid var(--w07);cursor:pointer}.board.tp td.dash{font-weight:400}
 .board.tp tr>th:first-child{width:50px;text-align:left;padding-left:2px;font-size:11px;letter-spacing:0;color:var(--text-secondary);white-space:normal;line-height:1.15}
 .board.tp .tph th{padding:0 1px 4px;cursor:pointer}.board.tp .tph img{width:100%;max-width:34px;aspect-ratio:1;object-fit:cover;border-radius:4px;display:block;margin:0 auto;border-bottom:3px solid var(--blueline);box-sizing:border-box}
-.board.tp .tph th.t1 img{border-bottom-color:var(--redline)}.board.tp .tph th.on img{outline:2px solid #ffd27a;outline-offset:1px}
-.board.tp .tb{border-left:2px solid #ffffff40}.board.tp td.top{color:#ffd27a;text-shadow:none}.board.tp td.on{box-shadow:inset 0 0 0 1px #ffd27a88}
+.board.tp .tph th.t1 img{border-bottom-color:var(--redline)}.board.tp .tph th.on img{outline:2px solid var(--hi);outline-offset:1px}
+.board.tp .tb{border-left:2px solid var(--w25)}.board.tp td.top{color:var(--hi);text-shadow:none}.board.tp td.on{box-shadow:inset 0 0 0 1px var(--hi2)}
 .board.tp .tpk td{border:0;padding-top:6px;cursor:default}.board.tp .pick{margin:0;padding:3px 0;width:26px;font-size:11px}
 
 .viz-root{display:flex;flex-direction:column}.toprow,.wrap,.left{display:contents}
 #loadbar{order:1}#empty{order:2}h1{order:3;font-size:15px;margin:0 0 8px}#teams{order:4;margin:0 0 8px}#tabs{order:5;margin:0 0 6px}
-#bmbar{order:6}#tstat{order:6}#board{order:7}#panel{order:8}#ff-r{order:9}#tl{order:10}#range{order:11}#ff-c{order:12}#cmpbar{order:13}#ff-i{order:14}#checkbox{order:15}#note{order:16}
+#bmbar{order:6}#heropick{order:6}#tstat{order:6}#board{order:7}.wrap>#stairbox,.wrap.stairleft>#stairbox{order:8;margin-top:10px;min-width:0}.wrap>#panel,#panel{order:8}#ff-r{order:9}#tl{order:10}#range{order:11}#ff-c{order:12}#cmpbar{order:13}#ff-i{order:14}#checkbox{order:15}#note{order:16}
 #panel{position:static;inset:auto;z-index:auto;width:auto;height:auto;overflow:visible;margin:10px 0 0;border:1px solid var(--grid);border-radius:8px;padding:0 10px 14px}
 #panel .phead{margin:0 -10px 8px;padding:8px 10px;border-radius:8px 8px 0 0}
 .fold{display:flex;align-items:center;gap:8px;width:100%;margin:10px 0 4px;padding:9px 12px;text-align:left;font-size:13px;font-weight:700;background:var(--surface-2)}
@@ -202,15 +216,15 @@ body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6
 }
 </style></head>
 <body><div class="viz-root">
-<div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button></div>
+<div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button><button id="themeb" title="다크/라이트 · Dark/Light">☀</button><button id="snapb">그림 저장</button></div>
 <h1 id="title">리플레이 세부 통계</h1>
 <div id="checkbox"></div>
 <div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl"></div></div>
 <div class="row sub rng" id="range"></div>
-<div class="wrap"><div class="left"><div class="row sub" id="cmpbar"></div><div id="bmbar"></div><table class="board" id="tstat"></table><table class="board" id="board"></table></div>
+<div class="wrap"><div class="left"><div class="row sub" id="cmpbar"></div><div id="bmbar"></div><div id="heropick"></div><table class="board" id="tstat"></table><table class="board" id="board"></table></div><div id="stairbox" hidden></div>
 <div id="panel" style="display:none"><div class="phead" id="phead"></div>
 <div class="row"><div class="row" id="metrics"></div><div class="row sub" id="dims"></div></div>
-<div class="mnote" id="mnote"></div>
+<div class="mnote" id="mnote"></div><div class="mform" id="mform"></div>
 <div class="main">
  <div class="pane big"><h2 id="t1"></h2><div class="donut" id="d1"></div><div class="legend" id="l1"></div></div>
  <div class="pane side"><h2 id="t2"></h2><div class="donut" id="d2"></div><div class="legend" id="l2" hidden></div><div class="detail" id="detail"></div></div>
@@ -231,7 +245,7 @@ const tr=(k,e)=>LANG==="en"?e:k,hn=h=>LANG==="en"&&h.ne?h.ne:h.name,TN=i=>i?tr("
 const by=x=>LANG==="en"?"by "+x:x+"별",By=x=>LANG==="en"?"By "+x:x+"별",OFW=p=>tr("전체의 "+p,p+" of whole"),WHYD=()=>LANG==="en"&&D.whyE?D.whyE:D.why;
 const NOTE=m=>LANG==="en"&&m.ne?m.ne:m.note,KL=d=>LANG==="en"&&d.ke?d.ke:d.killers,TLN=x=>LANG==="en"&&x.ne?x.ne:x.name;
 const NOTE_KO=document.getElementById("note").innerHTML,NOTE_EN="Values from the engine's effect records (the source of the death recap), kept for the whole game. Clicking a slice of the left donut splits it the other way (skill ↔ target) in the middle donut; clicking a middle slice lists the records where both meet on the right. <b>Estimates on</b>: the thin strip under a bar = the estimated split (XML base × level / picked talents / attacker buffs / target armor etc. / other; hatched = cut) — hero-vs-hero damage and hero healing only. <b>Off</b>: the game's records only. (Older files: \"Basic attack bonus (est.)\" = what went past the hero's base attack damage, an estimate.) \"Talent\" marks damage started by a talent. Skill names come from an effect-number table and a few may be off (shown as raw ids).";
-function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};
+function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};t("snapb","그림 저장","Save picture");
  t("zl","글자","Text");t("z0","기본","Reset");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
  document.getElementById("langb").textContent=LANG==="en"?"한국어":"English";document.getElementById("note").innerHTML=LANG==="en"?NOTE_EN:NOTE_KO;
  if(window.loaderLang)loaderLang()}
@@ -242,7 +256,7 @@ const WC={};
 function colorsFor(){for(const k in WC)delete WC[k];let wi=0;D.heroes.forEach(h=>{WC[h.name]=COLORS[wi++%8]});
  ["자신","돌격병·건물","용병·중립","기타","적 영웅"].forEach(n=>WC[n]="--muted")}
 const WCAT={"건물":"--s4","돌격병":"--s1","용병":"--s6","소환수":"--s7","기타 (전장 오브젝트 등)":"--s5"};
-let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,cd2:0,ca:[null,null],keepH:null,adj:true};
+let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,cd2:0,ca:[null,null],keepH:null,adj:true,sc:4,scum:false};
 const fmt=n=>n.toLocaleString("ko-KR");
 const img=k=>k&&D.icons[k]?`<img class="ic" src="${D.icons[k]}" alt="">`:"";
 const tip=document.getElementById("tip");
@@ -251,6 +265,59 @@ function showTip(e,t){const z=zf();tip.style.display="block";tip.innerHTML=t;con
 document.addEventListener("touchstart",e=>{if(!(e.target.closest&&e.target.closest("path.slice,.bar")))hideTip()},{passive:true});
 function hideTip(){tip.style.display="none"}
 let Z=1;const zf=()=>{const r=document.querySelector(".viz-root");return r.getBoundingClientRect().width/(r.offsetWidth||1)||1};
+// "보정 계산식": how the shown numbers came from the records (whole game, the selected hero)
+const FX=(y,n)=>`<details class="fx"><summary>${tr("추정 모델 · 고려 / 안 고려","Estimate model · in / out")}</summary><div><b class="y">${tr("고려","Weighed")}</b><ul>${y.map(x=>"<li>"+x+"</li>").join("")}</ul><b class="n">${tr("안 고려","Not weighed")}</b><ul>${n.map(x=>"<li>"+x+"</li>").join("")}</ul></div></details>`;
+function formula(m){if(!m||cur.tab==="death")return "";const hd0=`<b>${tr("보정 계산식","How it is computed")}</b> `;
+ if(cur.m==="self"&&m.split){const f=v=>fmt(Math.round(v)),all=m.rows.reduce((s,r)=>s+r[2],0);
+  if(!ADJ()){const rw=(m.raw||m.rows).reduce((s,r)=>s+r[2],0);return hd0+tr(`보정 끔: 치유 기록 그대로 — 대상은 모두 자신 (합계 ${f(rw)})`,`off: the heal records as they are — every target is self (${f(rw)})`)}
+  return hd0+(
+   tr(`대상 = 추정: 때려서 생긴 회복 ${f(m.moved)} 를 같은 기술·같은 15초에 때린 대상별 피해 비율로 나눔. 나머지 ${f(all-m.moved)} 는 자신(재생·보호막 등 때리지 않고 생긴 회복)`,`target = estimate: healing that came from hitting (${f(m.moved)}) split by the damage that skill dealt to each target in the same 15 s; the rest (${f(all-m.moved)}) stays on self (regen, shields etc.)`))
+   +FX([tr("같은 기술·같은 15초 칸에 영웅·건물·돌격병·용병에게 준 피해 비율","the skill's damage to heroes / structures / minions / mercenaries in the same 15 s slot"),tr("그 칸에 피해가 없으면 그 기술의 경기 전체 대상 비율","no hit in that slot → the skill's whole-game target split"),tr("합계·기술별 값은 그대로 (대상만 나눔)","totals and per-skill values unchanged (only the target is split)")],
+     [tr("대상마다 다른 흡혈률 (예: 영웅을 때릴 때만 더 회복하는 특성)","life steal that differs by target (e.g. a talent that heals more off heroes)"),tr("방어력으로 깎이기 전·후 차이","armor before / after"),tr("15초 칸 안의 정확한 순서","the exact order inside a 15 s slot"),tr("피해와 관계없는 회복은 나누지 않음","healing unrelated to damage is not split")])}
+ if(!m.raw)return "";
+ const sum=a=>a.reduce((s,r)=>s+r[2],0),nr=r=>D.sk[r[0]]&&/^\((기록 없음|점수 합계)\)/.test(D.sk[r[0]].n),f=v=>fmt(Math.round(v)),X=sum(m.rows),raw=m.raw.filter(r=>!nr(r)),Y=sum(raw),Z=sum(m.raw)-Y;
+ const off=!ADJ(),hd=`<b>${tr("보정 계산식","How it is computed")}</b> `;
+ if(m.est==="scaled"){if(!(Y>0))return hd+tr(`잡힌 기록 없음 → 점수 합계 ${f(X)} 를 한 조각으로`,`no records caught → the score total ${f(X)} as one slice`);
+  const k=(X/Y).toFixed(3);return hd+(off?tr(`보정 끔: 잡힌 기록 ${f(Y)} + 기록 없음 ${f(Z)} = 점수 ${f(Y+Z)} (보정 켜면 각 기록 × ${k})`,`off: records caught ${f(Y)} + no record ${f(Z)} = score ${f(Y+Z)} (on: each record × ${k})`)
+   :tr(`보이는 값 = 잡힌 기록 × (점수 합계 ${f(X)} ÷ 잡힌 기록 합계 ${f(Y)}) = 기록 × ${k}`,`shown = record × (score total ${f(X)} ÷ records caught ${f(Y)}) = record × ${k}`)
+   +(cur.m==="siege"?tr(" — 공성은 건물·돌격병·소환수·기타 종류마다 따로 맞춤(위 배율은 평균)"," — siege is matched per kind: structures / minions / summons / other (the factor above is the average)"):""))
+   +(off?"":FX([tr("게임 점수 합계 (정답으로 둠)","the game's score total (taken as truth)"),tr("잡힌 기록의 기술·대상·시간 비율","the skill / target / time split of the records caught"),tr("공성은 종류(건물·돌격병·소환수·기타)마다 따로","siege: each kind on its own")],
+     [tr("빠진 기록이 특정 기술·대상·시간에 몰렸을 가능성 — 모두 같은 배율","records missing more for one skill / target / time — one factor for all"),tr("기록이 하나도 없는 몫의 출처","where shares with no record came from")]))}
+ if(m.est==="cc"){const sec=v=>(Math.round(v*10)/10)+tr("초","s");return hd+(off?tr(`보정 끔: 게임 점수의 종류별 합계만 (합계 ${sec(sum(m.raw))})`,`off: the score's totals by kind only (${sec(sum(m.raw))})`)
+  :tr(`기술·대상별 = 적 영웅 적중 수 × XML 의 CC 지속시간 → 종류(기절·속박·침묵)마다 점수 합계에 맞춰 늘리거나 줄임 (합계 ${sec(X)})`,`by skill / target = enemy-hero hits × the CC duration in the XML → scaled per kind (stun / root / silence) to the score (total ${sec(X)})`)
+  +(off?"":FX([tr("적 영웅 적중 수","enemy-hero hits"),tr("XML 의 CC 지속시간 (레벨·특성 반영)","the CC duration in the XML (level / talents)"),tr("종류(기절·속박·침묵 등)별 게임 점수 합계","the score's total per kind (stun / root / silence ...)")],
+     [tr("강인함·CC 감소·정화로 줄어든 시간 — 점수에 맞추며 평균으로만 반영","tenacity / CC reduction / cleanse — only on average through the score"),tr("겹쳐 걸린 CC 의 중복 시간","overlapping CC"),tr("대상이 죽어 일찍 끝난 CC","CC cut short by death")])))}
+ if(cur.m==="hero")return hd+(off?tr(`보정 끔: 기록 그대로 ${f(sum(m.raw))} (평타는 나누지 않음)`,`off: the records as they are ${f(sum(m.raw))} (basic attacks unsplit)`)
+  :tr(`합계 = 기록 그대로 ${f(X)}. 막대 밑 띠만 추정: 기본(XML 기본값 × 레벨 성장) / 특성 / 공격자 강화 / 대상 방어·감소 / 기타 = 나머지`,`total = the records ${f(X)}. Only the strip under a bar is estimated: base (XML base × level scaling) / talents / attacker buffs / target armor etc. / other = the rest`)
+  +(off?"":FX([tr("XML 기본값 × 레벨 성장","XML base × level scaling"),tr("고른 특성","picked talents"),tr("공격자 강화 (공격력·주문력 증가)","attacker buffs (attack / spell power)"),tr("대상 방어력·피해 감소","target armor / damage reduction")],
+     [tr("버프가 켜지고 꺼진 정확한 순간 — 맞지 않는 몫은 '기타'","the exact moment buffs start / end — what doesn't fit goes to 'other'"),tr("기록에 없는 숨은 배율","hidden multipliers not in the records")])));
+ return ""}
+// light / dark: the site's bar decides there (html data-theme), here the button (else the system's choice)
+let TH=(()=>{try{const s=localStorage.getItem("donut.theme");if(s)return s}catch(e){}return matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"})();
+function applyTheme(){if(window.DONUT_SITE)TH=document.documentElement.getAttribute("data-theme")==="light"?"light":"dark";const l=TH==="light";
+ document.querySelector(".viz-root").classList.toggle("light",l);document.body.style.background=l?"#f4f5fa":"#0d0b20";
+ const b=document.getElementById("themeb");b.textContent=l?"☾":"☀";b.style.display=window.DONUT_SITE?"none":""}
+document.getElementById("themeb").onclick=()=>{TH=TH==="light"?"dark":"light";try{localStorage.setItem("donut.theme",TH)}catch(e){}applyTheme()};
+if(window.DONUT_SITE)new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+applyTheme();
+// "그림 저장": the page as it looks now (whole length, scroll boxes as shown) to a PNG — drawn through an SVG
+// foreignObject, so the icons are put in as data first (an outside image would not show in it)
+async function snap(){const btn=document.getElementById("snapb"),root=document.querySelector(".viz-root");btn.disabled=true;
+ try{const cl=root.cloneNode(true),src=[...root.querySelectorAll("img,image")],dst=[...cl.querySelectorAll("img,image")],cache={};
+  const data=u=>cache[u]||(cache[u]=fetch(u).then(r=>r.blob()).then(b=>new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)})).catch(()=>""));
+  await Promise.all(dst.map(async(e,i)=>{const at=e.tagName.toLowerCase()==="img"?"src":"href",u=e.getAttribute(at)||src[i].getAttribute("xlink:href")||"";if(u&&!u.startsWith("data:")){const d=await data(new URL(u,location.href).href);if(d)e.setAttribute(at,d);else e.remove()}}));
+  cl.querySelectorAll("#zoom,#loadbar,#tip,#why,#empty").forEach(e=>e.remove());
+  const pn=root.querySelector("#panel"),cp=cl.querySelector("#panel");if(pn&&cp)cp.style.height=pn.offsetHeight+"px";
+  const W=root.scrollWidth,H=root.scrollHeight;cl.style.minHeight=H+"px";cl.style.width=W+"px";cl.style.zoom="1";
+  const st=document.createElement("style");st.textContent=[...document.querySelectorAll("style")].map(s=>s.textContent).join("\n");cl.prepend(st);
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(cl)}</foreignObject></svg>`;
+  const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error("render"));im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)});
+  const s=Math.min(2,Math.sqrt(30e6/(W*H))),c=document.createElement("canvas");c.width=Math.round(W*s);c.height=Math.round(H*s);
+  const g=c.getContext("2d");g.fillStyle=TH==="light"?"#f4f5fa":"#0d0b20";g.fillRect(0,0,c.width,c.height);g.scale(s,s);g.drawImage(im,0,0);
+  const b=await new Promise(ok=>c.toBlob(ok,"image/png")),a=document.createElement("a");a.href=URL.createObjectURL(b);
+  a.download=((D&&D.replay)||"stats")+(cur.h!==null&&D?" - "+hn(D.heroes[cur.h]):"")+".png";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+ catch(e){alert(tr("그림으로 저장하지 못했습니다: ","Could not save the picture: ")+e.message)}finally{btn.disabled=false}}
+document.getElementById("snapb").onclick=snap;
 function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.querySelector(".viz-root").style.zoom=Z;document.getElementById("zv").textContent=Math.round(Z*100)+"%";
  try{localStorage.setItem("donut.zoom",Z)}catch(e){}if(D){board();show()}}
 document.getElementById("zoom").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=+b.dataset.z;setZoom(d?Z+d*0.1:1)};
@@ -258,7 +325,7 @@ try{const z=+localStorage.getItem("donut.zoom");if(z)setTimeout(()=>setZoom(z))}
 const H=()=>D.heroes[cur.h], M=()=>cur.tab==="death"?H().deaths[cur.dj]:H().m[cur.m], MT=()=>{if(cur.tab==="death")return ["d",tr("죽은 원인","Death recap"),tr("때린 쪽","attacker")];const x=MET.find(x=>x[0]===cur.m);return [x[0],tr(x[1],x[3]),tr(x[2],x[4])]},
  CMP=()=>cur.tab!=="death"&&cur.view==="cmp"&&cur.sel.size>0, unit=()=>{if(VM()==="n")return tr("회"," hits");const m=CMP()?D.heroes[0].m[cur.m]:M();return m.unit?" "+(m.unit==="초"?tr("초","s"):m.unit):""};
 // "보정" (estimates) on: rows as estimated (score-scaled, split), the breakdown strip; off: the plain rows ("raw")
-const HASADJ=()=>D&&D.heroes.some(h=>Object.values(h.m).some(m=>m.raw)),ADJ=()=>cur.adj||!HASADJ(),RW=m=>!ADJ()&&m.raw?m.raw:m.rows;
+const HASADJ=()=>D&&D.heroes.some(h=>Object.values(h.m).some(m=>m.raw||m.split)),ADJ=()=>cur.adj||!HASADJ(),RW=m=>!ADJ()?(m.raw||m.rows):(m.split||m.rows);
 const GUESS={pre:1,nm:1,other:1};
 // dim 0 = skill, 1 = other side
 function name(dim,k){if(dim===0)return (LANG==="en"&&D.sk[k].e?D.sk[k].e:D.sk[k].n)+(!ADJ()&&GUESS[D.sk[k].u]?" ?":"");if(dim===2)return hn(D.heroes[k]);return (LANG==="en"&&D.whoE?D.whoE[k]:D.who[k])??tr("전체","All")}   // older files: a score with no records had no side
@@ -327,14 +394,14 @@ function show(){if(cur.tab==="death")return;if(CMP())drawCmp();else if(cur.h!==n
 // the open panel is kept: across tabs, other games (same player, else same hero) and page reloads
 const keyOf=h=>({p:h.player||"",n:h.name,t:h.team});
 function findHero(k){if(!k)return null;let j=k.p?D.heroes.findIndex(h=>h.player===k.p):-1;if(j<0)j=D.heroes.findIndex(h=>h.name===k.n&&h.team===k.t);return j<0?null:j}
-function save(){try{localStorage.setItem("donut.view",JSON.stringify({m:cur.m,dim:cur.dim,cdim:cur.cdim,cd2:cur.cd2,rel:cur.rel,vm:cur.vm,adj:cur.adj,view:cur.view,
+function save(){try{localStorage.setItem("donut.view",JSON.stringify({m:cur.m,panes:cur.panes,sc:cur.sc,scum:cur.scum,dim:cur.dim,cdim:cur.cdim,cd2:cur.cd2,rel:cur.rel,vm:cur.vm,adj:cur.adj,view:cur.view,
  h:cur.h!==null&&cur.tab!=="death"?keyOf(H()):null,...selSpec()}))}catch(e){}}
 // a whole team picked is kept as "that team" (another game has other players), single picks by player / hero
 function selSpec(){const full=[0,1].filter(t=>D.heroes.every((h,i)=>h.team!==t||cur.sel.has(i)));
  return {selTeams:full,sel:[...cur.sel].filter(i=>!full.includes(D.heroes[i].team)).map(i=>keyOf(D.heroes[i]))}}
 function restore(){let s=null;try{s=JSON.parse(localStorage.getItem("donut.view")||"null")}catch(e){}
  cur.sel=new Set();cur.h=null;cur.keepH=null;cur.view=null;if(!s)return;
- if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n"].includes(s.vm))cur.vm=s.vm;if(s.adj===false)cur.adj=false;
+ if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n"].includes(s.vm))cur.vm=s.vm;if(s.adj===false)cur.adj=false;if(Array.isArray(s.panes)&&s.panes.length)cur.panes=s.panes.slice(0,2);if(typeof s.sc==="number")cur.sc=s.sc;cur.scum=!!s.scum;
  D.heroes.forEach((h,i)=>{if((s.selTeams||[]).includes(h.team))cur.sel.add(i)});(s.sel||[]).forEach(k=>{const j=findHero(k);if(j!==null)cur.sel.add(j)});const j=findHero(s.h);if(j!==null)cur.h=j;
  cur.view=s.view==="cmp"&&cur.sel.size?"cmp":cur.h!==null?"one":null;if(MOB()){cur.h=null;cur.view=null}}
 // level timeline: one time bar per team with the talent tiers marked; drag on it to pick a time range (snaps to a
@@ -352,12 +419,14 @@ function timeline(){
   h+=`<text x="${L-6}" y="${BY[i]+10}" text-anchor="end" style="fill:${css(tc[i])}">${TS(i)}</text>`;
   h+=`<rect class="bar" data-t="${i}" x="${L}" y="${BY[i]}" width="${W-L-Rp}" height="${BH}" rx="3" fill="${css(i?"--red":"--blue")}"/>`;
   if(w&&w[0]<Infinity){const a=X(w[0]),b=X(Math.min(w[1],E));wins[i]=[w[0],Math.min(w[1],E)];
-   h+=`<rect class="wsel" data-t="${i}" x="${a}" y="${BY[i]-2}" width="${Math.max(2,b-a)}" height="${BH+4}" rx="3" fill="#ffd27a55" stroke="#ffd27a" stroke-width="1.5" pointer-events="none"/>`;
+   h+=`<rect class="wsel" data-t="${i}" x="${a}" y="${BY[i]-2}" width="${Math.max(2,b-a)}" height="${BH+4}" rx="3" style="fill:var(--hi2);stroke:var(--hi)" stroke-width="1.5" pointer-events="none"/>`;
    [a,b].forEach((x,e)=>{h+=`<g class="hdl" data-t="${i}" data-e="${e}" transform="translate(${x},0)"><rect x="-9" y="${BY[i]-6}" width="18" height="${BH+12}" fill="transparent"/><rect x="-3" y="${BY[i]-5}" width="6" height="${BH+10}" rx="2" fill="#ffd27a" stroke="#1b1840" stroke-width="1"/><line x1="0" x2="0" y1="${BY[i]-1}" y2="${BY[i]+BH+1}" stroke="#1b1840" stroke-width="1"/></g>`})}
+  Object.keys(t.at).map(Number).filter(lv=>!TIERS.includes(lv)).forEach(lv=>{const x=X(t.at[lv]),up=i===0;   // every other level: a small unlabeled tick
+   h+=`<line x1="${x}" x2="${x}" y1="${up?BY[i]-3:BY[i]+BH}" y2="${up?BY[i]:BY[i]+BH+3}" stroke="${css(tc[i])}" stroke-width="1" opacity=".75" pointer-events="none"><title>${TN(i)} ${tr(lv+"레벨","level "+lv)} ${mmss(t.at[lv])}</title></line>`});
   TIERS.forEach(lv=>{const at=t.at[lv];if(at===undefined)return;const x=X(at),up=i===0;
    h+=`<line x1="${x}" x2="${x}" y1="${BY[i]-(up?4:0)}" y2="${BY[i]+BH+(up?0:4)}" stroke="${css(tc[i])}" stroke-width="2" pointer-events="none"/>`;
    h+=`<text class="lv" x="${x}" y="${up?BY[i]-5:BY[i]+BH+13}" text-anchor="middle"><title>${TN(i)} ${tr(lv+"레벨","level "+lv)} ${mmss(at)}</title>${lv}</text>`})});
- h+=`<rect id="tlsel" y="${BY[0]-3}" height="${BY[1]+BH-BY[0]+6}" fill="#ffffff22" stroke="#fff" stroke-dasharray="3 2" display="none" pointer-events="none"/></svg>`;
+ h+=`<rect id="tlsel" y="${BY[0]-3}" height="${BY[1]+BH-BY[0]+6}" style="fill:var(--w13);stroke:var(--text-primary)" stroke-dasharray="3 2" display="none" pointer-events="none"/></svg>`;
  el.innerHTML=h;
  const svg=el.querySelector("svg"),sel=el.querySelector("#tlsel"),snaps=[0,E,...D.teams.flatMap(t=>TIERS.map(l=>t.at[l]).filter(v=>v!==undefined))];
  const snap=x=>{let best=null;snaps.forEach(t=>{const d=Math.abs(X(t)-x);if(d<=10&&(!best||d<best[0]))best=[d,t]});return best?best[1]:T(x)};
@@ -420,7 +489,7 @@ function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
   p._k=x.k;if(sel!==null&&sel!==x.k)p.setAttribute("opacity","0.35");
   if(dim===0&&D.sk[x.k].o){p.setAttribute("fill","url(#objpat)");p.setAttribute("style","stroke:#ffd27a;stroke-width:2.5;stroke-dasharray:5 3")}
   const u=unc(dim,x.k);
-  p.onmousemove=e=>{lit(x.k);showTip(e,`<b>${name(dim,x.k)}</b><br>${tipv(x.v,tot)}`+(u?`<br><span style="color:#c9b8ff">${tr("빗금 = 추정","Hatched = estimate")}: ${WHYD()[u].t} ${tr("(눌러서 근거)","(click for the basis)")}</span>`:""))};p.onmouseleave=()=>{lit(null);hideTip()};
+  p.onmousemove=e=>{lit(x.k);showTip(e,`<b>${name(dim,x.k)}</b><br>${tipv(x.v,tot)}`+(u?`<br><span style="color:var(--pu)">${tr("빗금 = 추정","Hatched = estimate")}: ${WHYD()[u].t} ${tr("(눌러서 근거)","(click for the basis)")}</span>`:""))};p.onmouseleave=()=>{lit(null);hideTip()};
   p.onclick=()=>{onpick(x.k);if(u)showWhy(u)};svg.appendChild(p);paths.push(p);
   if(u){const o=svgEl("path",{d:p.getAttribute("d"),fill:"url(#uncpat)","pointer-events":"none"});o._k=x.k;if(sel!==null&&sel!==x.k)o.setAttribute("opacity","0.35");svg.appendChild(o);paths.push(o)}
   if(f>=0.025&&SIDE>40){const m=(a+a1)/2;labels.push({x,c,m,f,right:Math.sin(m)>=0,y:-Math.cos(m)*(R+4)})}
@@ -472,6 +541,8 @@ function board(){
  const tg=document.getElementById("tabs");tg.innerHTML="";
  [["stat",tr("통계","Stats")],["tal",tr("특성","Talents")],["death",tr("죽은 원인","Deaths")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.tab)b.className="on";
   b.onclick=()=>{if(cur.tab!=="death")cur.keepH=cur.h;const was=cur.tab;cur.tab=k;cur.h=k==="death"?null:cur.keepH;cur.dj=null;if(was==="death"||k==="death")cur.a=cur.b=null;board();show()};tg.appendChild(b)});
+ if(cur.tab!=="death"){const pb=document.createElement("span");pb.className="panes";pb.innerHTML=`<span class="pl">${tr("보기","Show")}</span>`+PANES.map(([k,ko,en])=>`<button data-p="${k}" class="${PN().includes(k)?"on":""}" title="${tr("1~2개를 골라 나란히 봄 (셋째를 켜면 먼저 켠 것이 꺼짐)","Pick 1-2 to see side by side (a third switches off the first)")}">${tr(ko,en)}</button>`).join("");tg.appendChild(pb);
+  pb.querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=b.dataset.p;let s=PN().filter(x=>x!==k);if(s.length===PN().length){s.push(k);if(s.length>2)s.shift()}if(!s.length)return;cur.panes=s;save();board();show()})}
  cmpBar();bmbar();for(const id of ["tstat","board"]){const e=document.getElementById(id);e.className="board";e.onclick=null}
  document.getElementById("tstat").innerHTML="";
  if(cur.tab==="death")return deaths();
@@ -567,8 +638,20 @@ let LAYT=0;const relayout=()=>{clearTimeout(LAYT);LAYT=setTimeout(()=>{if(D&&LAY
 addEventListener("resize",relayout);matchMedia(PHONE).addEventListener("change",relayout);if(window.ResizeObserver)new ResizeObserver(relayout).observe(document.documentElement);
 addEventListener("keydown",e=>{const x=document.querySelector("#phead .x");if(e.key==="Escape"&&x&&document.getElementById("panel").style.display!=="none")x.click()});
 document.addEventListener("click",e=>{const c=e.target.closest(".check");if(c&&MOB())c.classList.toggle("open")});
+// the three views of a game: the whole board ("전체 통계"), the donuts of the picked hero(es) and the step chart
+// by level band ("누적 그래프"); one or two of them side by side, in the order picked (board first when on)
+const PANES=[["board","전체 통계","Board"],["donut","도넛","Donuts"],["stair","누적 그래프","Growth chart"]];
+const PN=()=>{const s=(cur.panes||["board","donut"]).filter(k=>PANES.some(p=>p[0]===k));return cur.tab==="death"?["board","donut"]:s.length?s:["board","donut"]};
+function applyPanes(){const s=PN(),on=k=>s.includes(k),wr=document.querySelector(".wrap");
+ ["tstat","board","bmbar"].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=on("board")?"":"none"});
+ const hp=document.getElementById("heropick"),hpOn=!on("board")&&on("donut");hp.style.display=hpOn?"":"none";
+ if(hpOn){hp.innerHTML=`<span class="pl">${tr("영웅","Hero")}</span>`+D.heroes.map((h,i)=>`<button data-i="${i}" class="t${h.team}${(CMP()?cur.sel.has(i):cur.h===i)?" on":""}" title="${hn(h)}">${h.icon?`<img src="${D.icons[h.icon]}" alt="">`:hn(h)}</button>`).join("");
+  hp.querySelectorAll("button").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(CMP()){cur.sel.has(i)?cur.sel.delete(i):cur.sel.add(i);if(!cur.sel.size)cur.view=null}else{cur.h=cur.h===i?null:i;cur.view=cur.h===null?null:"one"}cur.a=cur.b=null;board();show()})}
+ wr.classList.toggle("stairleft",on("stair")&&!on("board"));wr.classList.toggle("single",s.length===1);wr.classList.toggle("noboard",!on("board"));
+ const sb=document.getElementById("stairbox");sb.hidden=!on("stair");if(on("stair"))stair()}
 function panel(extra){
- const pn=document.getElementById("panel"),cm=CMP(),was=pn.style.display;pn.style.display=cur.h===null&&!cm?"none":"";
+ applyPanes();
+ const pn=document.getElementById("panel"),cm=CMP(),was=pn.style.display;pn.style.display=(cur.h===null&&!cm)||!PN().includes("donut")?"none":"";
  const op=pn.style.display!=="none",inl=INL();document.body.style.overflow=MOB()&&!inl&&op?"hidden":"";backHook(op&&!inl);if(MOB()&&!inl&&was==="none"&&op)pn.scrollTop=0;
  const key=op?(cm?"cmp":cur.h)+"/"+cur.tab+"/"+cur.dj:null;if((inl||BELOW())&&op&&key!==panel.last)requestAnimationFrame(()=>{const b=MOB()&&PORT()&&[...document.querySelectorAll("#board,#tstat")].find(e=>e.offsetHeight);(b&&pn.offsetTop-b.offsetTop<innerHeight*0.6?b:pn).scrollIntoView({behavior:"smooth",block:"start"})});panel.last=key;
  document.querySelector(".main").style.display=cm?"none":"";document.getElementById("cmp").style.display=cm?"":"none";
@@ -580,6 +663,91 @@ function panel(extra){
 }
 const who=(h,i)=>`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`;
 // talents: one column per tier, like the game's talent tab
+// "레벨 구간": one column of the board by talent tier band (1-3, 4-6 ... 20+), each band = the hero's team's time
+// between reaching its first level and the next band's; "누적" adds the bands up (how a number grows, step by step)
+const BANDS=[[1,3],[4,6],[7,9],[10,12],[13,15],[16,19],[20,99]],bandW=(h,b)=>{const at=D.teams[h.team].at,nx=BANDS[b+1];const a=b===0?0:at[BANDS[b][0]];return a===undefined?null:[a,nx&&at[nx[0]]!==undefined?at[nx[0]]:Infinity]};
+const SCOLS=()=>D.quick?[0,1,2,11]:[0,1,2,3,4,5,6,8,9,10,11];
+function stairVals(h){const c=cur.sc,v=BANDS.map((_,b)=>{const w=bandW(h,b);return w?cellv(h,c,w)||0:null});
+ if(!cur.scum)return v;let s=0;return v.map(x=>x===null?null:(s+=x))}
+const sfmt=v=>v===null?"-":cur.sc===11?mmss(v):cur.sc===10?(Math.round(v*10)/10)+tr("초","s"):fmt(Math.round(v));
+function stair(){if(typeof hideTip==="function")hideTip();
+ if(!SCOLS().includes(cur.sc))cur.sc=D.quick?0:4;
+ if(!cur.gsel)cur.gsel=new Set();const G=cur.gsel;
+ const link=()=>{if(PN().includes("donut")&&cur.tab==="stat"){const s=cur.glv,tp=Math.max(1,...Object.keys(D.teams[cur.gbt===1?1:0].at).map(Number));cur.rg=s?{mode:"level",lo:s[0],hi:Math.min(s[1],tp),base:cur.gbt===1?1:0}:{mode:"all",lo:0,hi:5};if(BM[cur.sc])cur.m=BM[cur.sc];const f=[...G].sort((a,b)=>a-b);if(f.length&&!CMP()&&!f.includes(cur.h)){cur.h=f[0];cur.view="one"}cur.a=cur.b=null;refresh()}stair()};
+ let sb=document.getElementById("stairbox");sb.innerHTML='<div class="row sub stctl"></div><div class="row sub stpick"></div><div class="stc"></div><table class="board tal stair"></table>';
+ const ctl=sb.children[0],pick=sb.children[1],box=sb.children[2],tb=sb.children[3];
+ // controls: the measure as a list, per level / cumulative
+ ctl.innerHTML=`<span class="pl">${tr("항목","Measure")}</span><select class="stsel">${SCOLS().map(c=>`<option value="${c}"${c===cur.sc?" selected":""}>${COLN()[c]}</option>`).join("")}</select>`
+  +(D.quick?`<span class="now" style="color:var(--text-secondary);margin-left:8px">${tr("간이 통계: 처치·도움·죽음·죽어 있던 시간만","Quick stats: kills, assists, deaths and time dead only")}</span>`:"");
+ ctl.querySelector("select").onchange=e=>{cur.sc=+e.target.value;save();link()};
+ ctl.querySelectorAll("[data-cum]").forEach(b=>b.onclick=()=>{cur.scum=b.dataset.cum==="1";save();stair()});
+ // who is drawn: nobody = both teams' totals; quick picks for all / one team / clear, then each hero on / off
+ const setG=ids=>{G.clear();ids.forEach(i=>G.add(i));link()},team=k=>D.heroes.map((h,i)=>h.team===k?i:-1).filter(i=>i>=0),same=ids=>ids.length===G.size&&ids.every(i=>G.has(i));
+ pick.innerHTML=`<span class="pl">${tr("선","Lines")}</span>`
+  +`<button data-g="t" class="${!G.size?"on":""}">${tr("팀 합계","Team totals")}</button>`
+  +`<button data-g="a" class="${same(D.heroes.map((_,i)=>i))?"on":""}">${tr("모두","All")}</button>`
+  +`<button data-g="0" class="${G.size&&same(team(0))?"on":""}">${tr("파랑팀","Blue")}</button>`
+  +`<button data-g="1" class="${G.size&&same(team(1))?"on":""}">${tr("빨강팀","Red")}</button>`
+  +`<span class="chips">${D.heroes.map((h,i)=>`<button data-i="${i}" class="hc t${h.team}${G.has(i)?" on":""}" title="${hn(h)}">${h.icon?`<img src="${D.icons[h.icon]}" alt="">`:hn(h)}</button>`).join("")}</span>`;
+ pick.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const g=b.dataset.g;setG(g==="t"?[]:g==="a"?D.heroes.map((_,i)=>i):team(+g))});
+ pick.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;G.has(i)?G.delete(i):G.add(i);link()});
+ // over time: every line is the running total (one point per time slot); behind it each level of one team is a
+ // band (that team reaching L to reaching L+1); click a band (shift: a run of them) for its share of each total
+ const E=Math.max(D.slot,D.end),NS=Math.ceil(E/D.slot),TT=[...Array(NS+1)].map((_,k)=>Math.min(E,k*D.slot));
+ const cumOf=h=>{let s=0;const o=[0];for(let k=1;k<=NS;k++){s+=cellv(h,cur.sc,[TT[k-1],k===NS?Infinity:TT[k]])||0;o.push(s)}return o};
+ const CU=D.heroes.map(cumOf),ids=[...G].sort((a,b)=>a-b);
+ const ser=ids.length?ids.map((i,j)=>({hs:[i],n:hn(D.heroes[i]),c:css(COLORS[j%8]),v:CU[i],w:ids.length<=4?4:3,d:j>=8?"6 4":""}))
+  :D.teams.map((t,k)=>({hs:D.heroes.map((h,i)=>h.team===k?i:-1).filter(i=>i>=0),n:TN(k),c:css(k?"--redline":"--blueline"),v:TT.map((_,x)=>D.heroes.reduce((s,h,i)=>s+(h.team===k?CU[i][x]:0),0)),w:4}));
+ if(cur.gbt!==0&&cur.gbt!==1)cur.gbt=ids.length&&ids.every(i=>D.heroes[i].team===1)?1:0;
+ const bt=cur.gbt,at=D.teams[bt].at,top=Math.max(1,...Object.keys(at).map(Number)),lvT=L=>L<=1?0:at[L]??E,lvEnd=L=>L>=top?E:at[L+1]??E;
+ const W=Math.max(260,Math.min(1200,(sb.clientWidth||620)-26)),HH=270,Lp=W<480?46:58,Rr=ser.length<=4?(W<480?58:96):14,Tp=22,Bt=24,my=Math.max(1,...ser.flatMap(s=>s.v));
+ const X=tm=>Lp+(W-Lp-Rr)*tm/E,Y=v=>Tp+(HH-Tp-Bt)*(1-v/my);
+ const smooth=pts=>{const n=pts.length;if(!n)return "";if(n===1)return `M${pts[0][0]},${pts[0][1]}`;const dx=[],m=[],tg=[];
+  for(let i=0;i<n-1;i++){dx.push(pts[i+1][0]-pts[i][0]);m.push((pts[i+1][1]-pts[i][1])/(dx[i]||1))}
+  tg[0]=m[0];tg[n-1]=m[n-2];for(let i=1;i<n-1;i++)tg[i]=m[i-1]*m[i]<=0?0:(m[i-1]+m[i])/2;
+  for(let i=0;i<n-1;i++){if(m[i]===0){tg[i]=tg[i+1]=0;continue}const a=tg[i]/m[i],b=tg[i+1]/m[i],s=a*a+b*b;if(s>9){const k=3/Math.sqrt(s);tg[i]=k*a*m[i];tg[i+1]=k*b*m[i]}}
+  let d=`M${pts[0][0]},${pts[0][1]}`;for(let i=0;i<n-1;i++){const h=dx[i]/3;d+=`C${pts[i][0]+h},${pts[i][1]+tg[i]*h} ${pts[i+1][0]-h},${pts[i+1][1]-tg[i+1]*h} ${pts[i+1][0]},${pts[i+1][1]}`}return d};
+ const sel=cur.glv&&cur.glv[0]<=top?[cur.glv[0],Math.min(cur.glv[1],top)]:null;
+ let g=`<svg width="${W}" height="${HH}" class="stairsvg">`;
+ for(let L=1;L<=top;L++){const x0=X(lvT(L)),x1=X(lvEnd(L)),on=sel&&L>=sel[0]&&L<=sel[1];
+  g+=`<rect class="lvb" data-l="${L}" x="${x0}" y="${Tp}" width="${Math.max(1,x1-x0)}" height="${HH-Tp-Bt}" style="fill:${on?"var(--hi3)":L%2?"var(--w06)":"transparent"}" ${on?'stroke="var(--hi)" stroke-width="1"':""}/>`;
+  if(TIERS.includes(L))g+=`<line x1="${x0}" x2="${x0}" y1="${Tp-6}" y2="${HH-Bt}" stroke="${css(bt?"--redline":"--blueline")}" stroke-width="1" opacity=".6"/><text x="${x0+3}" y="${Tp-8}" style="fill:${css(bt?"--redline":"--blueline")}">${L}</text>`;
+  else g+=`<line x1="${x0}" x2="${x0}" y1="${Tp-3}" y2="${Tp}" stroke="${css(bt?"--redline":"--blueline")}" opacity=".7"/>`}
+ for(let k=0;k<=4;k++){const v=my*k/4,y=Y(v);g+=`<line x1="${Lp}" x2="${W-Rr}" y1="${y}" y2="${y}" stroke="${css("--grid")}" stroke-width="${k?0.5:1}" pointer-events="none"/><text x="${Lp-6}" y="${y+4}" text-anchor="end">${sfmt(v)}</text>`}
+ for(let m=0;m*60<=E;m+=5)g+=`<text x="${X(m*60)}" y="${HH-6}" text-anchor="middle">${m}${tr("분","m")}</text>`;
+ ser.forEach(s=>{const pts=s.v.map((v,k)=>[X(TT[k]),Y(v)]);g+=`<path d="${smooth(pts)}" fill="none" stroke="${s.c}" stroke-width="${s.w}" stroke-linejoin="round" pointer-events="none" ${s.d?`stroke-dasharray="${s.d}"`:""}/>`;
+  const e=pts[pts.length-1];g+=`<circle cx="${e[0]}" cy="${e[1]}" r="${s.w>3?4.5:3.5}" fill="${s.c}"/>`});
+ if(ser.length<=4){const lb=ser.map(s=>({s,y:Y(s.v[NS])})).sort((a,b)=>a.y-b.y);for(let i=1;i<lb.length;i++)lb[i].y=Math.max(lb[i].y,lb[i-1].y+26);
+  const over=lb.length?lb[lb.length-1].y-(HH-Bt):0;if(over>0)lb.forEach(l=>l.y-=over);
+  lb.forEach(l=>{const x=W-Rr+8;g+=`<text x="${x}" y="${l.y-2}" class="elab">${l.s.n.length>7?l.s.n.slice(0,7)+"…":l.s.n}</text><text x="${x}" y="${l.y+11}" class="elab v">${sfmt(l.s.v[NS])}</text>`})}
+ g+=`<line class="hx" x1="0" x2="0" y1="${Tp}" y2="${HH-Bt}" stroke="${css("--text-secondary")}" stroke-dasharray="3 3" visibility="hidden" pointer-events="none"/></svg>`;
+ const val=(s,a,b)=>{const at2=x=>{const k=Math.min(NS,x/D.slot),i=Math.floor(k),f=k-i;return i>=NS?s.v[NS]:s.v[i]+(s.v[i+1]-s.v[i])*f};return at2(b)-at2(a)};   // between slot points: linear
+ box.innerHTML=`<div class="row sub" style="margin:0 0 4px"><span class="sth" style="margin:0">${tr("성장 그래프","Growth chart")} · ${COLN()[cur.sc]} · ${tr("누적","cumulative")}</span>`
+  +`<span class="pl" style="margin-left:12px">${tr("레벨 영역","Level bands")}</span><button data-bt="0" class="${bt===0?"on":""}">${tr("파랑팀 레벨","Blue levels")}</button><button data-bt="1" class="${bt===1?"on":""}">${tr("빨강팀 레벨","Red levels")}</button>`
+  +(sel?`<button data-clr="1">${tr("선택 해제","Clear")}</button>`:"")+`</div>`+g
+  +`<div class="slg">${ser.map(s=>`<span><i style="border-top:${s.w}px ${s.d?"dashed":"solid"} ${s.c}"></i>${s.n}</span>`).join("")}</div>`
+  +`<div class="sth" style="font-weight:400">${tr("가로 = 경기 시간. 줄무늬 = 고른 팀의 레벨(그 레벨에 닿은 때부터 다음 레벨까지). 영역을 누르면 그 레벨, Shift+누르기로 여러 레벨 — 아래 표에 전체 대비 몇 %인지 나옴","Across = game time. Stripes = the picked team's levels (reaching it to reaching the next). Click a band for that level, Shift+click for a run — the table below shows its share of each total")}${PN().includes("donut")?tr(" · 도넛도 같은 구간·첫 영웅으로 바뀜"," · the donut follows: same range, first hero"):""}</div>`;
+ box.querySelectorAll("[data-bt]").forEach(b=>b.onclick=()=>{cur.gbt=+b.dataset.bt;link()});
+ const cb=box.querySelector("[data-clr]");if(cb)cb.onclick=()=>{cur.glv=null;link()};
+ const svg=box.querySelector("svg"),hx=svg.querySelector(".hx");
+ svg.querySelectorAll(".lvb").forEach(r=>r.onclick=e=>{const L=+r.dataset.l;if(e.shiftKey&&sel)cur.glv=[Math.min(sel[0],L),Math.max(sel[1],L)];else cur.glv=sel&&sel[0]===L&&sel[1]===L?null:[L,L];link()});
+ svg.onmousemove=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*W/(r.width||W);if(x<Lp||x>W-Rr){hx.setAttribute("visibility","hidden");hideTip();return}
+  const tm=(x-Lp)/(W-Lp-Rr)*E;let L=1;for(let l=1;l<=top;l++)if(lvT(l)<=tm)L=l;hx.setAttribute("x1",x);hx.setAttribute("x2",x);hx.setAttribute("visibility","visible");
+  showTip(e,`<b>${mmss(tm)}</b> · ${TS(bt)} ${tr(L+"레벨","level "+L)}<br>`+ser.map(s=>[s,val(s,0,tm)]).sort((a,b)=>b[1]-a[1]).map(([s,v])=>`<span style="color:${s.c}">●</span> ${s.n}: ${sfmt(v)}`).join("<br>"))};
+ svg.onmouseleave=()=>{hx.setAttribute("visibility","hidden");hideTip()};
+ // the table: each line's total, the picked band's share (when picked), and the talent-tier bands as share of total
+ const reach=b=>at[BANDS[b][0]]!==undefined||b===0,nb=BANDS.filter((_,b)=>reach(b)).length,lab=b=>{const lo=BANDS[b][0],hi=Math.min(BANDS[b][1],top);return BANDS[b][1]>=99&&top>lo?lo+"+":hi>lo?lo+"~"+hi:""+lo};
+ const bw=b=>[lvT(BANDS[b][0]),b+1<nb?lvT(BANDS[b+1][0]):E],sw=sel?[lvT(sel[0]),lvEnd(sel[1])]:null,pc=(v,t)=>t>0?(v/t*100).toFixed(1)+"%":"-";
+ const ex=(s,a,b)=>s.hs.reduce((q,i)=>q+(cellv(D.heroes[i],cur.sc,[a,b>=E?Infinity:b])||0),0);
+ const cell=(v,t,hi)=>`<td class="tc sv${hi?" selc":""}">${sfmt(v)}<small>${pc(v,t)}</small><i style="width:${t>0?Math.max(0,v/t*100):0}%"></i></td>`;
+ tb.innerHTML=`<tr><th class="tl" colspan="2">${tr(TS(bt)+"팀 레벨 기준",TS(bt)+" team's levels")}</th><th class="tc">${tr("전체","Total")}</th>`
+  +(sw?`<th class="tc selc">${tr("선택 "+(sel[0]===sel[1]?sel[0]:sel[0]+"~"+sel[1])+"레벨","Picked lv "+(sel[0]===sel[1]?sel[0]:sel[0]+"-"+sel[1]))}<small>${mmss(sw[0])}~${mmss(sw[1])}</small></th>`:"")
+  +BANDS.slice(0,nb).map((_,b)=>`<th class="tc">${tr(lab(b)+"레벨","Lv "+lab(b))}</th>`).join("")+"</tr>";
+ ser.forEach((s,j)=>{const T=s.v[NS],r=tb.insertRow(),i=ids[j];r.className="hr"+(i!==undefined?" t"+D.heroes[i].team:" t"+j);
+  r.innerHTML=(i!==undefined?who(D.heroes[i],i):`<td><i class="sw" style="background:${s.c}"></i></td><td class="who">${s.n}</td>`)
+   +`<td class="tc sv"><b>${sfmt(T)}</b></td>`+(sw?cell(ex(s,sw[0],sw[1]),T,1):"")+BANDS.slice(0,nb).map((_,b)=>{const w=bw(b);return cell(ex(s,w[0],w[1]),T)}).join("");
+  if(i!==undefined){r.style.cursor="pointer";r.title=tr("눌러서 이 영웅 선을 빼기","Click to drop this hero's line");r.onclick=()=>{G.delete(i);link()}}});
+}
 function talents(){
  const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20];tb.className="board tal";
  tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+"</tr>";
@@ -625,8 +793,10 @@ function head(cmp){
   b.onclick=()=>{cur.vm=k;if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
  if(HASADJ()&&cur.tab!=="death"){ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px" title="'+tr("켬: 추정을 넣어 나눔(점수에 맞춤·기본/특성/방어 나눔·CC 기술별). 끔: 게임 기록 그대로만","On: estimates added (scaled to the score, split into base / talents / armor, CC by skill). Off: the game's records only")+'">'+tr("보정","Estimates")+'</span>');
   [[true,tr("켬","On")],[false,tr("끔","Off")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.adj)b.className="on";b.onclick=()=>{cur.adj=k;cur.a=cur.b=null;cur.ca=[null,null];refresh()};ds.appendChild(b)})}
+ else if(D.quick&&cur.tab!=="death"){ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("보정","Estimates")+'</span>');const b=document.createElement("button");b.textContent=tr("없음","None");b.disabled=true;b.title=tr("간이 통계는 점수 합계뿐이라 보정할 것이 없음 — 재생해서 자세한 통계를 만들면 켜고 끌 수 있음","Quick stats are score totals only, nothing to estimate: make the full stats to switch estimates on / off");ds.appendChild(b)}
  const MM=cmp?D.heroes[[...cur.sel][0]].m[cur.m]:M();
  const nt=(VM()==="n"?tr("횟수 = 잡힌 기록 수 (지속 피해·치유는 틱마다 1회, CC 는 걸린 횟수, 평타 추가분은 0회). 점수로 채운 몫(기록 없음·기술 미확인)은 횟수 없음. 공성은 건물·돌격병에 피해 비율로 나눔. ","Count = records caught (damage / healing over time: one per tick; CC: times applied; the auto-attack bonus: 0). Score-filled shares (no record / skill unknown) have none. Siege counts are split between structures and minions by damage. "):"")+(!ADJ()&&MM.raw?tr("보정 끔: 게임 기록 그대로 — 점수에 맞춰 늘리지 않고, 기록에 없는 점수는 '(기록 없음)' 한 조각. CC 는 게임 점수의 종류별 합계만. 이름 뒤 ? 는 기록 번호로 짐작한 이름. ","Estimates off: the game's records as they are — not scaled to the score; score without records is one '(no record)' slice. CC: the score's totals by kind only. A ? after a name: named from the record number by a guess. "):(NOTE(MM)||""))+((cmp?cur.rg.mode!=="all":win())?tr(" — 범위 지정 중: 기록이 없는 몫(기록 없음·기술 미확인)은 빠지고, 점수로 맞춘 항목은 경기 전체 비율을 그대로 씀"," — range set: shares without records (no record / skill unknown) drop out; score-scaled items keep the whole-game scale"):"");
+ document.getElementById("mform").innerHTML=cmp?"":formula(MM);
  const mn=document.getElementById("mnote"),es=cur.tab==="death"||!ADJ()&&MM.raw?null:MM.est;mn.innerHTML=(es?`<button class="mest" data-u="${es}">${WHYD()[es].t} ?</button>`:"")+'<span></span>';mn.lastChild.textContent=nt;mn.title=nt;
  let fv=document.getElementById("ff-v");if(!fv){fv=document.createElement("button");fv.id="ff-v";fv.className="fold";ds.before(fv);
   fv.onclick=()=>{FOLD.v=!FOLD.v;document.body.classList.toggle("f-v",!!FOLD.v);try{localStorage.setItem("donut.fold",JSON.stringify(FOLD))}catch(e){}}}
@@ -678,9 +848,20 @@ function drawCmp(){
 // start (again) with the data in D: the page carries it, the viewer loads it from a .hsd file
 document.getElementById("langb").onclick=()=>{LANG=LANG==="en"?"ko":"en";try{localStorage.setItem("donut.lang",LANG)}catch(e){}applyLang();if(D){board();if(cur.tab!=="death")show();else if(cur.h!==null&&cur.dj!==null)draw()}};
 applyLang();
-function start(){colorsFor();D._cnt=D.heroes.some(h=>Object.values(h.m).some(m=>m.rows.some(r=>r.length>4&&r[4]!=null)));cur=Object.assign(cur,{h:null,dj:null,a:null,b:null,ca:[null,null],tab:"stat"});restore();
+// self-healing's target: the game's heal record names only the healer, so a heal that comes from hitting (life steal,
+// "heals for x% of damage dealt") is split over whoever that skill hit — same skill in the same 15 s slot, by damage
+// (hero + siege + mercenary rows); no hit in that slot → the skill's whole-game split; skill never dealt damage → "self"
+function splitSelf(){D.heroes.forEach(h=>{const m=h.m&&h.m.self;if(!m||!m.rows||!m.rows.length)return;
+ const dm=[];["hero","siege","merc"].forEach(k=>{if(h.m[k])h.m[k].rows.forEach(r=>{if(r[2]>0)dm.push(r)})});
+ const bySk={},bySl={};dm.forEach(r=>{(bySk[r[0]]=bySk[r[0]]||[]).push(r);const k=r[0]+"/"+r[3];(bySl[k]=bySl[k]||[]).push(r)});
+ const out=[];let moved=0;
+ m.rows.forEach(r=>{const g=bySl[r[0]+"/"+r[3]]||bySk[r[0]];if(!g){out.push(r);return}
+  const tot=g.reduce((s,d)=>s+d[2],0),sh={};g.forEach(d=>{sh[d[1]]=(sh[d[1]]||0)+d[2]/tot});moved+=r[2];
+  Object.entries(sh).forEach(([w,f])=>{const n=r.slice();n[1]=+w;n[2]=r[2]*f;if(n.length>4&&n[4]!=null)n[4]=r[4]*f;out.push(n)})});
+ if(moved>0){m.split=out;m.moved=moved}})}
+function start(){colorsFor();splitSelf();D._cnt=D.heroes.some(h=>Object.values(h.m).some(m=>m.rows.some(r=>r.length>4&&r[4]!=null)));cur=Object.assign(cur,{h:null,dj:null,a:null,b:null,ca:[null,null],tab:"stat"});restore();
  if(D.quick&&!CMP()){cur.sel=new Set(D.heroes.map((_,i)=>i));cur.view="cmp";cur.cdim=2}board();show()}
-addEventListener("resize",()=>{if(!D)return;timeline();if(cur.tab!=="death")show();else if(cur.h!==null&&cur.dj!==null)draw()});
+addEventListener("resize",()=>{if(!D)return;if(!document.getElementById("stairbox").hidden)stair();timeline();if(cur.tab!=="death")show();else if(cur.h!==null&&cur.dj!==null)draw()});
 if(D)start();
 </script>
 <style>
@@ -688,6 +869,7 @@ if(D)start();
 #loadbar select{font:inherit;background:var(--surface-2);color:var(--text-primary);border:1px solid var(--grid);border-radius:6px;padding:4px 6px;max-width:520px}
 #empty .alt{margin-top:14px;padding-top:12px;border-top:1px solid var(--grid);font-size:14px}#empty a{color:inherit;text-decoration:underline}
 #empty{margin:40px auto;max-width:640px;text-align:center;border:2px dashed var(--grid);border-radius:12px;padding:40px;color:var(--text-secondary);font-size:15px;line-height:1.8}
+#title .ver{font-size:12px;font-weight:400;color:var(--text-secondary);margin-left:10px}
 body.drag #empty,body.drag .viz-root{outline:3px dashed #ffd27a;outline-offset:-6px}
 @media (max-width:1023px),(max-height:500px) and (max-width:1100px){#loadbar{flex-wrap:wrap;margin:0 0 10px}#loadbar select{max-width:100%;flex:1 1 100%}#hint{display:none}#empty{margin:20px 0;padding:20px}}
 </style>
@@ -697,7 +879,7 @@ const WHY0={"aa": {"t": "평타 추가분 (추정)", "why": "게임 기록에는
 function decodeHsd(o){
  if(o.v!==1)throw new Error(tr("이 보기 화면이 모르는 파일 형식(v"+o.v+")입니다. 보기 화면을 새로 받아 주세요","Unknown file format (v"+o.v+"): get the latest viewer"));
  const I=o.icons,ic=i=>i>=0?I[i]:null,rows=(f,c,J)=>{const r=[];for(let i=0;i<f.length;i+=4)r.push(f.slice(i,i+4));if(c||J)r.forEach((x,j)=>x.push(c?c[j]:null));if(J)r.forEach((x,j)=>{if(J[j])x.push(J[j])});return r};
- const d={replay:o.replay,gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,whoIcon:{}};
+ const d={replay:o.replay,ver:o.ver||"",gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,whoIcon:{}};
  for(const k in o.whoIcon)d.whoIcon[k]=ic(o.whoIcon[k]);
  d.sk=o.sk.map(([n,t,ob,u,i,id,e])=>({n,e,t:!!t,o:!!ob,u:u||null,i:ic(i),id}));
  d.heroes=o.heroes.map(h=>{const x=Object.assign({},h);x.icon=ic(h.icon);x.m={};
@@ -713,7 +895,7 @@ async function openBytes(buf){
  gameHead();
  document.getElementById("empty").style.display="none";document.querySelector(".wrap").style.display="";
  start()}
-function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");
+function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");if(D.ver)document.getElementById("title").insertAdjacentHTML("beforeend",`<small class="ver">${tr("히오스","HotS")} ${D.ver}</small>`);
  const c=D.check||[null,""],mark=c[0]===true?"✔":c[0]===false?"⚠":"?",txt=LANG==="en"&&c[2]?c[2]:c[1];
  document.getElementById("checkbox").innerHTML=txt?`<div class="check"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt)}
 // the empty page: how to open a file, where the program comes from (its release page, never a direct exe link), and

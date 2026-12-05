@@ -60,7 +60,7 @@ def encode(D, check=None):
         x["deaths"] = [_pack(d) for d in h["deaths"]]
         x["talents"] = [[t["lv"], t["loop"], t["id"], t["name"], I(t["icon"]), t.get("ne", t["name"])] for t in h["talents"]]
         heroes.append(x)
-    return {"v": VERSION, "cv": int(os.environ.get("HOTSDONUT_CODE") or 0), "replay": D["replay"], "gates": D["gates"], "slot": D["slot"], "end": D["end"],
+    return {"v": VERSION, "cv": int(os.environ.get("HOTSDONUT_CODE") or 0), "replay": D["replay"], **({"ver": D["ver"]} if D.get("ver") else {}), "gates": D["gates"], "slot": D["slot"], "end": D["end"],
             "teams": D["teams"], "who": D["who"], "whoIcon": {k: I(v) for k, v in D["whoIcon"].items()},
             "sk": [[s["n"], int(s["t"]), int(s["o"]), s["u"] or "", I(s["i"]), s["id"], s.get("e", s["n"])] for s in D["sk"]],
             "whoE": D.get("whoE") or D["who"],
@@ -80,7 +80,7 @@ def decode(o):
         x["deaths"] = [_unpack(d) for d in h["deaths"]]
         x["talents"] = [{"lv": t[0], "loop": t[1], "id": t[2], "name": t[3], "icon": I(t[4]), **({"ne": t[5]} if len(t) > 5 else {})} for t in h["talents"]]
         heroes.append(x)
-    return {"replay": o["replay"], "gates": o["gates"], "slot": o["slot"], "end": o["end"], "heroes": heroes,
+    return {"replay": o["replay"], **({"ver": o["ver"]} if o.get("ver") else {}), "gates": o["gates"], "slot": o["slot"], "end": o["end"], "heroes": heroes,
             "teams": o["teams"], "sk": [{"n": s[0], "t": bool(s[1]), "o": bool(s[2]), "u": s[3] or None, "i": I(s[4]), "id": s[5],
                                          **({"e": s[6]} if len(s) > 6 else {})} for s in o["sk"]],
             **({"whoE": o["whoE"]} if "whoE" in o else {}),
@@ -178,6 +178,7 @@ LOADER = r"""<style>
 #loadbar select{font:inherit;background:var(--surface-2);color:var(--text-primary);border:1px solid var(--grid);border-radius:6px;padding:4px 6px;max-width:520px}
 #empty .alt{margin-top:14px;padding-top:12px;border-top:1px solid var(--grid);font-size:14px}#empty a{color:inherit;text-decoration:underline}
 #empty{margin:40px auto;max-width:640px;text-align:center;border:2px dashed var(--grid);border-radius:12px;padding:40px;color:var(--text-secondary);font-size:15px;line-height:1.8}
+#title .ver{font-size:12px;font-weight:400;color:var(--text-secondary);margin-left:10px}
 body.drag #empty,body.drag .viz-root{outline:3px dashed #ffd27a;outline-offset:-6px}
 @media (max-width:1023px),(max-height:500px) and (max-width:1100px){#loadbar{flex-wrap:wrap;margin:0 0 10px}#loadbar select{max-width:100%;flex:1 1 100%}#hint{display:none}#empty{margin:20px 0;padding:20px}}
 </style>
@@ -187,7 +188,7 @@ const WHY0=__WHY__,WHYE0=__WHYE__;
 function decodeHsd(o){
  if(o.v!==1)throw new Error(tr("이 보기 화면이 모르는 파일 형식(v"+o.v+")입니다. 보기 화면을 새로 받아 주세요","Unknown file format (v"+o.v+"): get the latest viewer"));
  const I=o.icons,ic=i=>i>=0?I[i]:null,rows=(f,c,J)=>{const r=[];for(let i=0;i<f.length;i+=4)r.push(f.slice(i,i+4));if(c||J)r.forEach((x,j)=>x.push(c?c[j]:null));if(J)r.forEach((x,j)=>{if(J[j])x.push(J[j])});return r};
- const d={replay:o.replay,gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,whoIcon:{}};
+ const d={replay:o.replay,ver:o.ver||"",gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,whoIcon:{}};
  for(const k in o.whoIcon)d.whoIcon[k]=ic(o.whoIcon[k]);
  d.sk=o.sk.map(([n,t,ob,u,i,id,e])=>({n,e,t:!!t,o:!!ob,u:u||null,i:ic(i),id}));
  d.heroes=o.heroes.map(h=>{const x=Object.assign({},h);x.icon=ic(h.icon);x.m={};
@@ -203,7 +204,7 @@ async function openBytes(buf){
  gameHead();
  document.getElementById("empty").style.display="none";document.querySelector(".wrap").style.display="";
  start()}
-function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");
+function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");if(D.ver)document.getElementById("title").insertAdjacentHTML("beforeend",`<small class="ver">${tr("히오스","HotS")} ${D.ver}</small>`);
  const c=D.check||[null,""],mark=c[0]===true?"✔":c[0]===false?"⚠":"?",txt=LANG==="en"&&c[2]?c[2]:c[1];
  document.getElementById("checkbox").innerHTML=txt?`<div class="check"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt)}
 // the empty page: how to open a file, where the program comes from (its release page, never a direct exe link), and
