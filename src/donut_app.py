@@ -154,7 +154,7 @@ def account_title(key, n):
     """the user's own name for the account, else 계정N번; the toon number (unique id) after it"""
     toon = key.split("/")[1]
     reg, tid = toon.split("-")[0], toon.split("-")[-1]
-    alias = settings().get("acc_alias", {}).get(key) or L(f"계정{n}번", f"Account {n}")
+    alias = settings().get("acc_alias", {}).get(key) or L(f"계정{n}", f"Account {n}")
     return f"{alias}  ({tid}{'' if reg == '3' else ' ' + REGION.get(reg, reg)})"
 
 
@@ -496,7 +496,7 @@ class App:
             return
         al = settings().get("acc_alias", {})
         v = simpledialog.askstring(L("계정 이름", "Account name"),
-                                   L(f"{k.split('/')[1]} 계정의 이름 (비우면 계정{self.nums.get(k)}번)",
+                                   L(f"{k.split('/')[1]} 계정의 이름 (비우면 계정{self.nums.get(k)})",
                                      f"Name for account {k.split('/')[1]} (empty: Account {self.nums.get(k)})"),
                                    initialvalue=al.get(k, ""), parent=self.root)
         if v is None:
