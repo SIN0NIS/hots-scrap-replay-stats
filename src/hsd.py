@@ -103,8 +103,8 @@ def save(session, meta, out_dir):
     import make_donut as MD
     D = MD.build(session, meta)
     _add_pos(D, session)
-    _add_rv(D, (meta if isinstance(meta, dict) else json.loads(pathlib.Path(meta).read_text(encoding="utf-8")))["replay"])
     same, text, en = MD.check(session, meta)
+    _add_rv(D, (meta if isinstance(meta, dict) else json.loads(pathlib.Path(meta).read_text(encoding="utf-8")))["replay"], not same)
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(dumps(D, [same, text, en]))
@@ -115,10 +115,11 @@ def save(session, meta, out_dir):
     return out
 
 
-def _add_rv(D, replay):
+def _add_rv(D, replay, moves=False):
     """what the 2D replay page (hotscrap.com/replay) plays from, made here from the replay (make_rv, the page's own
     parser): D["rv"]. With it one .hsd plays there on its own, no replay file (and no chat) in it; the moves come
-    from pos.live. Skipped quietly when it can't be made (the page then asks for the replay too)."""
+    from pos.live. A game that played back unlike the real one (check failed) keeps the
+    move commands too: its live positions drift, and the page draws those stretches from the moves. Skipped quietly when it can't be made (the page then asks for the replay too)."""
     try:
         replay = pathlib.Path(replay)
         if not replay.exists():
@@ -129,7 +130,7 @@ def _add_rv(D, replay):
             import sys
             sys.path.append(str(pathlib.Path(__file__).resolve().parents[3] / "hots_scrap" / "tools"))
             import make_rv
-        D["rv"] = make_rv.make_rv(str(replay))
+        D["rv"] = make_rv.make_rv(str(replay), keep_moves=bool(moves))
     except Exception:
         pass
 
@@ -182,8 +183,8 @@ def rebuild(src, out_dir):
     meta["replay"] = str(src / meta["replay"])
     D = MD.build(src, meta)
     _add_pos(D, src)
-    _add_rv(D, meta["replay"])
     same, text, en = MD.check(src, meta)
+    _add_rv(D, meta["replay"], not same)
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".hsd.part")
