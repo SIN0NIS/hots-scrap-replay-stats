@@ -164,6 +164,43 @@ def account_info(key, items):
     return L(f"{name} · {len(items)}판 · 마지막 {last}", f"{name} · {len(items)} games · last {last}")
 
 
+INDEX = pathlib.Path(os.environ["LOCALAPPDATA"]) / "SinonisReplay" / "replay_index.json"
+
+
+def load_index():
+    try:
+        return json.loads(INDEX.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_index(idx):
+    INDEX.parent.mkdir(parents=True, exist_ok=True)
+    tmp = INDEX.with_suffix(".tmp")
+    tmp.write_text(json.dumps(idx, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, INDEX)
+
+
+def replay_meta(key, replay):
+    """what the replay list filters on, from replay.details: the map, the account's own hero and win, all heroes and
+    player names (the account = the toon folder's region / toon id)"""
+    import timeline as T
+    reg, _, _, tid = key.split("/")[1].split("-") if key else ("0", "", "", "0")
+    arc = T.mpyq.MPQArchive(str(replay))
+    det = T.protocol.decode_replay_details(arc.read_file("replay.details"))
+    try:
+        v = T.protocol.decode_replay_header(arc.header["user_data_header"]["content"])["m_version"]
+        ver, build = f"{v['m_major']}.{v['m_minor']}.{v['m_revision']}.{v['m_build']}", int(v["m_baseBuild"])
+    except Exception:
+        ver, build = "", 0
+    s = lambda b: b.decode("utf-8", "replace") if isinstance(b, bytes) else str(b)
+    pl = det["m_playerList"]
+    me = next((x for x in pl if x["m_toon"]["m_id"] == int(tid) and x["m_toon"]["m_region"] == int(reg)), None)
+    return {"v": 3, "ver": ver, "build": build, "map": s(det["m_title"]), "hero": s(me["m_hero"]) if me else "", "win": (me["m_result"] == 1) if me else None,
+            "heroes": [s(x["m_hero"]) for x in pl], "names": [s(x["m_name"]) for x in pl],
+            "teams": [x["m_teamId"] for x in pl], "myteam": me["m_teamId"] if me else None}
+
+
 def kind_of(f):
     return "quick" if pathlib.Path(f).stem.endswith("(간이)") else "full"
 
@@ -247,8 +284,13 @@ class App:
         keys = [k for k, _ in self.accs]
         # the account opened last, else the one played last
         self.acc = s.get("account") if s.get("account") in keys else (keys[0] if keys else "")
+        self.idx = load_index()
+        self.q, self.f_map, self.f_hero, self.f_when = tk.StringVar(), tk.StringVar(), tk.StringVar(), tk.StringVar()
+        self.f_scope, self.f_patch = tk.StringVar(), tk.StringVar()
+        self._after = None
         self.ui()
         threading.Thread(target=self.renew, daemon=True).start()
+        threading.Thread(target=self.index_all, daemon=True).start()
 
     def renew(self):
         """after the program's code was renewed (launcher.py): the kept games' stats made again with it, and the
@@ -281,6 +323,133 @@ class App:
         if done and not self.job:
             self.say(L(f"새 계산 방식으로 지난 경기 {done}개를 다시 만들었습니다 (통계 결과 폴더)",
                        f"Remade {done} past game(s) with the new calculation (results folder)"))
+
+    def index_all(self):
+        """read every replay's details once (new / changed files only) for the filters; quietly, paused while a
+        playback runs; the list and the filter choices follow as it goes"""
+        todo = [(k, mt, p) for k, items in self.accs for mt, p in items
+                if (self.idx.get(str(p)) or {}).get("t") != mt or (self.idx.get(str(p)) or {}).get("v") != 3]
+        for n, (k, mt, p) in enumerate(todo, 1):
+            while self.job:
+                time.sleep(1)
+            try:
+                m = replay_meta(k, p)
+            except Exception:
+                m = {"v": 3, "ver": "", "build": 0, "map": "", "hero": "", "win": None, "heroes": [], "names": [], "teams": [], "myteam": None}
+            m["t"] = mt
+            self.idx[str(p)] = m
+            if n % 200 == 0 or n == len(todo):
+                try:
+                    save_index(dict(self.idx))
+                except OSError:
+                    pass
+                self.root.after(0, self.index_progress, n, len(todo))
+            if n % 25 == 0:
+                time.sleep(0.01)
+
+    def index_progress(self, n, total):
+        self.filter_choices()
+        if n == total:
+            self.fill()
+            if not self.job:
+                self.status.set(L(f"리플레이 {total}개 정보를 읽었습니다 (맵·영웅 거르기 준비됨)",
+                                  f"Read {total} replays (map / hero filters ready)"))
+        elif not self.job:
+            self.status.set(L(f"리플레이 정보 읽는 중… {n}/{total}", f"Reading replays… {n}/{total}"))
+
+    # --- the filters above the replay list: a search box, map, my hero, period
+    ALL_MAP, ALL_HERO = ("전체 맵", "All maps"), ("영웅 전체", "All heroes")
+    SCOPE = (("내가 한", "Played by me", "me"), ("우리 팀", "My team", "ally"), ("상대 팀", "Enemy team", "enemy"), ("아무나", "Anyone", "any"))
+    WHEN = (("전체 기간", "All time", 0), ("오늘", "Today", 1), ("최근 7일", "Last 7 days", 7), ("최근 30일", "Last 30 days", 30))
+
+    def filter_choices(self):
+        if not hasattr(self, "cb_map"):
+            return
+        live = [v for v in self.idx.values()]
+        maps = sorted({v["map"] for v in live if v.get("map")})
+        sc = self.scope()
+        heroes = sorted({v["hero"] for v in live if v.get("hero")} if sc == "me" else
+                        {h for v in live for h in (v.get("heroes") or []) if h})
+        self.cb_map["values"] = [L(*self.ALL_MAP)] + maps
+        self.cb_hero["values"] = [L(*self.ALL_HERO)] + heroes
+        vs, d = self.versions(), lambda t: time.strftime("%y-%m-%d", time.localtime(t))
+        self.cb_patch["values"] = [L(*self.PATCH_ALL)] +             ([f"{L(*self.PATCH_NEW)} ({vs[0][0]})"] if vs else []) + ([f"{L(*self.PATCH_PREV)} ({vs[1][0]})"] if len(vs) > 1 else []) +             [L(f"{v}  ({d(a)}~{d(b)}, {n}판)", f"{v}  ({d(a)}~{d(b)}, {n} games)") for v, a, b, n in vs]
+
+    def filtering(self):
+        return bool(self.q.get().strip()) or self.f_map.get() not in ("",) + self.ALL_MAP or \
+            self.f_hero.get() not in ("",) + self.ALL_HERO or self.days() != 0 or self.patch_of() is not None
+
+    PATCH_ALL, PATCH_NEW, PATCH_PREV = ("전체 패치", "All patches"), ("최신 패치", "Latest patch"), ("그 전 패치", "Previous patch")
+
+    def versions(self):
+        """[(version, first played, last played, games)] newest build first"""
+        got = {}
+        for k, items in self.accs:
+            for mt, p in items:
+                m = self.idx.get(str(p)) or {}
+                if m.get("ver"):
+                    g = got.setdefault(m["ver"], [m.get("build", 0), mt, mt, 0])
+                    g[1], g[2], g[3] = min(g[1], mt), max(g[2], mt), g[3] + 1
+        return [(v, a, b, n) for v, (_, a, b, n) in sorted(got.items(), key=lambda kv: (-kv[1][0], kv[0]))]
+
+    def patch_of(self):
+        """the version picked: None = all"""
+        s, vs = self.f_patch.get(), self.versions()
+        if s.startswith(self.PATCH_NEW):
+            return vs[0][0] if vs else None
+        if s.startswith(self.PATCH_PREV):
+            return vs[1][0] if len(vs) > 1 else None
+        return s.split(" ")[0] if s and not s.startswith(self.PATCH_ALL) else None
+
+    def scope(self):
+        return next((k for ko, en, k in self.SCOPE if self.f_scope.get() in (ko, en)), "me")
+
+    def hero_in(self, m, hr):
+        sc, hs, ts, mt = self.scope(), m.get("heroes") or [], m.get("teams") or [], m.get("myteam")
+        if sc == "me":
+            return m.get("hero") == hr
+        if sc == "any":
+            return hr in hs
+        return any(h == hr and i < len(ts) and mt is not None and (ts[i] == mt) == (sc == "ally") for i, h in enumerate(hs))
+
+    def days(self):
+        return next((d for ko, en, d in self.WHEN if self.f_when.get() in (ko, en)), 0)
+
+    def match(self, mt, p):
+        d = self.days()
+        if d:
+            now = time.localtime()
+            start = time.mktime((now.tm_year, now.tm_mon, now.tm_mday, 0, 0, 0, 0, 0, -1)) - (d - 1) * 86400
+            if mt < start:
+                return False
+        m = self.idx.get(str(p)) or {}
+        pv = self.patch_of()
+        if pv and m.get("ver") != pv:
+            return False
+        mp, hr = self.f_map.get(), self.f_hero.get()
+        if mp not in ("",) + self.ALL_MAP and (m.get("map") or "") != mp and not (not m and mp in p.stem):
+            return False
+        if hr not in ("",) + self.ALL_HERO and not self.hero_in(m, hr):
+            return False
+        q = self.q.get().strip().lower()
+        if q:
+            hay = " ".join([p.stem, m.get("map") or ""] + (m.get("heroes") or []) + (m.get("names") or [])).lower()
+            if not all(w in hay for w in q.split()):
+                return False
+        return True
+
+    def refilter(self, *_):
+        """typing / picking: the list again, a moment after the last key"""
+        if self._after:
+            self.root.after_cancel(self._after)
+        self._after = self.root.after(250, self.fill)
+
+    def clear_filters(self):
+        self.q.set("")
+        self.f_map.set(L(*self.ALL_MAP))
+        self.f_hero.set(L(*self.ALL_HERO))
+        self.f_when.set(L(*self.WHEN[0][:2]))
+        self.f_patch.set(L(*self.PATCH_ALL))
 
     def ui(self):
         """the window's widgets, in the current language (built again on a language switch)"""
@@ -319,6 +488,34 @@ class App:
         lh.pack(fill="x")
         ttk.Label(lh, text=L("리플레이 (계정별 폴더)", "Replays (a folder per account)"), font=("", 10, "bold")).pack(side="left")
         ttk.Button(lh, text=L("계정 이름 바꾸기 (F2)", "Rename account (F2)"), width=20, command=self.rename).pack(side="right")
+        fb = ttk.Frame(lf)
+        fb.pack(fill="x", pady=(4, 4))
+        ttk.Label(fb, text=L("검색", "Search")).pack(side="left")
+        se = ttk.Entry(fb, textvariable=self.q, width=18)
+        se.pack(side="left", padx=(4, 8))
+        self.cb_map = ttk.Combobox(fb, textvariable=self.f_map, state="readonly", width=16)
+        self.cb_map.pack(side="left", padx=(0, 4))
+        ttk.Combobox(fb, textvariable=self.f_scope, state="readonly", width=8,
+                     values=[L(ko, en) for ko, en, _ in self.SCOPE]).pack(side="left")
+        self.cb_hero = ttk.Combobox(fb, textvariable=self.f_hero, state="readonly", width=12)
+        self.cb_hero.pack(side="left", padx=(0, 4))
+        cw = ttk.Combobox(fb, textvariable=self.f_when, state="readonly", width=10, values=[L(ko, en) for ko, en, _ in self.WHEN])
+        cw.pack(side="left", padx=(0, 4))
+        self.cb_patch = ttk.Combobox(fb, textvariable=self.f_patch, state="readonly", width=16)
+        self.cb_patch.pack(side="left", padx=(0, 4))
+        ttk.Button(fb, text=L("지우기", "Clear"), width=6, command=self.clear_filters).pack(side="left")
+        for v, alls in ((self.f_map, self.ALL_MAP), (self.f_hero, self.ALL_HERO), (self.f_when, self.WHEN[0][:2]), (self.f_scope, self.SCOPE[0][:2]), (self.f_patch, self.PATCH_ALL)):
+            if v.get() in ("",) + tuple(alls):
+                v.set(L(*alls))
+        self.filter_choices()
+        self.f_scope.trace_add("write", lambda *_: self.filter_choices())
+        for v in (self.q, self.f_map, self.f_hero, self.f_when, self.f_scope, self.f_patch):
+            for tr_ in v.trace_info():
+                v.trace_remove(*tr_)
+            v.trace_add("write", self.refilter)
+        se.bind("<Escape>", lambda e: self.clear_filters())
+        ttk.Label(lf, foreground="#777", text=L("검색: 리플레이 이름·맵·영웅·선수 이름 (띄어 쓰면 모두 맞는 것)  ·  영웅: 내가 한 / 우리 팀 / 상대 팀 / 아무나",
+                                               "Search: replay name, map, hero, player name (words: all must match)  ·  Hero: played by me / my team / enemy team / anyone")).pack(anchor="w")
         self.tree = ttk.Treeview(lf, columns=("info",), selectmode="browse")
         self.tree.heading("#0", text=L("계정 / 리플레이", "Account / replay"), anchor="w")
         self.tree.heading("info", text=L("정보 · 결과", "Info · result"), anchor="w")
@@ -444,22 +641,41 @@ class App:
                 m, tg = self.mark(p)
                 t.insert("picked", "end", iid=f"picked/{i}", text=p.stem, values=(m,), tags=tg)
                 self.paths[f"picked/{i}"] = p
+        flt = self.filtering()
+        shown = 0
         for k, items in sorted(self.accs, key=lambda kv: self.nums.get(kv[0], 999)):
+            if flt:
+                hit = [(mt, p) for mt, p in items if self.match(mt, p)]
+                if not hit:
+                    continue
+                shown += len(hit)
+                t.insert("", "end", iid=k, text=account_title(k, self.nums.get(k, 0)), open=True, tags=("acc",),
+                         values=(L(f"{len(hit)}판 맞음 · ", f"{len(hit)} match · ") + account_info(k, items),))
+                self.list_replays(k)
+                continue
             t.insert("", "end", iid=k, text=account_title(k, self.nums.get(k, 0)), values=(account_info(k, items),), tags=("acc",))
             t.insert(k, "end", iid=k + "/…", text="…")           # a placeholder: replays are listed when opened
         if not self.accs:
             t.insert("", "end", text=L("(리플레이가 없습니다)", "(no replays)"))
-        if self.acc in dict(self.accs):
+        elif flt and not shown:
+            t.insert("", "end", text=L("(맞는 리플레이가 없습니다)", "(no replay matches)"))
+        if flt:
+            if not self.job:
+                self.status.set(L(f"거른 결과: {shown}판", f"Filtered: {shown} games"))
+        elif not self.job and self.status.get().startswith(("거른 결과", "Filtered")):
+            self.status.set(L("대기 중", "Ready"))
+        if not flt and self.acc in dict(self.accs):
             t.item(self.acc, open=True)
             self.list_replays(self.acc)
         want = next((i for i, p in self.paths.items() if p == keep), None)
-        if not want and self.acc in dict(self.accs):
+        if not want and self.acc in dict(self.accs) and t.exists(self.acc):
             want = next((i for i in t.get_children(self.acc) if i in self.paths), None)
         if want:
             t.selection_set(want)
             t.focus(want)
             t.see(want)
-            t.see(self.acc)               # its account folder in sight too
+            if t.exists(self.acc):
+                t.see(self.acc)           # its account folder in sight too
 
     def list_replays(self, k):
         if k in self.filled:
@@ -467,10 +683,18 @@ class App:
         self.filled.add(k)
         t = self.tree
         t.delete(*t.get_children(k))
+        flt = self.filtering()
         for i, (mt, p) in enumerate(dict(self.accs)[k]):
+            if flt and not self.match(mt, p):
+                continue
             m, tg = self.mark(p)
             iid = f"{k}/{i}"
-            t.insert(k, "end", iid=iid, text=f"{time.strftime('%m-%d %H:%M', time.localtime(mt))}   {p.stem}", values=(m,), tags=tg)
+            md = self.idx.get(str(p)) or {}
+            wl = (L("승", "W") if md.get("win") else L("패", "L")) if md.get("win") is not None else ""
+            me = f"{md['hero']} {wl}".strip() if md.get("hero") else ""
+            ver = ".".join((md.get("ver") or "").split(".")[:3])
+            t.insert(k, "end", iid=iid, text=f"{time.strftime('%m-%d %H:%M', time.localtime(mt))}   {('[' + me + ']   ') if me else ''}{p.stem}",
+                     values=((f"{ver}  " if ver else "") + m,), tags=tg)
             self.paths[iid] = p
 
     def opened(self):
@@ -532,6 +756,9 @@ class App:
         """after a result was written: the marks on the left and the list on the right"""
         for iid, p in self.paths.items():
             m, tg = self.mark(p)
+            if self.tree.parent(iid) != "picked":
+                ver = ".".join(((self.idx.get(str(p)) or {}).get("ver") or "").split(".")[:3])
+                m = (f"{ver}  " if ver else "") + m
             self.tree.item(iid, values=(m,), tags=tg)
         self.fill_results()
 
