@@ -2,8 +2,8 @@
 #   1) 원본은 그대로 두고 통계용 사본(full: 모든 유닛이 피해 기록을, 영웅은 치유 기록도 끝까지 남김)을 만들고
 #   2) 실행 중인 게임에서 그 사본을 열고 (배속은 게임에서 직접)
 #   3) 재생하는 동안 게임이 10초마다 쓰는 저장 지점(TempKeyFrameP1)을 모두 읽어 기록을 합치고
-#   4) 끝까지 재생되면 경기 파일(<리플레이>.hsd, hsd.py)을 만들고, 보기 사이트(hotscrap.com/donut)와 그 파일을
-#      선택한 탐색기를 엽니다(파일을 사이트에 끌어다 놓으면 됨).
+#   4) 끝까지 재생되면 경기 파일(<리플레이>.hsd, hsd.py)을 만들고 보기 화면에 엽니다(hotscrap.com/donut 이 이 프로그램의
+#      로컬 서버에서 파일을 읽음, 사이트가 안 되면 프로그램 안의 같은 보기 화면).
 # 게임 자료: 개발 PC 는 추출 원본, 배포판은 packs/<빌드>.pack.gz (gamedata.py). 새 패치는 묶음이 있어야 함.
 # 개발 PC 에서만: 패치가 바뀌어 효과 번호표가 없으면 [번호표 만들기] (allfx 사본을 1분쯤 재생).
 #   pythonw donut_app.py
@@ -298,12 +298,12 @@ class App:
         ttk.Button(head, text="언어 / Language", command=self.change_lang).pack(side="right", anchor="n")
         ttk.Label(head, wraplength=960, text=L(
             "히오스를 켜고 로그인한 상태에서 리플레이를 고르고 [통계 만들기]를 누르세요. 게임에서 통계용 사본이 열리면 "
-            "배속(x8)을 올리고 끝까지 재생하면 됩니다. 끝나면 보기 사이트와 결과 파일을 고른 탐색기가 열립니다(파일을 사이트에 끌어다 놓기). "
+            "배속(x8)을 올리고 끝까지 재생하면 됩니다. 끝나면 결과가 보기 화면(hotscrap.com, 안 되면 내부 화면)에 바로 열립니다. "
             "원본은 건드리지 않습니다." + chr(10) +
             "[간이 통계]는 게임 없이 리플레이 파일만 읽어 몇 초 만에 점수·레벨·특성·킬/죽음을 보여 줍니다(기술별 나눔 없음).",
             "With Heroes of the Storm running and logged in, pick a replay and press [Make stats]. When the game opens the "
-            "stats copy, speed it up (x8) and play it to the end; the viewer site and Explorer with the result file open "
-            "(drop the file on the site). The original replay is "
+            "stats copy, speed it up (x8) and play it to the end; the result opens in the viewer (hotscrap.com, else the "
+            "built-in one). The original replay is "
             "not touched." + chr(10) +
             "[Quick stats] reads the replay file alone, without the game, in seconds: scores, levels, talents, kills / deaths "
             "(no split by skill).")).pack(side="left", anchor="w")
@@ -564,22 +564,44 @@ class App:
             self.status.set(L("이 경기는 아직 결과가 없습니다 — [통계 만들기] 또는 [간이 통계]를 먼저 하세요",
                               "No result for this game yet — use [Make stats] or [Quick stats] first"))
 
+    SITE = "https://hotscrap.com/donut/"
+
+    def site_ok(self):
+        """the site is reachable and its viewer can take a file from this program (?src=); asked once per run"""
+        if getattr(self, "_site", None) is None:
+            try:
+                import urllib.request
+                req = urllib.request.Request(self.SITE, headers={"User-Agent": "HotSDonut"})
+                with urllib.request.urlopen(req, timeout=4) as r:
+                    self._site = b'q.get("src")' in r.read()
+            except Exception:
+                self._site = False
+        return self._site
+
     def show(self, hsd_file):
-        """open the viewer (local server on 127.0.0.1) at one game, or at the list of past games"""
+        """open a game: on the site (hotscrap.com/donut, it reads the file from this program's local server) when it
+        is reachable, else in the program's own copy of the viewer (local server on 127.0.0.1); None = the list of past
+        games (local)"""
         import hsd
         if not self.server:
             self.server = hsd.serve(OUT_DIR)
-        url = self.server + f"?lang={LANG}" + (f"&f=files/{urllib.parse.quote(hsd_file.name)}" if hsd_file else "")
-        webbrowser.open(url)
+        local = self.server + f"?lang={LANG}" + (f"&f=files/{urllib.parse.quote(hsd_file.name)}" if hsd_file else "")
+        if not hsd_file:
+            return webbrowser.open(local)
+
+        def go():
+            if self.site_ok():
+                src = self.server + "files/" + urllib.parse.quote(hsd_file.name)
+                webbrowser.open(self.SITE + f"?lang={LANG}&src=" + urllib.parse.quote(src, safe=""))
+            else:
+                webbrowser.open(local)
+                self.say(L(f"사이트에 연결되지 않아 내부 보기 화면으로 엽니다: {hsd_file.name}",
+                           f"The site is not reachable: opening in the built-in viewer: {hsd_file.name}"))
+        threading.Thread(target=go, daemon=True).start()
 
     def reveal(self, f):
-        """a finished game: the viewer site, and the file selected in Explorer to drop on it"""
-        webbrowser.open("https://hotscrap.com/donut/")
-        try:
-            import subprocess
-            subprocess.Popen(["explorer", "/select,", str(f)])
-        except Exception:
-            pass
+        """a finished game: opened at once (the site, else the built-in viewer)"""
+        self.show(f)
 
     def pick(self):
         acc = documents() / "Heroes of the Storm" / "Accounts"
@@ -631,8 +653,8 @@ class App:
             except Exception as e:
                 self.say(L("간이 통계 실패: ", "Quick stats failed: ") + f"{type(e).__name__}: {e}")
                 return
-            self.say(L(f"간이 통계 완료: {out.name} — 열린 사이트에 이 파일을 끌어다 놓거나 [경기 파일 열기]로 여세요. 자세한 통계는 [통계 만들기]로 재생",
-                       f"Quick stats done: {out.name} — drop this file on the site that opened or press [Open game file] there. For detailed stats play it through with [Make stats]"))
+            self.say(L(f"간이 통계 완료: {out.name} — 보기 화면에 열었습니다. 자세한 통계는 [통계 만들기]로 재생",
+                       f"Quick stats done: {out.name} — opened in the viewer. For detailed stats play it through with [Make stats]"))
             self.root.after(0, self.refresh)
             self.root.after(0, self.reveal, out)
         threading.Thread(target=run, daemon=True).start()
@@ -713,10 +735,10 @@ class App:
                 import hsd
                 self.say(L("결과를 계산하는 중…", "Computing the result…"))
                 f = hsd.save(session, job["meta"], OUT_DIR)
-                self.say(L(f"완료: {f.name} ({f.stat().st_size // 1024} KB) — 리플레이는 닫아도 됩니다. 열린 사이트(hotscrap.com/donut)에 "
-                           f"이 파일을 끌어다 놓거나 [경기 파일 열기]로 여세요 (파일은 탐색기에 선택해 둠)",
-                           f"Done: {f.name} ({f.stat().st_size // 1024} KB) — you can close the replay. Drop this file on the site "
-                           f"that opened (hotscrap.com/donut) or press [Open game file] there (the file is selected in Explorer)"))
+                self.say(L(f"완료: {f.name} ({f.stat().st_size // 1024} KB) — 리플레이는 닫아도 됩니다. 보기 화면에 열었습니다 "
+                           f"(오른쪽 결과 목록에서 언제든 다시 열기)",
+                           f"Done: {f.name} ({f.stat().st_size // 1024} KB) — you can close the replay. It is open in the viewer "
+                           f"(open it again any time from the results list on the right)"))
                 self.root.after(0, self.refresh)
                 self.root.after(0, self.reveal, f)
             self.progress(100)

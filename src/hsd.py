@@ -232,7 +232,8 @@ function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일�
  document.querySelector(".wrap").before(em);
  if(!D)document.querySelector(".wrap").style.display="none";
  loaderLang();
- const fi=document.getElementById("fileIn");if(!matchMedia("(pointer:coarse)").matches)fi.accept=".hsd";   // phones grey out an unknown extensiondocument.getElementById("pick").onclick=()=>fi.click();fi.onchange=()=>fi.files[0]&&openFile(fi.files[0]);
+ const fi=document.getElementById("fileIn");if(!matchMedia("(pointer:coarse)").matches)fi.accept=".hsd";   // phones grey out an unknown extension
+ document.getElementById("pick").onclick=()=>fi.click();fi.onchange=()=>fi.files[0]&&openFile(fi.files[0]);
  addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("drag")});
  addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("drag")});
  addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("drag");const f=e.dataTransfer.files[0];if(f)openFile(f)});
@@ -242,6 +243,12 @@ function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일�
   s.innerHTML='<option value="">'+tr("내 경기 목록…","My games…")+'</option>'+L.map(x=>`<option value="${encodeURIComponent(x.name)}">${x.date}  ${x.name.replace(/\.hsd$/,"")}</option>`).join("");
   s.onchange=()=>{if(s.value)openUrl("files/"+s.value)}}).catch(()=>{});
  if(q.get("f"))openUrl(q.get("f"));
+ // the program opens a result on the site: ?src = its own local server (127.0.0.1, this PC only). If the browser
+ // won't let the site read it (blocked / not allowed), the same file opens in the program's local copy of this page.
+ const src=q.get("src")||"",m=src.match(/^http:\/\/127\.0\.0\.1:(\d{2,5})\/files\/([^\/?#]+\.hsd)$/);
+ if(window.DONUT_SITE&&m){const local=`http://127.0.0.1:${m[1]}/?lang=${LANG}&f=files/${m[2]}`,ac=new AbortController(),t=setTimeout(()=>ac.abort(),30000);
+  fetch(src,{signal:ac.signal}).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(b=>{clearTimeout(t);history.replaceState(null,"",location.pathname);return openBytes(b)})
+   .catch(()=>location.replace(local))}
 })();
 </script>"""
 
@@ -285,8 +292,25 @@ class _Handler(SimpleHTTPRequestHandler):
                 return self._send(f.read_bytes(), "application/octet-stream")
         self.send_error(404)
 
+    SITES = ("https://hotscrap.com", "http://localhost:8801")
+
+    def _cors(self):
+        o = self.headers.get("Origin")
+        if o in self.SITES:
+            self.send_header("Access-Control-Allow-Origin", o)
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Vary", "Origin")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._cors()
+        self.send_header("Access-Control-Allow-Methods", "GET")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _send(self, body, ctype):
         self.send_response(200)
+        self._cors()
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
