@@ -701,7 +701,7 @@ function stair(){if(typeof hideTip==="function")hideTip();
   :D.teams.map((t,k)=>({hs:D.heroes.map((h,i)=>h.team===k?i:-1).filter(i=>i>=0),n:TN(k),c:css(k?"--redline":"--blueline"),v:TT.map((_,x)=>D.heroes.reduce((s,h,i)=>s+(h.team===k?CU[i][x]:0),0)),w:4}));
  if(cur.gbt!==0&&cur.gbt!==1)cur.gbt=ids.length&&ids.every(i=>D.heroes[i].team===1)?1:0;
  const bt=cur.gbt,at=D.teams[bt].at,top=Math.max(1,...Object.keys(at).map(Number)),lvT=L=>L<=1?0:at[L]??E,lvEnd=L=>L>=top?E:at[L+1]??E;
- const W=Math.max(260,Math.min(1200,(sb.clientWidth||620)-26)),HH=270,Lp=W<480?46:58,Rr=ser.length<=4?(W<480?58:96):14,Tp=22,Bt=24,my=Math.max(1,...ser.flatMap(s=>s.v));
+ const W=Math.max(260,Math.min(1200,(sb.clientWidth||620)-26)),HH=270,Lp=W<480?46:58,Rr=ser.length<=4?(W<480?58:96):14,Tp=22,Bt=24,my0=Math.max(1,...ser.flatMap(s=>s.v)),ystep=(()=>{const raw=my0/4;if(cur.sc===11)return [5,10,15,30,60,120,300,600,900].find(s=>s>=raw)||Math.ceil(raw/600)*600;const e=10**Math.floor(Math.log10(raw)),f=raw/e;return Math.max(1,(f<=1?1:f<=2?2:f<=5?5:10)*e)})(),my=Math.ceil(my0/ystep-1e-9)*ystep;
  const X=tm=>Lp+(W-Lp-Rr)*tm/E,Y=v=>Tp+(HH-Tp-Bt)*(1-v/my);
  const smooth=pts=>{const n=pts.length;if(!n)return "";if(n===1)return `M${pts[0][0]},${pts[0][1]}`;const dx=[],m=[],tg=[];
   for(let i=0;i<n-1;i++){dx.push(pts[i+1][0]-pts[i][0]);m.push((pts[i+1][1]-pts[i][1])/(dx[i]||1))}
@@ -714,7 +714,7 @@ function stair(){if(typeof hideTip==="function")hideTip();
   g+=`<rect class="lvb" data-l="${L}" x="${x0}" y="${Tp}" width="${Math.max(1,x1-x0)}" height="${HH-Tp-Bt}" style="fill:${on?"var(--hi3)":L%2?"var(--w06)":"transparent"}" ${on?'stroke="var(--hi)" stroke-width="1"':""}/>`;
   if(TIERS.includes(L))g+=`<line x1="${x0}" x2="${x0}" y1="${Tp-6}" y2="${HH-Bt}" stroke="${css(bt?"--redline":"--blueline")}" stroke-width="1" opacity=".6"/><text x="${x0+3}" y="${Tp-8}" style="fill:${css(bt?"--redline":"--blueline")}">${L}</text>`;
   else g+=`<line x1="${x0}" x2="${x0}" y1="${Tp-3}" y2="${Tp}" stroke="${css(bt?"--redline":"--blueline")}" opacity=".7"/>`}
- for(let k=0;k<=4;k++){const v=my*k/4,y=Y(v);g+=`<line x1="${Lp}" x2="${W-Rr}" y1="${y}" y2="${y}" stroke="${css("--grid")}" stroke-width="${k?0.5:1}" pointer-events="none"/><text x="${Lp-6}" y="${y+4}" text-anchor="end">${sfmt(v)}</text>`}
+ for(let k=0,K=Math.round(my/ystep);k<=K;k++){const v=k*ystep,y=Y(v);g+=`<line x1="${Lp}" x2="${W-Rr}" y1="${y}" y2="${y}" stroke="${css("--grid")}" stroke-width="${k?0.5:1}" pointer-events="none"/><text x="${Lp-6}" y="${y+4}" text-anchor="end">${sfmt(v)}</text>`}
  for(let m=0;m*60<=E;m+=5)g+=`<text x="${X(m*60)}" y="${HH-6}" text-anchor="middle">${m}${tr("분","m")}</text>`;
  ser.forEach(s=>{const pts=s.v.map((v,k)=>[X(TT[k]),Y(v)]);g+=`<path d="${smooth(pts)}" fill="none" stroke="${s.c}" stroke-width="${s.w}" stroke-linejoin="round" pointer-events="none" ${s.d?`stroke-dasharray="${s.d}"`:""}/>`;
   const e=pts[pts.length-1];g+=`<circle cx="${e[0]}" cy="${e[1]}" r="${s.w>3?4.5:3.5}" fill="${s.c}"/>`});
