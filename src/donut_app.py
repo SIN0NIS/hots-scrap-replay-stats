@@ -114,23 +114,29 @@ def accounts():
 
 
 def account_name(key, replay):
-    """the player's name in his own replay (the toon folder's number is his toon id); kept in the settings"""
-    names = settings().get("acc_names", {})
+    """the player's BattleTag (name#1234) from his own replay: his name in replay.details (the toon folder's number is
+    his toon id), the #number from the lobby file (replay.server.battlelobby keeps "name#1234"); kept in the settings"""
+    names = settings().get("acc_tags", {})
     if key in names:
         return names[key]
     name = ""
     try:
-        import timeline as T
+        import re, timeline as T
         reg, _, _, tid = key.split("/")[1].split("-")
-        det = T.protocol.decode_replay_details(T.mpyq.MPQArchive(str(replay)).read_file("replay.details"))
-        for pl in det["m_playerList"]:
-            if pl["m_toon"]["m_id"] == int(tid) and pl["m_toon"]["m_region"] == int(reg):
-                name = pl["m_name"].decode("utf-8", "replace")
+        arc = T.mpyq.MPQArchive(str(replay))
+        det = T.protocol.decode_replay_details(arc.read_file("replay.details"))
+        nm = next((pl["m_name"] for pl in det["m_playerList"]
+                   if pl["m_toon"]["m_id"] == int(tid) and pl["m_toon"]["m_region"] == int(reg)), b"")
+        if nm:
+            name = nm.decode("utf-8", "replace")
+            tags = re.findall(re.escape(nm) + rb"#(\d{3,6})", arc.read_file("replay.server.battlelobby") or b"")
+            if tags:
+                name += "#" + max(set(tags), key=tags.count).decode()
     except Exception:
         pass
     if name:
         names[key] = name
-        save_settings(acc_names=names)
+        save_settings(acc_tags=names)
     return name
 
 
@@ -316,8 +322,8 @@ class App:
         self.tree = ttk.Treeview(lf, columns=("info",), selectmode="browse")
         self.tree.heading("#0", text=L("계정 / 리플레이", "Account / replay"), anchor="w")
         self.tree.heading("info", text=L("정보 · 결과", "Info · result"), anchor="w")
-        self.tree.column("#0", width=380, stretch=True)
-        self.tree.column("info", width=210, stretch=False)
+        self.tree.column("#0", width=330, stretch=True)
+        self.tree.column("info", width=290, stretch=False)
         self.tree.tag_configure("acc", font=("", 9, "bold"))
         self.tree.tag_configure("full", foreground="#1a7f37")
         self.tree.tag_configure("quick", foreground="#8a6d00")
