@@ -198,7 +198,12 @@ def replay_meta(key, replay):
     s = lambda b: b.decode("utf-8", "replace") if isinstance(b, bytes) else str(b)
     pl = det["m_playerList"]
     me = next((x for x in pl if x["m_toon"]["m_id"] == int(tid) and x["m_toon"]["m_region"] == int(reg)), None)
-    return {"v": 3, "ver": ver, "build": build, "map": s(det["m_title"]), "hero": s(me["m_hero"]) if me else "", "win": (me["m_result"] == 1) if me else None,
+    try:      # the game mode (50101 ARAM, 50031 brawl, None custom / try mode, 50001 quick match, 50091 storm league…)
+        ini = T.protocol.decode_replay_initdata(arc.read_file("replay.initData"))
+        amm = ini["m_syncLobbyState"]["m_gameDescription"]["m_gameOptions"].get("m_ammId")
+    except Exception:
+        amm = None
+    return {"v": 4, "amm": amm, "ver": ver, "build": build, "map": s(det["m_title"]), "hero": s(me["m_hero"]) if me else "", "win": (me["m_result"] == 1) if me else None,
             "heroes": [s(x["m_hero"]) for x in pl], "names": [s(x["m_name"]) for x in pl],
             "teams": [x["m_teamId"] for x in pl], "myteam": me["m_teamId"] if me else None}
 
@@ -302,7 +307,7 @@ class App:
         self.acc = s.get("account") if s.get("account") in keys else (keys[0] if keys else "")
         self.idx = load_index()
         self.q, self.f_map, self.f_hero, self.f_when = tk.StringVar(), tk.StringVar(), tk.StringVar(), tk.StringVar()
-        self.f_scope, self.f_patch = tk.StringVar(), tk.StringVar()
+        self.f_scope, self.f_patch, self.f_kind = tk.StringVar(), tk.StringVar(), tk.StringVar()
         self._after = None
         self.ui()
         threading.Thread(target=self.renew, daemon=True).start()
@@ -344,14 +349,14 @@ class App:
         """read every replay's details once (new / changed files only) for the filters; quietly, paused while a
         playback runs; the list and the filter choices follow as it goes"""
         todo = [(k, mt, p) for k, items in self.accs for mt, p in items
-                if (self.idx.get(str(p)) or {}).get("t") != mt or (self.idx.get(str(p)) or {}).get("v") != 3]
+                if (self.idx.get(str(p)) or {}).get("t") != mt or (self.idx.get(str(p)) or {}).get("v") != 4]
         for n, (k, mt, p) in enumerate(todo, 1):
             while self.job:
                 time.sleep(1)
             try:
                 m = replay_meta(k, p)
             except Exception:
-                m = {"v": 3, "ver": "", "build": 0, "map": "", "hero": "", "win": None, "heroes": [], "names": [], "teams": [], "myteam": None}
+                m = {"v": 4, "amm": None, "ver": "", "build": 0, "map": "", "hero": "", "win": None, "heroes": [], "names": [], "teams": [], "myteam": None}
             m["t"] = mt
             self.idx[str(p)] = m
             if n % 200 == 0 or n == len(todo):
@@ -375,14 +380,28 @@ class App:
 
     # --- the filters above the replay list: a search box, map, my hero, period
     ALL_MAP, ALL_HERO = ("전체 맵", "All maps"), ("영웅 전체", "All heroes")
+    # the kind of battleground: normal ones take [Make stats]; ARAM / brawl / custom / try mode only quick stats
+    KIND = (("모든 전장", "All modes", ""), ("일반 전장", "Normal maps", "normal"), ("칼바람 (무작위)", "ARAM", "aram"),
+            ("기타 (난투·연습 등)", "Other (brawl, custom, try)", "other"))
     SCOPE = (("내가 한", "Played by me", "me"), ("우리 팀", "My team", "ally"), ("상대 팀", "Enemy team", "enemy"), ("아무나", "Anyone", "any"))
     WHEN = (("전체 기간", "All time", 0), ("오늘", "Today", 1), ("최근 7일", "Last 7 days", 7), ("최근 30일", "Last 30 days", 30))
+
+    @staticmethod
+    def kind_of_meta(m):
+        if not m or m.get("v", 0) < 4:
+            return ""                     # not read yet
+        a = m.get("amm")
+        return "aram" if a == 50101 else "other" if a in (None, 50031) else "normal"
+
+    def kind(self):
+        return next((k for ko, en, k in self.KIND if self.f_kind.get() in (ko, en)), "")
 
     def filter_choices(self):
         if not hasattr(self, "cb_map"):
             return
         live = [v for v in self.idx.values()]
-        maps = sorted({v["map"] for v in live if v.get("map")})
+        kd = self.kind()
+        maps = sorted({v["map"] for v in live if v.get("map") and (not kd or self.kind_of_meta(v) == kd)})
         sc = self.scope()
         heroes = sorted({v["hero"] for v in live if v.get("hero")} if sc == "me" else
                         {h for v in live for h in (v.get("heroes") or []) if h})
@@ -392,7 +411,7 @@ class App:
         self.cb_patch["values"] = [L(*self.PATCH_ALL)] +             ([f"{L(*self.PATCH_NEW)} ({vs[0][0]})"] if vs else []) + ([f"{L(*self.PATCH_PREV)} ({vs[1][0]})"] if len(vs) > 1 else []) +             [L(f"{v}  ({d(a)}~{d(b)}, {n}판)", f"{v}  ({d(a)}~{d(b)}, {n} games)") for v, a, b, n in vs]
 
     def filtering(self):
-        return bool(self.q.get().strip()) or self.f_map.get() not in ("",) + self.ALL_MAP or \
+        return bool(self.q.get().strip()) or self.f_map.get() not in ("",) + self.ALL_MAP or bool(self.kind()) or \
             self.f_hero.get() not in ("",) + self.ALL_HERO or self.days() != 0 or self.patch_of() is not None
 
     PATCH_ALL, PATCH_NEW, PATCH_PREV = ("전체 패치", "All patches"), ("최신 패치", "Latest patch"), ("그 전 패치", "Previous patch")
@@ -442,6 +461,9 @@ class App:
         pv = self.patch_of()
         if pv and m.get("ver") != pv:
             return False
+        kd = self.kind()
+        if kd and self.kind_of_meta(m) != kd:
+            return False
         mp, hr = self.f_map.get(), self.f_hero.get()
         if mp not in ("",) + self.ALL_MAP and (m.get("map") or "") != mp and not (not m and mp in p.stem):
             return False
@@ -454,6 +476,12 @@ class App:
                 return False
         return True
 
+    def kind_changed(self):
+        """the map list shows only that kind's maps; a picked map of another kind is let go"""
+        self.filter_choices()
+        if self.f_map.get() not in tuple(self.cb_map["values"]):
+            self.f_map.set(L(*self.ALL_MAP))
+
     def refilter(self, *_):
         """typing / picking: the list again, a moment after the last key"""
         if self._after:
@@ -462,6 +490,7 @@ class App:
 
     def clear_filters(self):
         self.q.set("")
+        self.f_kind.set(L(*self.KIND[0][:2]))
         self.f_map.set(L(*self.ALL_MAP))
         self.f_hero.set(L(*self.ALL_HERO))
         self.f_when.set(L(*self.WHEN[0][:2]))
@@ -509,7 +538,9 @@ class App:
         ttk.Label(fb, text=L("검색", "Search")).pack(side="left")
         se = ttk.Entry(fb, textvariable=self.q, width=18)
         se.pack(side="left", padx=(4, 8))
-        self.cb_map = ttk.Combobox(fb, textvariable=self.f_map, state="readonly", width=16)
+        ttk.Combobox(fb, textvariable=self.f_kind, state="readonly", width=14,
+                     values=[L(ko, en) for ko, en, _ in self.KIND]).pack(side="left", padx=(0, 4))
+        self.cb_map = ttk.Combobox(fb, textvariable=self.f_map, state="readonly", width=14)
         self.cb_map.pack(side="left", padx=(0, 4))
         ttk.Combobox(fb, textvariable=self.f_scope, state="readonly", width=8,
                      values=[L(ko, en) for ko, en, _ in self.SCOPE]).pack(side="left")
@@ -520,15 +551,17 @@ class App:
         self.cb_patch = ttk.Combobox(fb, textvariable=self.f_patch, state="readonly", width=16)
         self.cb_patch.pack(side="left", padx=(0, 4))
         ttk.Button(fb, text=L("지우기", "Clear"), width=6, command=self.clear_filters).pack(side="left")
-        for v, alls in ((self.f_map, self.ALL_MAP), (self.f_hero, self.ALL_HERO), (self.f_when, self.WHEN[0][:2]), (self.f_scope, self.SCOPE[0][:2]), (self.f_patch, self.PATCH_ALL)):
+        for v, alls in ((self.f_kind, self.KIND[0][:2]), (self.f_map, self.ALL_MAP), (self.f_hero, self.ALL_HERO), (self.f_when, self.WHEN[0][:2]), (self.f_scope, self.SCOPE[0][:2]), (self.f_patch, self.PATCH_ALL)):
             if v.get() in ("",) + tuple(alls):
                 v.set(L(*alls))
         self.filter_choices()
         self.f_scope.trace_add("write", lambda *_: self.filter_choices())
-        for v in (self.q, self.f_map, self.f_hero, self.f_when, self.f_scope, self.f_patch):
+        for v in (self.q, self.f_kind, self.f_map, self.f_hero, self.f_when, self.f_scope, self.f_patch):
             for tr_ in v.trace_info():
                 v.trace_remove(*tr_)
             v.trace_add("write", self.refilter)
+        self.f_scope.trace_add("write", lambda *_: self.filter_choices())
+        self.f_kind.trace_add("write", lambda *_: self.kind_changed())
         se.bind("<Escape>", lambda e: self.clear_filters())
         ttk.Label(lf, foreground="#777", text=L("검색: 리플레이 이름·맵·영웅·선수 이름 (띄어 쓰면 모두 맞는 것)  ·  영웅: 내가 한 / 우리 팀 / 상대 팀 / 아무나",
                                                "Search: replay name, map, hero, player name (words: all must match)  ·  Hero: played by me / my team / enemy team / anyone")).pack(anchor="w")
