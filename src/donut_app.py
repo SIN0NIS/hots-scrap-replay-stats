@@ -215,16 +215,20 @@ README_FIX = {
                    "- [통계 만들기]는 일반 전장과 무작위 경기를 지원합니다. 난투 리플레이는 간이 통계만 됩니다.\n"
                    "- 통계에는 오차가 있을 수 있습니다. 결과 페이지 맨 위에 경기마다 신뢰도(영웅 피해·받은 피해를 리플레이에 저장된\n"
                    "  점수와 비교한 일치도)가 나옵니다. ⚠(다르게 재생됨) 경기는 재생된 경기 기준 값이라 실제와 다를 수 있습니다.\n"
-                   "  무작위 경기는 미니언·건물 피해를 기술별로 나누지 않습니다.\n"
                    "- 무작위 경기는 고친 맵을 Battle.net 캐시 폴더에 새 파일로 잠깐 넣었다가 결과가 나오면 지웁니다(원래 파일은 그대로)."),
     "README (English).txt": ("- ARAM / brawl replays: quick stats only.",
                              "- [Make stats] supports normal maps and random-hero (ARAM) games; brawl replays get quick stats only.\n"
                              "- The stats can be off a little. The top of each result shows its reliability (hero damage and damage\n"
                              "  taken vs the scores saved in the replay). A ⚠ (played differently) game shows the replayed game,\n"
-                             "  which may differ from the real one. Random-hero games don't split minion / structure damage by skill.\n"
+                             "  which may differ from the real one.\n"
                              "- For a random-hero game the edited map goes into the Battle.net cache folder as a new file for a while\n"
                              "  and is removed once the result is made (the original files stay as they are)."),
 }
+
+
+# code 202612061141 wrote that random-hero games don't split siege by skill: they do since 14 (walls / gates only left out)
+README_DROP = {"읽어보기.txt": "  무작위 경기는 미니언·건물 피해를 기술별로 나누지 않습니다.",
+               "README (English).txt": " Random-hero games don't split minion / structure damage by skill."}
 
 
 def readme_fix():
@@ -232,9 +236,12 @@ def readme_fix():
         f = APP_DIR / name
         try:
             t = f.read_bytes().decode("utf-8-sig")
-            if old in t:
-                nl = "\r\n" if "\r\n" in t else "\n"
-                f.write_bytes(t.replace(old, new.replace("\n", nl)).encode("utf-8-sig"))
+            nl = "\r\n" if "\r\n" in t else "\n"
+            u = t.replace(old, new.replace("\n", nl))
+            drop = README_DROP[name]
+            u = u.replace(nl + drop + nl, nl) if name == "읽어보기.txt" else u.replace(drop, "")
+            if u != t:
+                f.write_bytes(u.encode("utf-8-sig"))
         except OSError:
             pass
 

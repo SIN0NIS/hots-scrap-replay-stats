@@ -57,7 +57,7 @@ README = """리플레이 세부 통계 (HotSDonut)
   exe 옆 packs 폴더에 넣어도 됩니다.
 - [통계 만들기]는 일반 전장과 무작위 경기를 지원합니다. 난투 리플레이는 간이 통계만 됩니다.
 - 통계에는 오차가 있을 수 있습니다. 결과 페이지 맨 위 판정이 ✔ 인 경기는 영웅 피해가 리플레이에 저장된 점수와 대개 ±3% 안에서 맞습니다.
-  ⚠(다르게 재생됨) 경기는 재생된 경기 기준 값이라 실제와 다를 수 있습니다. 무작위 경기는 미니언·건물 피해를 기술별로 나누지 않습니다.
+  ⚠(다르게 재생됨) 경기는 재생된 경기 기준 값이라 실제와 다를 수 있습니다.
 - 비공식 도구입니다. 게임 메모리는 건드리지 않고, 리플레이 사본과 게임이 스스로 쓰는 임시 저장 파일만 읽습니다.
   무작위 경기는 고친 맵을 Battle.net 캐시 폴더에 새 파일로 잠깐 넣었다가 결과가 나오면 지웁니다(원래 파일은 그대로).
 """
@@ -85,7 +85,6 @@ talents, kills / deaths (no split by skill or target).
 - [Make stats] supports normal maps and random-hero (ARAM) games; brawl replays get quick stats only.
 - The stats can be off a little. When the check at the top of the result page is ✔, hero damage matches the score saved in
   the replay, mostly within ±3%. A ⚠ (played differently) game shows the replayed game, which may differ from the real one.
-  Random-hero games don't split minion / structure damage by skill.
 - Unofficial tool. It does not touch game memory; it reads only the replay copy and the save files the game writes by
   itself. For a random-hero game it puts the edited map into the Battle.net cache folder as a new file for a while and
   removes it once the result is made (the original files stay as they are).

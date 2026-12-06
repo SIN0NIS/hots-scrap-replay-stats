@@ -68,8 +68,9 @@ def extend_replay(path, extra):
 # a cache map's bytes against its name (the sha256) at load and fetches the original again. So the edited map goes
 # into the Battle.net cache as a NEW file named by its own sha256, the copy's 32-byte map hash (details, initData,
 # battlelobby) is pointed at it, and the file is removed once the result is made (or at the next start).
-# Only heroes get the bigger history: with every unit limited (as on normal maps) Industrial District played a
-# different game (09: 5/10), heroes only played right (11 / 13: 10/10, hero damage 97-102%).
+# With every unit limited (as on normal maps) Industrial District played a different game (09: 5/10); heroes only
+# played right (11 / 13), and so did every unit but walls, gates and Tassadar's force-wall art (14: 10/10, hero
+# damage 97-102%, siege split by skill again). Those are left out on random-hero maps (ARAM_SKIP).
 ADDED = pathlib.Path(os.environ.get("LOCALAPPDATA", HERE)) / "SinonisReplay" / "cache_added"   # what we put in the cache
 ARAM_AMM = 50101
 # units whose history limit may make a playback leave the real game: born in both drifting Industrial District ARAM
@@ -77,6 +78,7 @@ ARAM_AMM = 50101
 # a normal-map result that shows them gets a warning (donut_app), to learn more.
 SUSPECTS = ("TownWallRadial8L2", "TownWallRadial20L2", "TownGateL2HorizontalBotVisionBlocked", "TassadarForceWallArtEndUnitLeft")
 OTHERS_LIMIT = ("full", "fullpos")      # copies that limit non-hero units too (normal maps)
+ARAM_SKIP = ("TownWall", "TownGate", "TassadarForceWall")     # unit ids (prefixes) random-hero copies don't limit
 
 
 def is_aram(replay):
@@ -239,7 +241,9 @@ def main(replay, minimal=False, variant=None):
     elif variant in ("full", "fullpos") or str(variant)[:2].isdigit():   # histlimit + every other unit keeps its damage history too (siege targets)
         heroes = ["StormHero", "StormHeroMounted"] + sorted({v["hero"] for v in info["players"].values() if v["hero"]})
         import gamedata
-        others = [] if aram else [u for u in gamedata.unit_ids(int(str(info["build"]).rsplit(".", 1)[-1]), mods) if u not in heroes]
+        others = [u for u in gamedata.unit_ids(int(str(info["build"]).rsplit(".", 1)[-1]), mods) if u not in heroes]
+        if aram:
+            others = [u for u in others if not u.startswith(ARAM_SKIP)]
         hist = lambda u, both: (f'  <CUnit id="{u}">' + NL + f'    <EffectHistoryLimit index="Damage" value="{HIST_LIMIT}"/>' + NL
                                 + (f'    <EffectHistoryLimit index="Healing" value="{HIST_LIMIT}"/>' + NL if both else "")
                                 + "  </CUnit>" + NL)

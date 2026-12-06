@@ -38,7 +38,7 @@ The viewer (one HTML page) opens that file on any PC or phone, in Korean or Engl
 | Damage / healing / CC **by skill and by target** | – (end-of-game totals only) | ✔ |
 | Hit counts, death recaps | – | ✔ |
 | Patches | any | patches with a game-data pack (downloaded automatically) |
-| Random-hero (ARAM) games | ✔ | ✔ (minion / structure damage not split by skill) |
+| Random-hero (ARAM) games | ✔ | ✔ |
 | Brawls | ✔ | – |
 | Reliability | the scores as they are | shown at the top of each result (hero damage and damage taken vs the replay's scores, a normal game mostly 96-99%) |
 
