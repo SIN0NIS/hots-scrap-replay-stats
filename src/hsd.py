@@ -169,8 +169,9 @@ def keep(session, meta, out_dir, name):
         shutil.copyfile(rp, d / rp.name)
     if (pathlib.Path(session) / "positions.json.gz").exists():
         shutil.copyfile(pathlib.Path(session) / "positions.json.gz", d / "positions.json.gz")
-    if (pathlib.Path(session) / "loops.json.gz").exists():
-        shutil.copyfile(pathlib.Path(session) / "loops.json.gz", d / "loops.json.gz")
+    for extra in ("loops.json.gz", "scores.json.gz"):
+        if (pathlib.Path(session) / extra).exists():
+            shutil.copyfile(pathlib.Path(session) / extra, d / extra)
     (d / "meta.json").write_text(json.dumps(dict(m, replay=rp.name), ensure_ascii=False), encoding="utf-8")
     return d
 

@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE))
 import effect_history as EH       # noqa: E402
 import kf_pos as KP               # noqa: E402  (hero positions from the same keyframes)
 import pos_script as PS           # noqa: E402  (hero positions every 2 game loops, "fullpos" copies)
+import kf_score as KS             # noqa: E402  (per-player game scores every keyframe: the 10 s check)
 import gamedata as GD             # noqa: E402
 
 FROZEN = getattr(sys, "frozen", False)
@@ -285,6 +286,7 @@ class Collector:
         self.seen, self.done, self.last = {}, {}, -1
         self.pos = {}                                   # keyframe loop -> player units (kf_pos)
         self.loops = {}                                 # per-loop position blocks (pos_script, "fullpos")
+        self.scores = {}                                # keyframe loop -> per-player game scores (kf_score)
         self.started = time.time()
         threading.Thread(target=self.run, daemon=True).start()
 
@@ -308,6 +310,10 @@ class Collector:
                             PS.add(self.loops, data)
                         except Exception:
                             traceback.print_exc()
+                        try:
+                            KS.add(self.scores, f.name[:10], data)
+                        except Exception:
+                            traceback.print_exc()
                         self.done[f.name] = m
                         self.last = max(self.last, int(f.name[:10]))
                     self.save()
@@ -325,6 +331,8 @@ class Collector:
             KP.save(self.pos, self.session)
             if self.loops:
                 PS.save(self.loops, self.session)
+            if self.scores:
+                KS.save(self.scores, self.session)
         except Exception:
             traceback.print_exc()
 

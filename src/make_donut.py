@@ -13,6 +13,24 @@ import make_view as MV           # noqa: E402
 import icons as IC               # noqa: E402
 import gamedata as GD            # noqa: E402  (game data: this PC's extraction, or the build's pack)
 import adjust as AJ              # noqa: E402  (estimated breakdown of hero damage / healing)
+import kf_score as KS            # noqa: E402  (the game's own scores every keyframe: exact 10 s window totals)
+import bisect                    # noqa: E402
+import heal_cands as HC          # noqa: E402  (likely sources of the healing no record shows)
+_COV = None
+
+
+def coverage(hero):
+    """[kind a/t, button, id, icon, group or level, ok/est/none/na, why] of a hero (coverage.json, make_coverage.py)"""
+    global _COV
+    if _COV is None:
+        try:
+            _COV = json.loads((pathlib.Path(__file__).parent / "coverage.json").read_text(encoding="utf-8"))["heroes"]
+        except (OSError, ValueError, KeyError):
+            _COV = {}
+    return _COV.get(hero, [])
+KS_FIELD = {"HeroDamage": "hero", "StructureDamage": "struct", "SiegeDamage": "siege", "MinionDamage": "minion",
+            "CreepDamage": "creep", "SummonDamage": "summon", "DamageTaken": "taken", "SelfHealing": "self",
+            "Healing": "heal", "ExperienceContribution": "xp"}
 
 OUT_DIR = HERE.parent / "통계 결과"
 OTHER = {11: "돌격병·건물", 12: "돌격병·건물", 15: "용병·중립"}
@@ -44,18 +62,26 @@ WHY = {
            "(1~3칸 어긋날 수 있음).",
            "후보 중 기록 종류(피해/치유)와 맞고, 이 영웅 이름이 들어가고, 가장 가까운 것. 양과 대상은 기록 그대로(정확)."),
     "none": ("기록 없음 (점수 나머지)",
-             "리플레이 점수에는 있지만 그 몫에 해당하는 효과 기록이 하나도 잡히지 않음.",
+             "리플레이 점수에는 있지만 그 몫에 해당하는 효과 기록이 하나도 잡히지 않음. 치유·자가 치유에서는 주로 버프로 "
+             "계속 차는 지속 회복과 치유의 샘·회복 구슬(영웅 기술 기록이 아님), 미니언을 때려 얻은 흡혈(미니언이 저장 전에 죽으면 기록이 사라짐).",
              "이 조각 = 점수 − 기록으로 나눈 몫. 기술·대상은 알 수 없음."),
     "scaled": ("합계는 정확, 비율은 추정",
-               "돌격병·용병·소환수는 게임이 10초마다 저장하기 전에 죽으면 그 기록이 사라져 일부만 잡힘. 치유는 넘친 치유가 "
-               "기록에 따로 없어 기록 합이 점수와 다름.",
+               "돌격병·용병·소환수는 게임이 10초마다 저장하기 전에 죽으면 그 기록이 사라져 일부만 잡힘.",
                "합계 = 리플레이에 저장된 점수(정확). 기술·대상 비율 = 잡힌 기록의 비율로 나눔. 범위를 지정하면 경기 전체의 "
                "배율을 그대로 씀."),
+    "lust": ("남에게 준 흡혈 (추정)",
+             "이 기술은 아군에게 평타 흡혈 버프를 걸고 그 회복을 시전자의 치유 점수로 치지만, 버프가 붙여 준 흡혈은 게임 기록에 "
+             "남지 않음.",
+             "리플레이 명령 기록에서 시전 시점을 찾고(특성을 고른 뒤 처음 쓴 기술, 재사용 대기시간 간격), 그 뒤 지속시간 동안 "
+             "아군 평타 피해 기록 × 흡혈 비율. '기록 없음' 몫을 넘지 않게 자름. 시전 범위 밖 아군도 넣고, 죽은 미니언에게 준 "
+             "평타는 기록이 빠져 조금 적게 잡힐 수 있음."),
     "cc": ("가한 CC 전체가 추정",
            "게임은 CC 시간을 종류별(기절·속박·침묵·나머지) 합계로만 저장하고, 어떤 기술로 누구에게 걸었는지는 남기지 않음.",
            "적 영웅을 맞힌 기록마다 그 기술의 효과 트리(게임 XML)에서 찾은 CC 지속시간을 더해 기술·대상 비율을 내고, "
            "종류별 점수에 맞춤. 같은 CC 는 앞의 것이 끝난 뒤에만 다시 셈. 정화·CC 감소·특성의 지속시간 변화는 반영 안 됨."),
 }
+# heroics / talents whose healing the game credits to the caster but leaves no record (a buff gives allies life steal)
+LEECH_GIVERS = {"RehgarBloodlust": ("RehgarBloodlust", 6, 0.3, 90)}
 CC_KINDS = [("TimeStunningEnemyHeroes", "기절"), ("TimeRootingEnemyHeroes", "속박"), ("TimeSilencingEnemyHeroes", "침묵")]
 # English: the .hsd carries both languages (the viewer switches); game names come from the enus strings, the tool's
 # own labels from here
@@ -87,13 +113,21 @@ WHY_EN = {
            "confirmed numbers (may be off by 1-3).",
            "The closest candidate matching the record kind (damage / healing) and this hero's name. Amount and target are exact."),
     "none": ("No record (rest of the score)",
-             "The replay score has this amount but no effect record for it was caught.",
+             "The replay score has this amount but no effect record for it was caught. For healing / self healing this is "
+             "mostly regeneration from buffs, healing fountains and regen globes (no hero skill record) and life steal off minions (lost when the "
+             "minion dies before the save).",
              "This slice = score − what the records split. Skill and target unknown."),
     "scaled": ("Total exact, split estimated",
                "Minions, mercenaries and summons that die before the game's 10-second save lose their records, so only "
-               "part is caught. Healing records have no overhealing, so their sum differs from the score.",
+               "part is caught.",
                "Total = the score saved in the replay (exact). Skill / target split = the share of the records caught. "
                "With a range, the whole-game scale is used."),
+    "lust": ("Life steal given to allies (estimate)",
+             "This skill gives allies basic-attack life steal and the healing counts as the caster's healing score, but life "
+             "steal from a buff leaves no game record.",
+             "Cast times from the replay's commands (the skill first used after the talent, its cooldown apart), then allied "
+             "basic-attack damage records over the buff's duration × the life steal share, cut to the '(no record)' rest. "
+             "Allies out of range count too; hits on minions that died lose their records, so it can come out a little low."),
     "cc": ("All of the CC dealt is an estimate",
            "The game keeps CC time only as totals per kind (stun / root / silence / the rest), not which skill hit whom.",
            "Every enemy-hero hit adds the CC duration found in that skill's effect tree (game XML), giving the skill / "
@@ -187,6 +221,43 @@ def own_face(eff, keys):
             if t and core in k:
                 return b, t
     return None
+
+
+def user_casts(replay, player):
+    """{ability link: [game loops]} of one player's ability commands (replay.game.events; player = 1-based details order)"""
+    import replay_events as RE
+    arc = RE.mpyq.MPQArchive(str(replay))
+    det = RE.protocol.decode_replay_details(arc.read_file("replay.details"))
+    init = RE.protocol.decode_replay_initdata(arc.read_file("replay.initData"))
+    ws = det["m_playerList"][player - 1]["m_workingSetSlotId"]
+    uid = next((sl["m_userId"] for sl in init["m_syncLobbyState"]["m_lobbyState"]["m_slots"]
+                if sl.get("m_workingSetSlotId") == ws), None)
+    out = collections.defaultdict(list)
+    if uid is None:
+        return out
+    for e in RE.protocol.decode_replay_game_events(arc.read_file("replay.game.events")):
+        if e["_event"] == "NNet.Game.SCmdEvent" and e.get("m_abil") and e["_userid"]["m_userId"] == uid:
+            out[e["m_abil"]["m_abilLink"]].append(e["_gameloop"])
+    return out
+
+
+def cast_loops(casts, picked, cooldown):
+    """the casts of a talent-granted ability: the link first used after the talent was picked (never before), its uses at
+    least 80% of the cooldown apart; the earliest such link"""
+    best = None
+    for link, loops in casts.items():
+        loops = sorted(loops)
+        if loops[0] < picked or loops[0] > picked + 16 * 600:
+            continue
+        keep = [loops[0]]
+        for x in loops[1:]:
+            if x - keep[-1] >= 0.8 * cooldown * 16:
+                keep.append(x)
+        if any(b - a < 0.8 * cooldown * 16 for a, b in zip(loops, loops[1:])) and len(keep) < 0.5 * len(loops):
+            continue            # used far more often than the cooldown allows: not this ability
+        if best is None or loops[0] < best[0][0]:
+            best = (keep, link)
+    return best[0] if best else []
 
 
 def game_version(replay):
@@ -309,9 +380,26 @@ def build(sync, meta_path):
     heals = collections.defaultdict(list)
     agg = {p: {m: collections.Counter() for m in ("hero", "bs", "merc", "summ", "healed", "taken")} for p in players}
     aggn = {p: {m: collections.Counter() for m in agg[p]} for p in players}     # hit counts, same keys
+    aggw = {p: {m: collections.defaultdict(collections.Counter) for m in agg[p]} for p in players}   # key -> window -> amount
     ids = collections.defaultdict(set)
 
     gates = (trk.get("gates") or [0])[0]
+    # the game's own scores at every keyframe (kf_score, saved while playing back): window i = (kfl[i-1], kfl[i]],
+    # the last one runs to the end of the game (the replay's end score). Results kept before this have none: then
+    # the whole game is one window, as before.
+    _sf = pathlib.Path(sync) if sync else None
+    ksc = KS.load(_sf if _sf.is_dir() else _sf.parent) if _sf and not quick else {}
+    kfl = sorted(ksc)
+
+    def win(loop):
+        return bisect.bisect_left(kfl, loop)
+
+    try:          # globe pickups / fountain visits per window (needs the positions file and the 10 s scores)
+        hev = {} if quick else HC.evidence(meta["replay"], _sf if _sf.is_dir() else _sf.parent, players, trk, kfl, build_no)
+    except Exception as e:
+        print("heal evidence:", e)
+        hev = {}
+    cand_en = {}
 
     def bk(loop):
         """time slot of a record: SLOT seconds of game clock (0 = the gates open; earlier counts as slot 0)"""
@@ -319,6 +407,7 @@ def build(sync, meta_path):
 
     def add(p, m, lab, eff, w, v, loop, n=1):
         agg[p][m][lab, (w, bk(loop))] += v
+        aggw[p][m][lab, (w, bk(loop))][win(loop)] += v
         aggn[p][m][lab, (w, bk(loop))] += n
         ids[lab].add(eff)
 
@@ -403,6 +492,8 @@ def build(sync, meta_path):
         return SKI[lab]
 
     def skill_en(lab):
+        if lab[0] in cand_en:
+            return cand_en[lab[0]]
         m = re.fullmatch(r"(.*) \((기절|속박|침묵|둔화 등 기타|둔화|기타)\)", lab[0])
         base, kind = (m.group(1), m.group(2)) if m else (lab[0], None)
         en = NE.get(f"Button/Name/{lab[2]}") if lab[2] and lab[2] != "@AA" else None
@@ -482,6 +573,57 @@ def build(sync, meta_path):
         vals = score.get(key) or []
         return vals[p - 1] or 0 if p - 1 < len(vals) and vals[p - 1] else 0
 
+    def wdelta(key, p):
+        """the score gained in each keyframe window (None: no keyframe scores); the last window ends with the game"""
+        if not kfl:
+            return None
+        f, prev, out = KS_FIELD[key], 0, []
+        for L in kfl:
+            v = max(prev, ksc[L].get(p, {}).get(f, 0))
+            out.append(v - prev)
+            prev = v
+        out.append(max(0, sc(key, p) - prev))
+        return out
+
+    def wslot(i):
+        """time slot of the middle of window i (for an amount the window has but no record shows)"""
+        lo = kfl[i - 1] if i > 0 else gates
+        hi = kfl[i] if i < len(kfl) else max(lo, meta.get("total_loops") or lo)
+        return bk((lo + hi) / 2)
+
+    def fitw(cells, colT, wt):
+        """cells {(column, window): Counter{row key: amount}} -> Counter{row key: amount}: every window gets exactly
+        its score (wt), every column (skill x target) keeps its whole-game total (colT) as far as both can hold
+        (iterative proportional fitting); a window with a score but no record takes the columns' shares at its middle"""
+        out, colT = collections.Counter(), dict(colT)
+        tot = sum(colT.values())
+        have = {i for _, i in cells}
+        for i, x in enumerate(wt):
+            if x > 0 and i not in have and tot > 0:
+                for c, v in colT.items():
+                    out[c[0], (c[1], wslot(i))] += x * v / tot
+        for c, v in colT.items():
+            colT[c] = max(0.0, v - sum(x * v / tot for i, x in enumerate(wt) if x > 0 and i not in have)) if tot else 0
+        M0 = {k: sum(c.values()) for k, c in cells.items()}
+        M = {k: v for k, v in M0.items() if v > 0}
+        for _ in range(40):
+            rs = collections.Counter()
+            for (c, i), v in M.items():
+                rs[i] += v
+            M = {(c, i): v * wt[i] / rs[i] for (c, i), v in M.items() if rs[i] > 0}
+            cs = collections.Counter()
+            for (c, i), v in M.items():
+                cs[c] += v
+            M = {(c, i): v * colT.get(c, 0) / cs[c] if cs[c] > 0 else v for (c, i), v in M.items()}
+        rs = collections.Counter()
+        for (c, i), v in M.items():
+            rs[i] += v
+        for (c, i), v in M.items():        # window totals exact (the part the score states)
+            f = v * wt[i] / rs[i] / M0[c, i] if rs[i] > 0 else 0
+            for ok, x in cells[c, i].items():
+                out[ok] += x * f
+        return out
+
     heroes, who_icon, hero_en = [], {}, {}
     for p in sorted(players):
         v = players[p]
@@ -498,35 +640,98 @@ def build(sync, meta_path):
             keyframe). parts: (category, total, [(amounts, counts) of each record source]); a source shared by
             categories (structures / minions) gives each its hits in the share of the amount it gave it."""
             out, outn, share, srcn = collections.Counter(), collections.Counter(), {}, {}
-            for cat, total, srcs in parts:
-                got = sum(sum(s.values()) for s, _ in srcs)
+            for cat, total, srcs, wt in parts:
+                got = sum(sum(s.values()) for s, _, _ in srcs)
                 if total <= 0:
                     continue
                 if not got:
-                    out[(NOREC, False, None), (cat or "전체", None)] += total    # healing: no category, the whole score
+                    if wt and sum(wt) > 0:          # no record: the score where it was gained
+                        for i, x in enumerate(wt):
+                            if x > 0:
+                                out[(NOREC, False, None), (cat or "전체", wslot(i))] += total * x / sum(wt)
+                    else:
+                        out[(NOREC, False, None), (cat or "전체", None)] += total    # healing: no category, the whole score
                     continue
-                for s, sn in srcs:
+                cells, colT = collections.defaultdict(collections.Counter), collections.Counter()
+                for s, sn, sw in srcs:
                     srcn[id(sn)] = sn
                     for (lab, (w, b)), x in s.items():
                         ok = (lab, (w if cat is None else cat, b))
-                        out[ok] += total * x / got
+                        colT[lab, ok[1][0]] += total * x / got
                         share.setdefault((id(sn), (lab, (w, b))), []).append((ok, total * x / got))
+                        for i, y in sw.get((lab, (w, b)), {}).items():
+                            cells[(lab, ok[1][0]), i][ok] += y
+                if wt and sum(wt) > 0:
+                    # 10 s windows: each window's records scaled to the score it gained, skills kept at their split
+                    out.update(fitw(cells, colT, [x * total / sum(wt) for x in wt]))
+                else:
+                    for (c, i), cc in cells.items():
+                        for ok, y in cc.items():
+                            out[ok] += total * y / got
             for (i, k), lst in share.items():
                 n, tot = srcn[i].get(k, 0), sum(x for _, x in lst)
                 for ok, x in lst:
                     outn[ok] += n * x / tot if tot else 0
             return out, outn
 
+        def exact(total, cnt, cntn, cntw=None, wt=None, nl=None):
+            """healing: the records as they are (the amount that went in, overhealing already left out: Healed = LifeChanged
+            in every record checked) and the score's rest as one "(기록 없음)" slice (regeneration buffs leave no record);
+            records past the score (rare) are scaled down to it.
+            With the 10 s scores (wt: the score gained per window, cntw: key -> window -> recorded): the rest is put where
+            it was gained (the score gained beyond the records, window by window), and records past the score are cut in
+            the windows where they go past it"""
+            out, outn = collections.Counter(), collections.Counter(cntn)
+            got = sum(cnt.values())
+            if total <= 0:
+                return out, collections.Counter()
+            f = min(1.0, total / got) if got else 0
+            if wt and sum(wt) > 0 and cntw is not None:
+                wt = [x * total / sum(wt) for x in wt]
+                rec = collections.Counter()
+                for k, ws in cntw.items():
+                    for i, x in ws.items():
+                        rec[i] += x
+                S = K = U = 0.0
+                keep, sl_ = {}, []
+                for i, x in enumerate(wt):
+                    S += x
+                    k = rec[i] if f >= 1 else min(rec[i], max(0.0, S - K))
+                    keep[i] = k / rec[i] if rec[i] else 0
+                    K += k
+                    u = max(U, S - K)
+                    sl_.append(u - U)
+                    U = u
+                for k, x in cnt.items():
+                    if k in cntw:
+                        out[k] += sum(y * keep.get(i, 0) for i, y in cntw[k].items())
+                    else:
+                        out[k] += x * f         # estimates without a time window (Bloodlust)
+                left = total - sum(out.values())
+                if left > 0.5 and U > 0:
+                    for i, x in enumerate(sl_):
+                        if x > 0:
+                            out[nl or (NOREC, False, None), ("전체", wslot(i))] += left * x / U
+                return out, outn
+            for k, x in cnt.items():
+                out[k] += x * f
+            if total - got * f > 0.5:
+                out[nl or (NOREC, False, None), ("전체", None)] += total - got * f
+            return out, outn
+
         s_b, s_m, s_s = sc("StructureDamage", p), sc("MinionDamage", p), sc("SummonDamage", p)
         rest = sc("SiegeDamage", p) - s_b - s_m - s_s
-        B, S_ = (a["bs"], an["bs"]), (a["summ"], an["summ"])
-        d["m"]["siege"] = {"rows": rowsn(split([("건물", s_b, [B]), ("돌격병", s_m, [B]), ("소환수", s_s, [S_]),
-                                                 ("기타 (전장 오브젝트 등)", rest, [B, S_])])), "est": "scaled", "note": (
+        aw = aggw[p]
+        B, S_ = (a["bs"], an["bs"], aw["bs"]), (a["summ"], an["summ"], aw["summ"])
+        w_b, w_m, w_s, w_g = (wdelta(k, p) for k in ("StructureDamage", "MinionDamage", "SummonDamage", "SiegeDamage"))
+        w_r = [max(0, g - x - y - z) for g, x, y, z in zip(w_g, w_b, w_m, w_s)] if w_g else None
+        d["m"]["siege"] = {"rows": rowsn(split([("건물", s_b, [B], w_b), ("돌격병", s_m, [B], w_m), ("소환수", s_s, [S_], w_s),
+                                                 ("기타 (전장 오브젝트 등)", rest, [B, S_], w_r)])), "est": "scaled", "note": (
             f"합계 = 리플레이 기록 공성 점수 {sc('SiegeDamage', p):,} (건물·돌격병·소환수 점수, 나머지는 기타). "
             f"기술 비율은 잡힌 기록으로 나눔(돌격병은 다음 저장 전에 죽으면 기록이 사라짐). 건물과 돌격병은 같은 기록에서 나눠 기술 비율이 같음"),
             "ne": f"Total = replay siege score {sc('SiegeDamage', p):,} (structure / minion / summon scores, the rest is other). "
                   "Skill split from the records caught (minions dying before the next save lose theirs); structures and minions share one split"}
-        d["m"]["merc"] = {"rows": rowsn(split([("용병", sc("CreepDamage", p), [(a["merc"], an["merc"])])])), "est": "scaled", "note": (
+        d["m"]["merc"] = {"rows": rowsn(split([("용병", sc("CreepDamage", p), [(a["merc"], an["merc"], aw["merc"])], wdelta("CreepDamage", p))])), "est": "scaled", "note": (
             f"합계 = 리플레이 기록 용병 피해 점수 {sc('CreepDamage', p):,}. 기술 비율은 잡힌 기록으로 나눔 "
             f"(이 영웅은 {min(100, round(sum(a['merc'].values()) / sc('CreepDamage', p) * 100)) if sc('CreepDamage', p) else 0}%분이 잡힘)"),
             "ne": f"Total = replay mercenary damage score {sc('CreepDamage', p):,}. Skill split from the records caught "
@@ -534,32 +739,94 @@ def build(sync, meta_path):
         # healing vs self healing as the game scores them: a skill that ever heals an ally counts as healing (also
         # where it lands on the healer: Alexstrasza's Gift of Life); one that only heals its user is self healing
         # (lifesteal records name the enemy hit as the target). Totals = the score; the records give the shares.
-        # The game keeps no overhealing in this record, so the score is what scales it.
+        # A healing record holds the amount that went in (Healed = LifeChanged, overhealing left out): checked against
+        # the score on 5 games, effect heals add up to 99.8-100.4% (Uther, Alexstrasza, Lucio). What is missing is
+        # regeneration from buffs (no record at all: Chen's brew, Rehgar's totem, Abathur) and life steal off minions
+        # (dies with the minion), so the records are shown as they are and the rest is "(기록 없음)", not scaled up.
         ally = {lab for lab, _, t, _, _, _ in heals[p] if t != p and t in players and players[t]["team"] == v["team"]}
         hl, sl, hln, sln = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
+        hlw, slw = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
         for lab, eff, t, x, loop, cp in heals[p]:
             ids[lab].add(eff)
             if lab in ally:
                 k = lab, (who(t, p) if t in players and players[t]["team"] == v["team"] else "자신", bk(loop))
                 hl[k] += x
                 hln[k] += 1
+                hlw[k][win(loop)] += x
                 g = adj[p]["healed"]
             else:
                 k = lab, ("자신", bk(loop))
                 sl[k] += x
                 sln[k] += 1
+                slw[k][win(loop)] += x
                 g = adj[p]["self"]
             if cp:
                 for i, y in enumerate(cp):
                     g[k][i] += y
-        d["m"]["healed"] = {"rows": rowsn(split([(None, sc("Healing", p), [(hl, hln)])]), adj[p]["healed"]), "est": "scaled", "note": (
-            f"합계 = 리플레이 기록 치유 점수 {sc('Healing', p):,}. 넘친 치유는 게임 기록에 따로 없어서, 대상·기술 비율은 기록으로 나누고 "
-            f"총합만 점수에 맞춤"),
-            "ne": f"Total = replay healing score {sc('Healing', p):,}. Overhealing is not in the records, so target / skill "
-                  "shares come from the records and only the total is set to the score"}
-        d["m"]["self"] = {"rows": rowsn(split([(None, sc("SelfHealing", p), [(sl, sln)])]), adj[p]["self"]), "est": "scaled", "note": (
-            f"합계 = 리플레이 기록 자가 치유 점수 {sc('SelfHealing', p):,}. 자기만 회복하는 기술(흡혈·고유 능력 등)의 기록으로 나눔"),
-            "ne": f"Total = replay self healing score {sc('SelfHealing', p):,}. Split by the records of skills that heal only their user (lifesteal, traits)"}
+        lust = collections.Counter()       # estimates kept apart: [보정 끔] shows the records only
+        for tal, (btn, dur, share, cd) in LEECH_GIVERS.items():
+            picked = next((t["loop"] for t in trk.get("talents", []) if t["player"] == p and t["talent"] == tal), None)
+            if picked is None or quick:
+                continue
+            try:
+                loops = cast_loops(user_casts(meta["replay"], p), picked, cd)
+            except Exception as e:
+                print("leech casts:", e)
+                loops = []
+            est = collections.Counter()
+            for r in recs:
+                a_ = r["src"][1]
+                if r["kind"] != 0 or a_ not in players or players[a_]["team"] != v["team"] or r["src"] == r["tgt"]:
+                    continue
+                if not any(c <= r["loop"] <= c + dur * 16 for c in loops):
+                    continue
+                if (t_ := r["tgt"][1]) in players and players[t_]["team"] == v["team"]:
+                    continue
+                if skill(r["effect"], a_, 0)[0][2] != "@AA":
+                    continue
+                est[a_, bk(r["loop"])] += share * r["amt"].get(96, 0)
+            room = max(0, sc("Healing", p) - sum(hl.values()))
+            f = min(1.0, room / sum(est.values())) if est else 0
+            lab = (N["strings"].get(f"Button/Name/{btn}", btn) + " (추정)", True, btn)
+            ul[lab]["lust"] += 1
+            for (a_, b), x in est.items():
+                if x * f > 0:
+                    lust[lab, (who(a_, p), b)] += x * f     # no hit count: not records
+        def norec_label(total, cntw, wt, ally, skip=()):
+            """(label, False, None) of the no-record slice: "(기록 없음) 후보: a · b · c", likeliest first"""
+            if quick:
+                return None
+            if wt and sum(wt) > 0:
+                rec = collections.Counter()
+                for ws in cntw.values():
+                    for i, x in ws.items():
+                        rec[i] += x
+                un = {i: x * total / sum(wt) - rec[i] for i, x in enumerate(wt)}
+            else:
+                un = {None: total - sum(sum(ws.values()) for ws in cntw.values())}
+            picked = {t["talent"] for t in trk.get("talents", []) if t["player"] == p}
+            recb = {k[0][2] for k in cntw if k[0][2]}
+            got = HC.rank(un, v["hero"], picked, recb, ally, hev.get(p), sc("RegenGlobes", p), skip)
+            if not got:
+                return None
+            ko = [x if not x.startswith("@") else N["strings"].get(f"Button/Name/{x[1:]}", x[1:]) for x, _ in got]
+            en = [HC.EN.get(x) or (NE.get(f"Button/Name/{x[1:]}", x[1:]) if x.startswith("@") else x) for x, _ in got]
+            lab = f"{NOREC} 후보: " + " · ".join(ko)
+            cand_en[lab] = "(no record) likely: " + " · ".join(en)
+            return lab, False, None
+
+        nl_h = norec_label(sc("Healing", p), hlw, wdelta("Healing", p), True, tuple(LEECH_GIVERS[k][0] for k in LEECH_GIVERS))
+        nl_s = norec_label(sc("SelfHealing", p), slw, wdelta("SelfHealing", p), False)
+        d["m"]["healed"] = {"rows": rowsn(exact(sc("Healing", p), hl + lust, hln, hlw, wdelta("Healing", p), nl_h), adj[p]["healed"]), "note": (
+            f"합계 = 리플레이 기록 치유 점수 {sc('Healing', p):,}. 기술·대상별 값은 치유 기록 그대로(실제 들어간 양, 넘친 치유 제외). "
+            f"버프로 차는 지속 회복은 기록이 없어 '기록 없음' 조각"),
+            "ne": f"Total = replay healing score {sc('Healing', p):,}. Skill / target values are the heal records as they are "
+                  "(what went in, overhealing left out); regeneration from buffs leaves no record → the '(no record)' slice"}
+        d["m"]["self"] = {"rows": rowsn(exact(sc("SelfHealing", p), sl, sln, slw, wdelta("SelfHealing", p), nl_s), adj[p]["self"]), "note": (
+            f"합계 = 리플레이 기록 자가 치유 점수 {sc('SelfHealing', p):,}. 기술별 값은 기록 그대로. 버프로 차는 지속 회복·치유의 샘·회복 구슬과 "
+            f"미니언을 때려 얻은 흡혈 일부는 기록이 없어 '기록 없음' 조각"),
+            "ne": f"Total = replay self healing score {sc('SelfHealing', p):,}. Per-skill values are the records as they are; "
+                  "regeneration from buffs, fountains, regen globes and some life steal off minions leave no record → the '(no record)' slice"}
         d["m"]["taken"] = {"rows": rows(a["taken"], cnt=an["taken"]), "note": f"리플레이 기록 점수 {sc('DamageTaken', p):,}", "ne": f"Replay score {sc('DamageTaken', p):,}"}
         if quick:         # no records: the score total as one slice (by whom: enemy heroes / everything)
             d["m"]["hero"]["rows"] = rows(collections.Counter({((NOREC, False, None), ("적 영웅", None)): sc("HeroDamage", p)}))
@@ -586,7 +853,7 @@ def build(sync, meta_path):
         if not quick:
             # "보정 끔" (plain): only what the game states — the records as they are (not scaled to the score; the
             # score's rest as one "(기록 없음)" slice), CC as the score's per-kind totals
-            def raw(srcs, total):
+            def raw(srcs, total, nl=None):
                 c, cn = collections.Counter(), collections.Counter()
                 for cnt, cntn, w in srcs:
                     for (lab, (ww, b)), x in cnt.items():
@@ -594,7 +861,7 @@ def build(sync, meta_path):
                         cn[lab, (w or ww, b)] += cntn.get((lab, (ww, b)), 0)
                 left = total - sum(c.values())
                 if left > 0.5:
-                    c[(NOREC, False, None), ("전체", None)] += left
+                    c[nl or (NOREC, False, None), ("전체", None)] += left
                 return rows(c, cnt=cn)
             aab = next((lab for lab, _ in a["hero"] if lab[0] == AA_BASE), None)       # basic attacks unsplit
             hr, hrn = collections.Counter(), collections.Counter()
@@ -605,8 +872,8 @@ def build(sync, meta_path):
             d["m"]["hero"]["raw"] = rows(hr, cnt=hrn)
             d["m"]["siege"]["raw"] = raw([(a["bs"], an["bs"], "돌격병·건물"), (a["summ"], an["summ"], "소환수")], sc("SiegeDamage", p))
             d["m"]["merc"]["raw"] = raw([(a["merc"], an["merc"], "용병")], sc("CreepDamage", p))
-            d["m"]["healed"]["raw"] = raw([(hl, hln, None)], sc("Healing", p))
-            d["m"]["self"]["raw"] = raw([(sl, sln, None)], sc("SelfHealing", p))
+            d["m"]["healed"]["raw"] = raw([(hl, hln, None)], sc("Healing", p), nl_h)
+            d["m"]["self"]["raw"] = raw([(sl, sln, None)], sc("SelfHealing", p), nl_s)
             d["m"]["cc"] = {"raw": rows(collections.Counter({((f"(점수 합계) ({kind})", False, None), ("적 영웅", None)): total
                                                              for kind, total, _, _ in parts if total > 0}), 2)}
         d["m"]["cc"] = {**d["m"].get("cc", {}), "rows": rows(cc, 2, ccn), "unit": "초", "est": "cc", "note": (
@@ -617,6 +884,19 @@ def build(sync, meta_path):
         tp = trk["players"].get(p, {})
         d["player"] = tp.get("name", "")
         d["sc"] = [sc(k, p) for k in BOARD]
+        xw = wdelta("ExperienceContribution", p)
+        if xw:          # XP contribution per time slot (10 s scores): the board can show it for a range
+            xs = collections.Counter()
+            for i, x in enumerate(xw):
+                if x > 0:
+                    xs[wslot(i)] += x
+            d["xpw"] = sorted([b, round(x)] for b, x in xs.items())
+        # what the stats can count for this hero: every ability and talent, certain / estimated / unknown
+        seen = {lab[2] for m_ in agg[p].values() for lab, _ in m_} | {lab[2] for lab, *_ in heals[p]}
+        picked_ids = {t["talent"] for t in trk.get("talents", []) if t["player"] == p}
+        d["cov"] = [[k, N["strings"].get(f"Button/Name/{b}") or b, NE.get(f"Button/Name/{b}") or b,
+                     pic("abilitytalents/" + ic) if ic else None, w, st, why, int(k == "t" and x in picked_ids), int(b in seen)]
+                    for k, b, x, ic, w, st, why in coverage(v["hero"])]
         d["talents"] = []
         for t in sorted((t for t in trk.get("talents", []) if t["player"] == p), key=lambda t: t["loop"]):
             info = tal_by_id.get(t["talent"]) or {}
@@ -699,6 +979,19 @@ PAGE = r"""<!DOCTYPE html>
 body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b20}
 #zoom{position:absolute;right:10px;top:8px;z-index:5;display:flex;gap:4px;align-items:center;font-size:12px;color:var(--text-secondary)}#zoom button{padding:2px 9px}
 .viz-root{position:relative;background:var(--bg);color:var(--text-primary);min-height:100vh;padding:18px 22px;box-sizing:border-box}
+#cov{display:none;position:fixed;inset:0;background:#0009;z-index:50;overflow:auto;padding:24px}
+.cvbox{background:var(--surface-2);color:var(--text-primary);border-radius:10px;padding:14px 16px;max-width:1500px;margin:0 auto}
+.cvtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:16px}
+.cvleg{font-size:12px;color:var(--text-secondary);line-height:1.9;margin-bottom:10px}.cvleg b{color:var(--text-primary)}
+.cvt{border-collapse:separate;border-spacing:0 4px;font-size:13px}.cvt th{font-weight:400;color:var(--text-secondary);font-size:12px;padding:2px 6px}
+.cvt td{padding:3px 6px;vertical-align:middle}.cvt tr.t0 td.cvh{border-left:4px solid var(--blueline)}.cvt tr.t1 td.cvh{border-left:4px solid var(--redline)}
+.cvh{white-space:nowrap}.cvh img{width:34px;height:28px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:6px}
+.cva{border-right:1px solid var(--grid);white-space:nowrap}.cvl{white-space:nowrap;border-right:1px solid var(--w07)}
+.cvi{position:relative;display:inline-block;width:30px;height:30px;margin:1px;border-radius:5px;overflow:hidden;vertical-align:middle;border:2px solid transparent}
+.cvi img,.cvi i{width:100%;height:100%;display:block;object-fit:cover;font-style:normal;font-size:10px;text-align:center;line-height:26px;background:var(--surface-1)}
+.cvi.est img,.cvi.est i{filter:grayscale(1);opacity:.55}.cvi.none img,.cvi.none i{filter:grayscale(1);opacity:.35}.cvi.na img,.cvi.na i{filter:grayscale(1);opacity:.18}
+.cvi b{position:absolute;inset:0;color:#ff4d5e;font-size:24px;line-height:26px;text-align:center;font-weight:700;text-shadow:0 0 3px #000}
+.cvi.pk{border-color:var(--hi)}.cvleg .cvi{width:18px;height:18px;margin:0 2px 0 0}.cvleg .cvi b{font-size:14px;line-height:15px}.cvleg .cvi i{line-height:14px}
 .board{border-collapse:separate;border-spacing:0 3px;font-size:15px}
 .board th{color:var(--text-secondary);font-weight:400;font-size:12px;padding:4px 8px;text-align:right}
 .board th:nth-child(-n+2){text-align:left}
@@ -895,10 +1188,10 @@ body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6
 }
 </style></head>
 <body><div class="viz-root">
-<div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button><button id="themeb" title="다크/라이트 · Dark/Light">☀</button><button id="snapb">그림 저장</button></div>
+<div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button><button id="themeb" title="다크/라이트 · Dark/Light">☀</button><button id="snapb">그림 저장</button><button id="covb">집계 범위</button></div>
 <h1 id="title">__TITLE__</h1>
 <div id="checkbox">__CHECK__</div>
-<div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl"></div></div>
+<div id="cov"></div><div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl"></div></div>
 <div class="row sub rng" id="range"></div>
 <div class="wrap"><div class="left"><div class="row sub" id="cmpbar"></div><div id="bmbar"></div><div id="heropick"></div><table class="board" id="tstat"></table><table class="board" id="board"></table></div><div id="stairbox" hidden></div>
 <div id="panel" style="display:none"><div class="phead" id="phead"></div>
@@ -924,7 +1217,7 @@ const tr=(k,e)=>LANG==="en"?e:k,hn=h=>LANG==="en"&&h.ne?h.ne:h.name,TN=i=>i?tr("
 const by=x=>LANG==="en"?"by "+x:x+"별",By=x=>LANG==="en"?"By "+x:x+"별",OFW=p=>tr("전체의 "+p,p+" of whole"),WHYD=()=>LANG==="en"&&D.whyE?D.whyE:D.why;
 const NOTE=m=>LANG==="en"&&m.ne?m.ne:m.note,KL=d=>LANG==="en"&&d.ke?d.ke:d.killers,TLN=x=>LANG==="en"&&x.ne?x.ne:x.name;
 const NOTE_KO=document.getElementById("note").innerHTML,NOTE_EN="Values from the engine's effect records (the source of the death recap), kept for the whole game. Clicking a slice of the left donut splits it the other way (skill ↔ target) in the middle donut; clicking a middle slice lists the records where both meet on the right. <b>Estimates on</b>: the thin strip under a bar = the estimated split (XML base × level / picked talents / attacker buffs / target armor etc. / other; hatched = cut) — hero-vs-hero damage and hero healing only. <b>Off</b>: the game's records only. (Older files: \"Basic attack bonus (est.)\" = what went past the hero's base attack damage, an estimate.) \"Talent\" marks damage started by a talent. Skill names come from an effect-number table and a few may be off (shown as raw ids).";
-function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};t("snapb","그림 저장","Save picture");
+function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};t("snapb","그림 저장","Save picture");t("covb","집계 범위","What is counted");if(document.getElementById("cov")&&document.getElementById("cov").style.display==="block")covShow();
  t("zl","글자","Text");t("z0","기본","Reset");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
  document.getElementById("langb").textContent=LANG==="en"?"한국어":"English";document.getElementById("note").innerHTML=LANG==="en"?NOTE_EN:NOTE_KO;
  if(window.loaderLang)loaderLang()}
@@ -997,6 +1290,25 @@ async function snap(){const btn=document.getElementById("snapb"),root=document.q
   a.download=((D&&D.replay)||"stats")+(cur.h!==null&&D?" - "+hn(D.heroes[cur.h]):"")+".png";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
  catch(e){alert(tr("그림으로 저장하지 못했습니다: ","Could not save the picture: ")+e.message)}finally{btn.disabled=false}}
 document.getElementById("snapb").onclick=snap;
+// "집계 범위": per hero, every ability and talent — counted from the records for certain, estimated, or not known
+// (coverage.json, judged from the game's data: does the effect leave a record, does it add to a score)
+const COVS={ok:["확실","Certain","기록에 그대로 남음 — 정확히 집계","left in the records — counted exactly"],
+ est:["추정","Estimated","일부만 기록되거나(CC·특성 보너스·기록 안 되는 부분) 추산함","partly recorded (crowd control, talent bonuses, unrecorded parts): estimated"],
+ none:["모름","Unknown","점수엔 들어가지만 기록이 없음 — '(기록 없음)' 조각의 후보","adds to the score but leaves no record — a candidate of the '(no record)' slice"],
+ na:["해당 없음","Not measured","피해·치유·CC 가 없음(이동·시야·마나·재사용 등)","no damage / healing / crowd control (movement, vision, mana, cooldowns ...)"]};
+const COVW={rec:["기록됨","recorded"],unrec:["기록 안 되는 부분 있음","has unrecorded parts"],cc:["CC 시간 추정","CC time estimated"],in:["기술 합계에 포함(이 특성 몫만 따로 못 나눔)","inside the ability's total (this talent's share not separable)"]};
+function covIcon(c){const [k,n,ne,ic,w,st,why,pk,seen]=c,nm=LANG==="en"?ne:n,s=COVS[st]||COVS.na;
+ const tip=`${nm} — ${tr(s[0],s[1])}: ${tr(s[2],s[3])}`+(why&&why.length?" · "+why.map(x=>COVW[x]?tr(COVW[x][0],COVW[x][1]):x).join(", "):"")+(pk?tr(" · 이 경기에서 고름"," · picked this game"):"")+(seen?tr(" · 이 경기 기록 있음"," · in this game's records"):"");
+ return `<span class="cvi ${st}${pk?" pk":""}" title="${tip.replace(/"/g,"&quot;")}">${ic&&D.icons[ic]?`<img src="${D.icons[ic]}" alt="">`:`<i>${nm.slice(0,2)}</i>`}${st==="none"?"<b>✕</b>":""}</span>`}
+function covShow(){const el=document.getElementById("cov");el.style.display="block";
+ const LV=[1,4,7,10,13,16,20];
+ el.innerHTML=`<div class="cvbox"><div class="cvtop"><b>${tr("집계 범위 — 영웅별 기술·특성","What is counted — abilities and talents per hero")}</b><button id="covx">${tr("닫기 ✕","Close ✕")}</button></div>
+ <div class="cvleg">${["ok","est","none","na"].map(k=>`<span class="cvi ${k}"><i></i>${k==="none"?"<b>✕</b>":""}</span> <b>${tr(COVS[k][0],COVS[k][1])}</b> ${tr(COVS[k][2],COVS[k][3])}`).join("<br>")}<br><span class="cvi ok pk"><i></i></span> ${tr("테두리: 이 경기에서 고른 특성","outline: the talent picked this game")} · ${tr("게임 자료(효과가 기록·점수에 남는지)로 판정, 아이콘에 마우스를 올리면 이유","judged from the game data (does each effect leave a record / add to a score); hover an icon for why")}</div>
+ <table class="cvt"><tr><th></th><th>${tr("기술","Abilities")}</th>${LV.map(l=>`<th>${l}</th>`).join("")}</tr>`+
+ D.heroes.map(h=>{const cv=h.cov||[];return `<tr class="t${h.team}"><td class="cvh">${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}<span>${hn(h)}</span></td><td class="cva">${cv.filter(c=>c[0]==="a").map(covIcon).join("")}</td>`+
+  LV.map(l=>`<td class="cvl">${cv.filter(c=>c[0]==="t"&&c[4]===l).map(covIcon).join("")}</td>`).join("")+"</tr>"}).join("")+`</table></div>`;
+ document.getElementById("covx").onclick=()=>{el.style.display="none"};el.onclick=e=>{if(e.target===el)el.style.display="none"}}
+document.getElementById("covb").onclick=covShow;
 function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.querySelector(".viz-root").style.zoom=Z;document.getElementById("zv").textContent=Math.round(Z*100)+"%";
  try{localStorage.setItem("donut.zoom",Z)}catch(e){}if(D){board();show()}}
 document.getElementById("zoom").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=+b.dataset.z;setZoom(d?Z+d*0.1:1)};
@@ -1035,6 +1347,7 @@ const ALL=[0,Infinity],rel=()=>cur.rel&&cur.rg.mode!=="all",pct=(v,f)=>f>0?(v/f*
 const BM={3:"siege",4:"hero",5:"healed",6:"self",8:"merc",9:"taken",10:"cc"};
 function cellv(h,c,w){
  if(!w)return h.sc[c]||0;
+ if(c===7&&h.xpw)return h.xpw.reduce((s,[b,v])=>s+(inW([0,0,0,b],w)?v:0),0);
  const n=a=>a.filter(t=>t>=w[0]&&t<w[1]).length;
  if(c===0)return n(h.ev.kill);if(c===1)return Math.max(0,n(h.ev.take)-n(h.ev.kill));if(c===2)return n(h.ev.death);
  if(c===11)return h.ev.dead.reduce((s,[a,b])=>s+Math.max(0,Math.min(b,w[1])-Math.max(a,w[0])),0);
@@ -1608,12 +1921,39 @@ def check(sync, meta_path):
             taken[r["tgt"][1]] += r["amt"].get(96, 0)
     vals = ratios + [taken[p] / _dt[p - 1] for p in sorted(team) if p - 1 < len(_dt) and _dt[p - 1]]
     rel = round(100 * sum(max(0.0, 1 - abs(x - 1)) for x in vals) / len(vals))
+    # 10 s check: at every keyframe the game's own hero damage score vs the hero damage records up to it
+    kcheck, kcheck_en = "", ""
+    try:
+        _sf = pathlib.Path(sync)
+        ksc = KS.load(_sf if _sf.is_dir() else _sf.parent)
+    except Exception:
+        ksc = {}
+    if ksc:
+        hits = sorted((r["loop"], r["src"][1], r["amt"].get(96, 0)) for r in recs
+                      if r["kind"] == 0 and r["src"][1] in team and r["tgt"][1] in team
+                      and team[r["src"][1]] != team[r["tgt"][1]] and r["tgt"] in hu)
+        cum, j, errs, ok = collections.Counter(), 0, [], 0
+        for L in sorted(ksc):
+            while j < len(hits) and hits[j][0] <= L:
+                cum[hits[j][1]] += hits[j][2]
+                j += 1
+            for q in team:
+                s = ksc[L].get(q, {}).get("hero", 0)
+                if s >= 500:
+                    e = abs(cum[q] - s) / s
+                    errs.append(e)
+                    ok += e <= 0.1
+        if errs:
+            kcheck = (f" · 10초 검산: {len(ksc)}구간 × 영웅 {len(team)}명 중 {round(100 * ok / len(errs))}%가 게임 점수와 10% 안"
+                      f"(평균 차이 {100 * sum(errs) / len(errs):.1f}%)")
+            kcheck_en = (f" · 10 s check: {round(100 * ok / len(errs))}% of {len(ksc)} keyframes × {len(team)} heroes within 10% of the "
+                         f"game's score (mean gap {100 * sum(errs) / len(errs):.1f}%)")
     text = f"신뢰도 {rel}% · " + (f"실제 경기와 같음 — 영웅 {len(ratios)}명 중 {good}명의 영웅 피해가 리플레이 기록 점수와 10% 안" if same else
             f"실제 경기와 다르게 재생됨 — 영웅 피해가 기록 점수와 맞는 영웅이 {len(ratios)}명 중 {good}명뿐. "
-            "이 리플레이는 원본도 지금 게임에서 다른 경기로 재생됩니다. 아래 값은 재생된 경기 기준")
+            "이 리플레이는 원본도 지금 게임에서 다른 경기로 재생됩니다. 아래 값은 재생된 경기 기준") + kcheck
     en = f"Reliability {rel}% · " + (f"Same as the real game — hero damage of {good} of {len(ratios)} heroes within 10% of the replay's recorded score" if same else
           f"Played back differently from the real game — hero damage matches the recorded score for only {good} of {len(ratios)} heroes. "
-          "This replay plays a different game in the current client even untouched. Values below are of the game played back")
+          "This replay plays a different game in the current client even untouched. Values below are of the game played back") + kcheck_en
     return same, text, en
 
 
