@@ -31,7 +31,7 @@ STDLIB = ["csv", "statistics", "decimal", "fractions", "heapq", "bisect", "datac
 
 SOURCES = ["donut_app.py", "gamedata.py", "effect_history.py", "hsd.py", "make_donut.py", "adjust.py", "cc_table.py",
            "replay_analyze.py", "timeline.py", "stats.py", "stats_check.py", "stats_replay.py", "effect_buttons.py",
-           "make_view.py", "icons.py", "versioned.py", "kf_pos.py", "pos_script.py",
+           "make_view.py", "icons.py", "versioned.py", "kf_pos.py", "pos_script.py", "replay_events.py",
            "vendor/CascExtractor.exe", "vendor/LICENSE-CascExtractor.txt", "hero_portraits.json", "donut.ico", "vendor/mpyq.py", "vendor/protocol91756.py", "vendor/decoders.py"]
 # the 2D replay page's own parser (hotscrap.com/replay), kept in the site repo: the .hsd's "rv" (hsd._add_rv)
 SITE_TOOLS = HERE.parents[2] / "hots_scrap" / "tools"
@@ -55,8 +55,11 @@ README = """리플레이 세부 통계 (HotSDonut)
 - 새 패치: 프로그램을 새로 받을 필요 없음. [통계 만들기]를 누르면 그 패치 자료(약 0.8MB)를 hotscrap.com 에서 저절로 받아 옵니다
   (%LOCALAPPDATA%\\SinonisReplay\\packs 에 저장). 자료가 아직 안 올라왔으면 [간이 통계]만 됩니다. 인터넷이 안 되면 받은 <빌드>.pack.gz 를
   exe 옆 packs 폴더에 넣어도 됩니다.
-- 칼바람 나락·난투 리플레이는 간이 통계만 됩니다.
-- 비공식 도구입니다. 게임 파일·메모리는 건드리지 않고, 리플레이 사본과 게임이 스스로 쓰는 임시 저장 파일만 읽습니다.
+- [통계 만들기]는 일반 전장과 무작위 경기를 지원합니다. 난투 리플레이는 간이 통계만 됩니다.
+- 통계에는 오차가 있을 수 있습니다. 결과 페이지 맨 위 판정이 ✔ 인 경기는 영웅 피해가 리플레이에 저장된 점수와 대개 ±3% 안에서 맞습니다.
+  ⚠(다르게 재생됨) 경기는 재생된 경기 기준 값이라 실제와 다를 수 있습니다. 무작위 경기는 미니언·건물 피해를 기술별로 나누지 않습니다.
+- 비공식 도구입니다. 게임 메모리는 건드리지 않고, 리플레이 사본과 게임이 스스로 쓰는 임시 저장 파일만 읽습니다.
+  무작위 경기는 고친 맵을 Battle.net 캐시 폴더에 새 파일로 잠깐 넣었다가 결과가 나오면 지웁니다(원래 파일은 그대로).
 """
 README_EN = """Replay Detailed Stats (HotSDonut)
 
@@ -79,9 +82,13 @@ talents, kills / deaths (no split by skill or target).
 - New patch: no new program needed. [Make stats] downloads that patch's data (about 0.8 MB) from hotscrap.com by
   itself (saved in %LOCALAPPDATA%\\SinonisReplay\\packs). Until it is out, only quick stats work. Offline, a
   <build>.pack.gz can be put in a "packs" folder next to the exe. Quick stats work for any patch.
-- ARAM / brawl replays: quick stats only.
-- Unofficial tool. It does not touch game files or memory; it reads only the replay copy and the save files the
-  game writes by itself.
+- [Make stats] supports normal maps and random-hero (ARAM) games; brawl replays get quick stats only.
+- The stats can be off a little. When the check at the top of the result page is ✔, hero damage matches the score saved in
+  the replay, mostly within ±3%. A ⚠ (played differently) game shows the replayed game, which may differ from the real one.
+  Random-hero games don't split minion / structure damage by skill.
+- Unofficial tool. It does not touch game memory; it reads only the replay copy and the save files the game writes by
+  itself. For a random-hero game it puts the edited map into the Battle.net cache folder as a new file for a while and
+  removes it once the result is made (the original files stay as they are).
 """
 
 

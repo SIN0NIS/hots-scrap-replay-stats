@@ -788,6 +788,7 @@ body.bm-fold #board,body.bm-fold #tstat{display:none!important}
 button .ic{width:24px;height:24px;margin:-3px 6px -3px -4px}
 .check{font-size:13px;margin:-4px 0 12px;padding:6px 10px;border-radius:6px;background:var(--surface-2);display:inline-block}
 .check b{margin-right:6px}
+.rely{font-size:12px;color:var(--text-secondary);margin:-6px 0 12px;max-width:900px;line-height:1.5}
 .tag.obj{border-color:var(--hi);color:var(--hi);background:var(--hi3)}
 .tag{font-size:11px;border:1px solid var(--text-secondary);color:var(--text-secondary);border-radius:3px;padding:0 3px;margin-left:4px}
 .mnote{font-size:12px;color:var(--text-secondary);margin:0 0 2px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1599,10 +1600,18 @@ def check(sync, meta_path):
         return None, "실제 점수가 없음", "No recorded score"
     good = sum(abs(x - 1) <= 0.1 for x in ratios)
     same = good >= len(ratios) * 0.7
-    text = (f"실제 경기와 같음 — 영웅 {len(ratios)}명 중 {good}명의 영웅 피해가 리플레이 기록 점수와 10% 안" if same else
+    # reliability of this result: how close hero damage and damage taken of every hero come to the replay's own
+    # scores, 100% = all equal (each value scores 1 - its relative error, at least 0; the mean of them)
+    taken = collections.Counter()
+    for r in recs:
+        if r["kind"] == 0 and r["tgt"] in hu:
+            taken[r["tgt"][1]] += r["amt"].get(96, 0)
+    vals = ratios + [taken[p] / _dt[p - 1] for p in sorted(team) if p - 1 < len(_dt) and _dt[p - 1]]
+    rel = round(100 * sum(max(0.0, 1 - abs(x - 1)) for x in vals) / len(vals))
+    text = f"신뢰도 {rel}% · " + (f"실제 경기와 같음 — 영웅 {len(ratios)}명 중 {good}명의 영웅 피해가 리플레이 기록 점수와 10% 안" if same else
             f"실제 경기와 다르게 재생됨 — 영웅 피해가 기록 점수와 맞는 영웅이 {len(ratios)}명 중 {good}명뿐. "
             "이 리플레이는 원본도 지금 게임에서 다른 경기로 재생됩니다. 아래 값은 재생된 경기 기준")
-    en = (f"Same as the real game — hero damage of {good} of {len(ratios)} heroes within 10% of the replay's recorded score" if same else
+    en = f"Reliability {rel}% · " + (f"Same as the real game — hero damage of {good} of {len(ratios)} heroes within 10% of the replay's recorded score" if same else
           f"Played back differently from the real game — hero damage matches the recorded score for only {good} of {len(ratios)} heroes. "
           "This replay plays a different game in the current client even untouched. Values below are of the game played back")
     return same, text, en

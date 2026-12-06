@@ -4,7 +4,7 @@
 # so both archives keep their own MPQ format. The original replay is only read.
 #   python stats_replay.py <replay.StormReplay>
 # Output: "<same name> (통계).StormReplay" next to the original; map: <game>\Maps\Heroes\SinonisReplayMaps\<map>_stats_<hash>.
-import sys, json, shutil, hashlib, pathlib
+import os, sys, json, shutil, hashlib, pathlib
 
 HERE = pathlib.Path(__file__).parent
 VIEWER = HERE.parents[1] / "hots_replay_view" / "tools"   # the published camera tool (StormLib writer)
@@ -63,6 +63,112 @@ def extend_replay(path, extra):
     path.write_bytes(bytes(raw))
 
 
+# --- random-hero (ARAM) games, 2026-12-06 (tested on all four maps of the mode).
+# Their maps are brawl maps: pointing the replay at a local map fails with a mod-data mismatch, and the game checks
+# a cache map's bytes against its name (the sha256) at load and fetches the original again. So the edited map goes
+# into the Battle.net cache as a NEW file named by its own sha256, the copy's 32-byte map hash (details, initData,
+# battlelobby) is pointed at it, and the file is removed once the result is made (or at the next start).
+# Only heroes get the bigger history: with every unit limited (as on normal maps) Industrial District played a
+# different game (09: 5/10), heroes only played right (11 / 13: 10/10, hero damage 97-102%).
+ADDED = pathlib.Path(os.environ.get("LOCALAPPDATA", HERE)) / "SinonisReplay" / "cache_added"   # what we put in the cache
+ARAM_AMM = 50101
+# units whose history limit may make a playback leave the real game: born in both drifting Industrial District ARAM
+# games with every unit limited, and in none of eight that played right with the same limit. Not narrowed down yet;
+# a normal-map result that shows them gets a warning (donut_app), to learn more.
+SUSPECTS = ("TownWallRadial8L2", "TownWallRadial20L2", "TownGateL2HorizontalBotVisionBlocked", "TassadarForceWallArtEndUnitLeft")
+OTHERS_LIMIT = ("full", "fullpos")      # copies that limit non-hero units too (normal maps)
+
+
+def is_aram(replay):
+    """the game mode in replay.initData is ARAM (random heroes)"""
+    try:
+        import timeline as T
+        ini = T.protocol.decode_replay_initdata(T.mpyq.MPQArchive(str(replay)).read_file("replay.initData"))
+        return ini["m_syncLobbyState"]["m_gameDescription"]["m_gameOptions"].get("m_ammId") == ARAM_AMM
+    except Exception:
+        return False
+
+
+def suspects(replay):
+    """SUSPECTS unit types born in this replay (tracker events)"""
+    import replay_events
+    _, _, tracker = replay_events.read(replay)
+    born = {replay_events.decode(e["m_unitTypeName"]) for e in tracker if e["_event"] == "NNet.Replay.Tracker.SUnitBornEvent"}
+    return sorted(born & set(SUSPECTS))
+
+
+def merge_unitdata(orig, ours):
+    """the map's own UnitData.xml with our <CUnit> history entries added (inside its entry for the same id)"""
+    import re
+    text = orig.decode("utf-8-sig")
+    add = ours.decode("utf-8")
+    for m in re.finditer(r'  <CUnit id="([^"]+)">' + NL + '(.*?)  </CUnit>' + NL, add, re.S):
+        uid, body = m.group(1), m.group(2)
+        own = re.search(r'(<CUnit id="' + re.escape(uid) + r'"[^/>]*>)', text)
+        if own:
+            text = text[:own.end()] + NL + body.rstrip() + text[own.end():]
+        else:
+            text = text.replace("</Catalog>", m.group(0) + "</Catalog>", 1)
+    return text.replace('encoding="us-ascii"', 'encoding="utf-8"').encode("utf-8")
+
+
+def cleanup_cache():
+    """remove the cache maps we added; the game may still hold one open -> [(path, ok, note)], try again later"""
+    out = []
+    for rec in sorted(ADDED.glob("*.json")) if ADDED.exists() else []:
+        try:
+            path = pathlib.Path(json.loads(rec.read_text(encoding="utf-8"))["path"])
+        except (OSError, ValueError, KeyError):
+            rec.unlink(missing_ok=True)
+            continue
+        try:
+            path.unlink(missing_ok=True)
+            rec.unlink()
+            out.append((path, True, "removed"))
+        except OSError as e:
+            out.append((path, False, str(e)))
+    return out
+
+
+def cache_copy(replay, suffix, cache_map, built, meta_file):
+    """ARAM: the edited map as a new cache file + the replay copy pointing at it (no sync checks, 20 s longer)"""
+    cache_map = pathlib.Path(cache_map)
+    old = bytes.fromhex(cache_map.stem)
+    data = pathlib.Path(built).read_bytes()
+    new_hex = hashlib.sha256(data).hexdigest()
+    new = bytes.fromhex(new_hex)
+    dest = cache_map.parents[2] / new_hex[:2] / new_hex[2:4] / (new_hex + cache_map.suffix)
+    ADDED.mkdir(parents=True, exist_ok=True)
+    (ADDED / (new_hex + ".json")).write_text(json.dumps({"path": str(dest)}), encoding="utf-8")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:     # the same replay again: the same bytes, maybe still held open by the game -> keep that file
+        same = dest.exists() and dest.stat().st_size == len(data) and hashlib.sha256(dest.read_bytes()).hexdigest() == new_hex
+    except OSError:
+        same = False
+    if not same:
+        dest.write_bytes(data)
+    arc = mpyq.MPQArchive(str(replay))
+    put = {}
+    for n in ("replay.details", "replay.initData", "replay.server.battlelobby"):
+        b = arc.read_file(n)
+        c = b.replace(old, new).replace(cache_map.stem.encode(), new_hex.encode())
+        if c == b:
+            raise SystemExit(f"map hash not found in {n}")
+        put[n] = c
+    for k in range(1, 50):
+        out = replay.with_name(replay.stem + (suffix if k == 1 else f"{suffix[:-1]}-{k})") + replay.suffix)
+        try:
+            mpqwrite.rewrite(replay, out, put=put, delete=["replay.sync.events"])
+            break
+        except PermissionError:
+            continue
+    extend_replay(out, EXTRA_LOOPS)
+    print("cache  ", dest, "(new file; the original", cache_map.name[:12], "untouched)")
+    print("replay ", out)
+    print("meta   ", meta_file)
+    return out, meta_file
+
+
 def main(replay, minimal=False, variant=None):
     """minimal (--minimal): the script only exports the game's own scores at the end (a drift test); the copy is
     then named "(통계-최소)". variant (--variant dummy|empty): other drift tests, "(통계-<variant>)"."""
@@ -73,9 +179,13 @@ def main(replay, minimal=False, variant=None):
     handles = [n[1] for n in node[1][1]] if node and node[1] else []
     src_map, map_arc = C.find_map(handles)
     name, mods = C.map_name(map_arc)
+    aram = False
     if any("heroesbrawlmods" in m.lower() for m in mods):
-        raise SystemExit("brawl / ARAM replay: the map can't be swapped (mod-data mismatch)")
-    mods = C.mod_chain(handles) or mods
+        aram = is_aram(replay) and variant in ("full", "fullpos")
+        if not aram:
+            raise SystemExit("brawl replay: the map can't be swapped (mod-data mismatch)")
+    else:
+        mods = C.mod_chain(handles) or mods
 
     # map: only MapScript.galaxy that starts the tally + the tally script. No camera data: the viewer's camera files
     # (player zoom table, yaw) are part of the synchronized state, and a playback that drifts from the recorded game
@@ -129,7 +239,7 @@ def main(replay, minimal=False, variant=None):
     elif variant in ("full", "fullpos") or str(variant)[:2].isdigit():   # histlimit + every other unit keeps its damage history too (siege targets)
         heroes = ["StormHero", "StormHeroMounted"] + sorted({v["hero"] for v in info["players"].values() if v["hero"]})
         import gamedata
-        others = [u for u in gamedata.unit_ids(int(str(info["build"]).rsplit(".", 1)[-1]), mods) if u not in heroes]
+        others = [] if aram else [u for u in gamedata.unit_ids(int(str(info["build"]).rsplit(".", 1)[-1]), mods) if u not in heroes]
         hist = lambda u, both: (f'  <CUnit id="{u}">' + NL + f'    <EffectHistoryLimit index="Damage" value="{HIST_LIMIT}"/>' + NL
                                 + (f'    <EffectHistoryLimit index="Healing" value="{HIST_LIMIT}"/>' + NL if both else "")
                                 + "  </CUnit>" + NL)
@@ -190,6 +300,10 @@ def main(replay, minimal=False, variant=None):
     else:
         put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
         put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = stats.galaxy(replay, replay_id, info, minimal).encode("utf-8")
+    ud = "Base.StormData" + BS + "GameData" + BS + "UnitData.xml"
+    if aram and ud in put:     # keep the map's own unit edits (a normal copy replaces the file)
+        empty = ('<?xml version="1.0" encoding="utf-8"?>' + NL + "<Catalog>" + NL + "</Catalog>" + NL).encode()
+        put[ud] = merge_unitdata(map_arc.read_file(ud) or empty, put[ud])
     C.WORK.mkdir(parents=True, exist_ok=True)
     built = C.WORK / f"{name}_stats.StormMap"
     mpqwrite.rewrite(src_map, built, put=put)
@@ -197,6 +311,8 @@ def main(replay, minimal=False, variant=None):
     missing = [n for n in put if n not in names]
     if missing:
         raise SystemExit(f"not in the built map: {missing}")
+    if aram:
+        return cache_copy(replay, suffix, src_map, built, meta_file)
     map_rel = f"{C.MAP_DIR_REL}/{name}_stats_{hashlib.md5(built.read_bytes()).hexdigest()[:8]}.StormMap"
     dest_map = C.GAME / "Maps" / pathlib.PurePosixPath(map_rel)
     dest_map.parent.mkdir(parents=True, exist_ok=True)

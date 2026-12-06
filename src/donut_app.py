@@ -208,6 +208,37 @@ def replay_meta(key, replay):
             "teams": [x["m_teamId"] for x in pl], "myteam": me["m_teamId"] if me else None}
 
 
+# the readme files next to an exe of 1.0.2 or older say random-hero (ARAM) games get quick stats only: a code pack
+# can't replace them, so the lines are rewritten in place (the same text as make_dist.py's README / README_EN now)
+README_FIX = {
+    "읽어보기.txt": ("- 칼바람 나락·난투 리플레이는 간이 통계만 됩니다.",
+                   "- [통계 만들기]는 일반 전장과 무작위 경기를 지원합니다. 난투 리플레이는 간이 통계만 됩니다.\n"
+                   "- 통계에는 오차가 있을 수 있습니다. 결과 페이지 맨 위에 경기마다 신뢰도(영웅 피해·받은 피해를 리플레이에 저장된\n"
+                   "  점수와 비교한 일치도)가 나옵니다. ⚠(다르게 재생됨) 경기는 재생된 경기 기준 값이라 실제와 다를 수 있습니다.\n"
+                   "  무작위 경기는 미니언·건물 피해를 기술별로 나누지 않습니다.\n"
+                   "- 무작위 경기는 고친 맵을 Battle.net 캐시 폴더에 새 파일로 잠깐 넣었다가 결과가 나오면 지웁니다(원래 파일은 그대로)."),
+    "README (English).txt": ("- ARAM / brawl replays: quick stats only.",
+                             "- [Make stats] supports normal maps and random-hero (ARAM) games; brawl replays get quick stats only.\n"
+                             "- The stats can be off a little. The top of each result shows its reliability (hero damage and damage\n"
+                             "  taken vs the scores saved in the replay). A ⚠ (played differently) game shows the replayed game,\n"
+                             "  which may differ from the real one. Random-hero games don't split minion / structure damage by skill.\n"
+                             "- For a random-hero game the edited map goes into the Battle.net cache folder as a new file for a while\n"
+                             "  and is removed once the result is made (the original files stay as they are)."),
+}
+
+
+def readme_fix():
+    for name, (old, new) in README_FIX.items():
+        f = APP_DIR / name
+        try:
+            t = f.read_bytes().decode("utf-8-sig")
+            if old in t:
+                nl = "\r\n" if "\r\n" in t else "\n"
+                f.write_bytes(t.replace(old, new.replace("\n", nl)).encode("utf-8-sig"))
+        except OSError:
+            pass
+
+
 def kind_of(f):
     return "quick" if pathlib.Path(f).stem.endswith("(간이)") else "full"
 
@@ -308,10 +339,12 @@ class App:
         self.idx = load_index()
         self.q, self.f_map, self.f_hero, self.f_when = tk.StringVar(), tk.StringVar(), tk.StringVar(), tk.StringVar()
         self.f_scope, self.f_patch, self.f_kind = tk.StringVar(), tk.StringVar(), tk.StringVar()
+        self.f_order = tk.StringVar()
         self._after = None
         self.ui()
         threading.Thread(target=self.renew, daemon=True).start()
         threading.Thread(target=self.index_all, daemon=True).start()
+        threading.Thread(target=self.cache_back, args=(False,), daemon=True).start()   # a random-hero map left in the cache
 
     def renew(self):
         """after the program's code was renewed (launcher.py): the kept games' stats made again with it, and the
@@ -326,6 +359,7 @@ class App:
                 old = APP_DIR / "도넛 통계 보기.html"      # the page's old name (same page)
                 if old.exists():
                     old.unlink()
+                readme_fix()
                 save_settings(viewer_code=code)
             except Exception:
                 pass
@@ -380,10 +414,11 @@ class App:
 
     # --- the filters above the replay list: a search box, map, my hero, period
     ALL_MAP, ALL_HERO = ("전체 맵", "All maps"), ("영웅 전체", "All heroes")
-    # the kind of battleground: normal ones take [Make stats]; ARAM / brawl / custom / try mode only quick stats
-    KIND = (("모든 전장", "All modes", ""), ("일반 전장", "Normal maps", "normal"), ("칼바람 (무작위)", "ARAM", "aram"),
+    # the kind of battleground: normal ones and random-hero (ARAM) games take [Make stats]; brawl / custom / try mode only quick stats
+    KIND = (("모든 전장", "All modes", ""), ("일반 전장", "Normal maps", "normal"), ("무작위", "Random heroes (ARAM)", "aram"),
             ("기타 (난투·연습 등)", "Other (brawl, custom, try)", "other"))
     SCOPE = (("내가 한", "Played by me", "me"), ("우리 팀", "My team", "ally"), ("상대 팀", "Enemy team", "enemy"), ("아무나", "Anyone", "any"))
+    ORDER = (("계정별", "By account", "acc"), ("최신순", "Newest first", "new"), ("오래된 순", "Oldest first", "old"))
     WHEN = (("전체 기간", "All time", 0), ("오늘", "Today", 1), ("최근 7일", "Last 7 days", 7), ("최근 30일", "Last 30 days", 30))
 
     @staticmethod
@@ -446,6 +481,13 @@ class App:
         if sc == "any":
             return hr in hs
         return any(h == hr and i < len(ts) and mt is not None and (ts[i] == mt) == (sc == "ally") for i, h in enumerate(hs))
+
+    def order(self):
+        return next((k for ko, en, k in self.ORDER if self.f_order.get() in (ko, en)), "acc")
+
+    def order_changed(self, *_):
+        save_settings(order=self.order())
+        self.fill()
 
     def days(self):
         return next((d for ko, en, d in self.WHEN if self.f_when.get() in (ko, en)), 0)
@@ -531,7 +573,17 @@ class App:
         lf = ttk.Frame(pw)
         lh = ttk.Frame(lf)
         lh.pack(fill="x")
-        ttk.Label(lh, text=L("리플레이 (계정별 폴더)", "Replays (a folder per account)"), font=("", 10, "bold")).pack(side="left")
+        ttk.Label(lh, text=L("리플레이", "Replays"), font=("", 10, "bold")).pack(side="left")
+        if self.f_order.get() not in [x for ko, en, _ in self.ORDER for x in (ko, en)]:
+            o = settings().get("order", "acc")
+            self.f_order.set(next((L(ko, en) for ko, en, k in self.ORDER if k == o), L(*self.ORDER[0][:2])))
+        else:     # a language switch: the same choice in the new language
+            o = self.order()
+            self.f_order.set(next(L(ko, en) for ko, en, k in self.ORDER if k == o))
+        ttk.Label(lh, text=L("  보기", "  Show")).pack(side="left")
+        co = ttk.Combobox(lh, textvariable=self.f_order, state="readonly", width=12, values=[L(ko, en) for ko, en, _ in self.ORDER])
+        co.pack(side="left", padx=(4, 0))
+        co.bind("<<ComboboxSelected>>", self.order_changed)
         ttk.Button(lh, text=L("계정 이름 바꾸기 (F2)", "Rename account (F2)"), width=20, command=self.rename).pack(side="right")
         fb = ttk.Frame(lf)
         fb.pack(fill="x", pady=(4, 4))
@@ -635,10 +687,10 @@ class App:
         self.bar = ttk.Progressbar(top, maximum=100)
         self.bar.pack(fill="x", pady=4)
         ttk.Label(top, wraplength=1080, foreground="#777", text=L(
-            "칼바람 나락·난투 리플레이는 [통계 만들기]를 지원하지 않습니다(간이 통계는 됨). "
+            "[통계 만들기]는 일반 전장과 무작위 경기를 지원합니다. 난투 리플레이는 간이 통계만 됩니다. "
             "결과 페이지 맨 위에 실제 경기와 같은지(리플레이에 저장된 점수와 비교)가 표시됩니다.",
-            "ARAM / brawl replays can't use [Make stats] (quick stats work). The top of the result page tells whether the "
-            "playback matched the real game (compared with the scores saved in the replay).")).pack(anchor="w")
+            "[Make stats] supports normal maps and random-hero (ARAM) games; brawl replays get quick stats only. The top of "
+            "the result page tells whether the playback matched the real game (compared with the scores saved in the replay).")).pack(anchor="w")
         site = ttk.Label(top, wraplength=1080, foreground="#1a5fb4", cursor="hand2", text=L(
             f".hsd 결과는 [결과 보기], exe 옆 '{VIEWER}', 또는 사이트 hotscrap.com/donut 에서 열립니다(폰 포함) — 누르면 사이트 열기",
             f"Open .hsd results with [View result], '{VIEWER}' next to the exe, or on the site hotscrap.com/donut (phones too) — click to open"))
@@ -678,12 +730,27 @@ class App:
         k = kind_of(r)
         return (L("✔ 세부 통계", "✔ full stats") if k == "full" else L("○ 간이 통계", "○ quick stats")), (k,)
 
+    def row(self, k, mt, p, flat=False):
+        """a replay row: (text, values, tags); flat (one list by time) adds the year and the account"""
+        m, tg = self.mark(p)
+        md = self.idx.get(str(p)) or {}
+        wl = (L("승", "W") if md.get("win") else L("패", "L")) if md.get("win") is not None else ""
+        me = f"{md['hero']} {wl}".strip() if md.get("hero") else ""
+        ver = ".".join((md.get("ver") or "").split(".")[:3])
+        when = time.strftime("%y-%m-%d %H:%M" if flat else "%m-%d %H:%M", time.localtime(mt))
+        acc = (settings().get("acc_alias", {}).get(k) or L(f"계정{self.nums.get(k, 0)}", f"Account {self.nums.get(k, 0)}")) if flat else ""
+        return (f"{when}   {('[' + me + ']   ') if me else ''}{p.stem}",
+                ((f"{acc}  " if acc else "") + (f"{ver}  " if ver else "") + m,), tg)
+
     def fill(self):
-        """the left tree: a folder per account (numbered, user's own name), its replays listed when opened"""
+        """the left tree: a folder per account (numbered, user's own name), its replays listed when opened;
+        or every replay in one list, newest / oldest first"""
         keep = self.selected()
         t = self.tree
         t.delete(*t.get_children())
         self.paths, self.filled = {}, set()
+        flat = self.order() != "acc"
+        t.heading("#0", text=L("리플레이", "Replay") if flat else L("계정 / 리플레이", "Account / replay"), anchor="w")
         if self.picked:
             t.insert("", "end", iid="picked", text=L("직접 고른 파일", "Picked files"), values=("",), open=True, tags=("acc",))
             for i, p in enumerate(self.picked):
@@ -692,7 +759,15 @@ class App:
                 self.paths[f"picked/{i}"] = p
         flt = self.filtering()
         shown = 0
-        for k, items in sorted(self.accs, key=lambda kv: self.nums.get(kv[0], 999)):
+        if flat:
+            rows = [(mt, p, k, i) for k, items in self.accs for i, (mt, p) in enumerate(items) if not flt or self.match(mt, p)]
+            rows.sort(key=lambda r: r[0], reverse=self.order() == "new")
+            for mt, p, k, i in rows:
+                text, values, tg = self.row(k, mt, p, True)
+                t.insert("", "end", iid=f"{k}/{i}", text=text, values=values, tags=tg)
+                self.paths[f"{k}/{i}"] = p
+            shown = len(rows)
+        for k, items in sorted(self.accs, key=lambda kv: self.nums.get(kv[0], 999)) if not flat else []:
             if flt:
                 hit = [(mt, p) for mt, p in items if self.match(mt, p)]
                 if not hit:
@@ -706,14 +781,14 @@ class App:
             t.insert(k, "end", iid=k + "/…", text="…")           # a placeholder: replays are listed when opened
         if not self.accs:
             t.insert("", "end", text=L("(리플레이가 없습니다)", "(no replays)"))
-        elif flt and not shown:
+        elif (flt or flat) and not shown:
             t.insert("", "end", text=L("(맞는 리플레이가 없습니다)", "(no replay matches)"))
         if flt:
             if not self.job:
                 self.status.set(L(f"거른 결과: {shown}판", f"Filtered: {shown} games"))
         elif not self.job and self.status.get().startswith(("거른 결과", "Filtered")):
             self.status.set(L("대기 중", "Ready"))
-        if not flt and self.acc in dict(self.accs):
+        if not flt and not flat and self.acc in dict(self.accs):
             t.item(self.acc, open=True)
             self.list_replays(self.acc)
         want = next((i for i, p in self.paths.items() if p == keep), None)
@@ -723,7 +798,7 @@ class App:
             t.selection_set(want)
             t.focus(want)
             t.see(want)
-            if t.exists(self.acc):
+            if not flat and t.exists(self.acc):
                 t.see(self.acc)           # its account folder in sight too
 
     def list_replays(self, k):
@@ -736,14 +811,9 @@ class App:
         for i, (mt, p) in enumerate(dict(self.accs)[k]):
             if flt and not self.match(mt, p):
                 continue
-            m, tg = self.mark(p)
             iid = f"{k}/{i}"
-            md = self.idx.get(str(p)) or {}
-            wl = (L("승", "W") if md.get("win") else L("패", "L")) if md.get("win") is not None else ""
-            me = f"{md['hero']} {wl}".strip() if md.get("hero") else ""
-            ver = ".".join((md.get("ver") or "").split(".")[:3])
-            t.insert(k, "end", iid=iid, text=f"{time.strftime('%m-%d %H:%M', time.localtime(mt))}   {('[' + me + ']   ') if me else ''}{p.stem}",
-                     values=((f"{ver}  " if ver else "") + m,), tags=tg)
+            text, values, tg = self.row(k, mt, p)
+            t.insert(k, "end", iid=iid, text=text, values=values, tags=tg)
             self.paths[iid] = p
 
     def opened(self):
@@ -757,7 +827,7 @@ class App:
         sel = self.tree.selection()
         if not sel:
             return None
-        k = sel[0] if sel[0] in dict(self.accs) else self.tree.parent(sel[0])
+        k = sel[0] if sel[0] in dict(self.accs) else self.tree.parent(sel[0]) or sel[0].rsplit("/", 1)[0]
         return k if k in dict(self.accs) else None
 
     def rename(self):
@@ -806,8 +876,8 @@ class App:
         for iid, p in self.paths.items():
             m, tg = self.mark(p)
             if self.tree.parent(iid) != "picked":
-                ver = ".".join(((self.idx.get(str(p)) or {}).get("ver") or "").split(".")[:3])
-                m = (f"{ver}  " if ver else "") + m
+                k = iid.rsplit("/", 1)[0]
+                _, (m,), tg = self.row(k, 0, p, self.tree.parent(iid) == "")
             self.tree.item(iid, values=(m,), tags=tg)
         self.fill_results()
 
@@ -976,13 +1046,14 @@ class App:
                 copy, meta = stats_replay.main(str(f), False, variant)
             except SystemExit as e:
                 msg = str(e)
-                self.say(L("칼바람 나락·난투 리플레이는 지원하지 않습니다 ([간이 통계]는 됩니다)", "ARAM / brawl replays are not supported ([Quick stats] works)")
+                self.say(L("난투 리플레이는 지원하지 않습니다 ([간이 통계]는 됩니다)", "Brawl replays are not supported ([Quick stats] works)")
                          if "brawl" in msg.lower() else L("사본 만들기 실패: ", "Could not make the copy: ") + msg)
                 self.root.after(0, self.busy, False)
                 return
             total = json.loads(pathlib.Path(meta).read_text(encoding="utf-8")).get("total_loops") or 1
             end = 940 if variant == "allfx" else int(total)
-            job = {"replay": f, "copy": copy, "meta": meta, "end": end, "variant": variant, "build": build, "nopos": nopos}
+            job = {"replay": f, "copy": copy, "meta": meta, "end": end, "variant": variant, "build": build, "nopos": nopos,
+                   "aram": stats_replay.is_aram(f)}
             job["collector"] = Collector(lambda loop: self.on_loop(job, loop))
             self.job = job
             os.startfile(str(copy))
@@ -1006,7 +1077,23 @@ class App:
             self.job = None
             threading.Thread(target=self.finish, args=(job,), daemon=True).start()
 
+    def cache_back(self, after_game):
+        """random-hero games: remove the map we put in the Battle.net cache; the game may still hold it -> every 5 s"""
+        try:
+            import stats_replay
+        except Exception:
+            return
+        for n in range(720):
+            res = stats_replay.cleanup_cache()
+            if all(ok for _, ok, _ in res):
+                return
+            if n == 0 and not after_game:
+                print("cache map still held by the game, retrying", flush=True)
+            time.sleep(5)
+
     def finish(self, job):
+        if job.get("aram"):
+            threading.Thread(target=self.cache_back, args=(True,), daemon=True).start()
         try:
             job["collector"].save()
             session = job["collector"].session
@@ -1022,12 +1109,31 @@ class App:
                 note = job.get("nopos")
                 if note is None and job["variant"] == "fullpos" and not job["collector"].loops:
                     note = PS.NoPos("게임에서 위치 기록이 나오지 않음", "the game gave no position records")
+                warn = ""
+                import stats_replay
+                if job["variant"] in stats_replay.OTHERS_LIMIT and not job.get("aram"):
+                    try:
+                        sus = stats_replay.suspects(job["replay"])
+                    except Exception as e:
+                        sus = []
+                        print("suspects:", e)
+                    if sus:
+                        warn = chr(10) + L("⚠ 의심 유닛 등장: ", "⚠ Suspect unit types: ") + ", ".join(sus) + L(
+                            " — 판정이 '다르게 재생됨'이면 이 유닛의 기록 상한이 원인일 수 있어요",
+                            " — if the check says the playback differs, their effect-history limit may be the cause")
+                        try:
+                            lg = pathlib.Path(os.environ["LOCALAPPDATA"]) / "SinonisReplay" / "suspects.log"
+                            with open(lg, "a", encoding="utf-8") as fh:
+                                fh.write(chr(9).join((time.strftime("%Y-%m-%d %H:%M"), str(job["variant"]),
+                                                      pathlib.Path(job["replay"]).name, ", ".join(sus))) + chr(10))
+                        except OSError:
+                            pass
                 self.say(L(f"완료: {f.name} ({f.stat().st_size // 1024} KB) — 리플레이는 닫아도 됩니다. 보기 화면에 열었습니다 "
                            f"(오른쪽 결과 목록에서 언제든 다시 열기)",
                            f"Done: {f.name} ({f.stat().st_size // 1024} KB) — you can close the replay. It is open in the viewer "
                            f"(open it again any time from the results list on the right)")
                          + (chr(10) + L(f"⚠ 위치정보 추출 불가: {note.ko} — 나머지 통계는 정상입니다",
-                                        f"⚠ Hero positions unavailable: {note.en} — the rest of the stats are fine") if note else ""))
+                                        f"⚠ Hero positions unavailable: {note.en} — the rest of the stats are fine") if note else "") + warn)
                 self.root.after(0, self.refresh)
                 self.root.after(0, self.reveal, f)
             self.progress(100)
