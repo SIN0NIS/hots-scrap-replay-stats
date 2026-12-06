@@ -991,6 +991,13 @@ body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b2
 .cvi img,.cvi i{width:100%;height:100%;display:block;object-fit:cover;font-style:normal;font-size:10px;text-align:center;line-height:26px;background:var(--surface-1)}
 .cvi.est img,.cvi.est i{filter:grayscale(1);opacity:.55}.cvi.none img,.cvi.none i{filter:grayscale(1);opacity:.35}.cvi.na img,.cvi.na i{filter:grayscale(1);opacity:.18}
 .cvi b{position:absolute;inset:0;color:#ff4d5e;font-size:24px;line-height:26px;text-align:center;font-weight:700;text-shadow:0 0 3px #000}
+#relb{font-size:12px;padding:2px 8px;margin-left:4px;cursor:pointer}
+.rlt{border-collapse:collapse;font-size:13px;margin:6px 0 14px}.rlt th{font-weight:400;color:var(--text-secondary);font-size:12px;padding:3px 8px;text-align:right;white-space:nowrap}
+.rlt td{padding:3px 8px;text-align:right;white-space:nowrap;border-top:1px solid var(--w07)}.rlt td.cvh{text-align:left}.rlt tr.t0 td.cvh{border-left:4px solid var(--blueline)}.rlt tr.t1 td.cvh{border-left:4px solid var(--redline)}
+.rlt tr.tot td{font-weight:600;border-top:2px solid var(--grid)}.rlt .sub{color:var(--text-secondary);font-size:11px}
+.rg{background:rgba(60,170,90,.22)}.ry{background:rgba(220,170,40,.25)}.rr{background:rgba(220,70,60,.25)}
+.rlx{font-size:12.5px;color:var(--text-secondary);line-height:1.7;margin:0 0 10px;padding-left:18px}.rlx b{color:var(--text-primary)}
+.rlh{font-size:14px;margin:12px 0 2px}.cvsel{display:flex;gap:8px;align-items:center;margin:4px 0 8px;font-size:13px}.cvt tr.tx td.cvh{border-left:4px solid var(--grid)}
 .cvi.pk{border-color:var(--hi)}.cvleg .cvi{width:18px;height:18px;margin:0 2px 0 0}.cvleg .cvi b{font-size:14px;line-height:15px}.cvleg .cvi i{line-height:14px}
 .board{border-collapse:separate;border-spacing:0 3px;font-size:15px}
 .board th{color:var(--text-secondary);font-weight:400;font-size:12px;padding:4px 8px;text-align:right}
@@ -1292,6 +1299,7 @@ async function snap(){const btn=document.getElementById("snapb"),root=document.q
 document.getElementById("snapb").onclick=snap;
 // "집계 범위": per hero, every ability and talent — counted from the records for certain, estimated, or not known
 // (coverage.json, judged from the game's data: does the effect leave a record, does it add to a score)
+const COVALL=__COVALL__;
 const COVS={ok:["확실","Certain","기록에 그대로 남음 — 정확히 집계","left in the records — counted exactly"],
  est:["추정","Estimated","일부만 기록되거나(CC·특성 보너스·기록 안 되는 부분) 추산함","partly recorded (crowd control, talent bonuses, unrecorded parts): estimated"],
  none:["모름","Unknown","점수엔 들어가지만 기록이 없음 — '(기록 없음)' 조각의 후보","adds to the score but leaves no record — a candidate of the '(no record)' slice"],
@@ -1300,15 +1308,52 @@ const COVW={rec:["기록됨","recorded"],unrec:["기록 안 되는 부분 있음
 function covIcon(c){const [k,n,ne,ic,w,st,why,pk,seen]=c,nm=LANG==="en"?ne:n,s=COVS[st]||COVS.na;
  const tip=`${nm} — ${tr(s[0],s[1])}: ${tr(s[2],s[3])}`+(why&&why.length?" · "+why.map(x=>COVW[x]?tr(COVW[x][0],COVW[x][1]):x).join(", "):"")+(pk?tr(" · 이 경기에서 고름"," · picked this game"):"")+(seen?tr(" · 이 경기 기록 있음"," · in this game's records"):"");
  return `<span class="cvi ${st}${pk?" pk":""}" title="${tip.replace(/"/g,"&quot;")}">${ic&&D.icons[ic]?`<img src="${D.icons[ic]}" alt="">`:`<i>${nm.slice(0,2)}</i>`}${st==="none"?"<b>✕</b>":""}</span>`}
+let COVX=[];   // heroes added to the table besides this game's ten (COVALL: every hero, from coverage.json)
+function covRow(name,team,icon,cv){const LV=[1,4,7,10,13,16,20];return `<tr class="${team}"><td class="cvh">${icon?`<img class="por" src="${D.icons[icon]||""}" alt="">`:""}<span>${name}</span></td><td class="cva">${cv.filter(c=>c[0]==="a").map(covIcon).join("")}</td>`+
+  LV.map(l=>`<td class="cvl">${cv.filter(c=>c[0]==="t"&&c[4]===l).map(covIcon).join("")}</td>`).join("")+"</tr>"}
 function covShow(){const el=document.getElementById("cov");el.style.display="block";
- const LV=[1,4,7,10,13,16,20];
+ const LV=[1,4,7,10,13,16,20],ALL=typeof COVALL==="object"&&COVALL?COVALL:null,nm=u=>ALL[u][LANG==="en"?1:0],here=new Set(D.heroes.map(h=>hn(h)));
+ const sel=ALL?`<div class="cvsel">${tr("이 경기 영웅 10명","This game's 10 heroes")} + <select id="covadd"><option value="">${tr("다른 영웅 보기…","Show another hero…")}</option>${Object.keys(ALL).filter(u=>!COVX.includes(u)).sort((a,b)=>nm(a).localeCompare(nm(b))).map(u=>`<option value="${u}">${nm(u)}${here.has(nm(u))?tr(" (이 경기)"," (this game)"):""}</option>`).join("")}</select>${COVX.length?`<button id="covclr">${tr("추가한 영웅 지우기","Clear added heroes")}</button>`:""}</div>`:"";
  el.innerHTML=`<div class="cvbox"><div class="cvtop"><b>${tr("집계 범위 — 영웅별 기술·특성","What is counted — abilities and talents per hero")}</b><button id="covx">${tr("닫기 ✕","Close ✕")}</button></div>
  <div class="cvleg">${["ok","est","none","na"].map(k=>`<span class="cvi ${k}"><i></i>${k==="none"?"<b>✕</b>":""}</span> <b>${tr(COVS[k][0],COVS[k][1])}</b> ${tr(COVS[k][2],COVS[k][3])}`).join("<br>")}<br><span class="cvi ok pk"><i></i></span> ${tr("테두리: 이 경기에서 고른 특성","outline: the talent picked this game")} · ${tr("게임 자료(효과가 기록·점수에 남는지)로 판정, 아이콘에 마우스를 올리면 이유","judged from the game data (does each effect leave a record / add to a score); hover an icon for why")}</div>
- <table class="cvt"><tr><th></th><th>${tr("기술","Abilities")}</th>${LV.map(l=>`<th>${l}</th>`).join("")}</tr>`+
- D.heroes.map(h=>{const cv=h.cov||[];return `<tr class="t${h.team}"><td class="cvh">${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}<span>${hn(h)}</span></td><td class="cva">${cv.filter(c=>c[0]==="a").map(covIcon).join("")}</td>`+
-  LV.map(l=>`<td class="cvl">${cv.filter(c=>c[0]==="t"&&c[4]===l).map(covIcon).join("")}</td>`).join("")+"</tr>"}).join("")+`</table></div>`;
- document.getElementById("covx").onclick=()=>{el.style.display="none"};el.onclick=e=>{if(e.target===el)el.style.display="none"}}
+ ${sel}<table class="cvt"><tr><th></th><th>${tr("기술","Abilities")}</th>${LV.map(l=>`<th>${l}</th>`).join("")}</tr>`+
+ D.heroes.map(h=>covRow(hn(h),"t"+h.team,h.icon,h.cov||[])).join("")+
+ COVX.map(u=>{const [ko,en,por,rows]=ALL[u];return covRow(LANG==="en"?en:ko,"tx",por,rows.map(r=>[...r,0,0]))}).join("")+`</table></div>`;
+ document.getElementById("covx").onclick=()=>{el.style.display="none"};el.onclick=e=>{if(e.target===el)el.style.display="none"};
+ const ad=document.getElementById("covadd");if(ad)ad.onchange=()=>{if(ad.value){COVX.push(ad.value);covShow()}};
+ const cl=document.getElementById("covclr");if(cl)cl.onclick=()=>{COVX=[];covShow()}}
 document.getElementById("covb").onclick=covShow;
+// "신뢰도 자세히": how the reliability is computed, per hero (check()'s detail in the .hsd) and per measure (records caught)
+function relShow(){const el=document.getElementById("cov");el.style.display="block";const c=D.check||[],det=c[3]||{},H=det.h||{},K=det.k||{},f=v=>fmt(Math.round(v));
+ const pc=x=>x==null?"—":Math.round(100*x)+"%",cls=x=>x==null?"":x>=0.95?"rg":x>=0.85?"ry":"rr",sc=(o,s)=>s?Math.max(0,1-Math.abs(o/s-1)):null;
+ const cell=x=>`<td class="${cls(x)}">${pc(x)}</td>`;
+ let hero="";
+ if(det.h){let all=[];hero=`<table class="rlt"><tr><th></th><th>${tr("영웅 피해 기록","Hero dmg records")}</th><th>${tr("점수","score")}</th><th>${tr("일치","match")}</th><th>${tr("받은 피해 기록","Taken records")}</th><th>${tr("점수","score")}</th><th>${tr("일치","match")}</th><th>${tr("영웅 신뢰도","Hero reliability")}</th>${det.kn?`<th>${tr("10초 검산: 10% 안","10 s check: within 10%")}</th><th>${tr("평균 차이","mean gap")}</th>`:""}</tr>`+
+  D.heroes.map(h=>{const v=H[h.p];if(!v)return "";const a=sc(v[0],v[1]),b=sc(v[2],v[3]),k=K[h.p];[a,b].forEach(x=>{if(x!=null)all.push(x)});const hr=[a,b].filter(x=>x!=null);
+   return `<tr class="t${h.team}"><td class="cvh">${hn(h)}</td><td>${f(v[0])}</td><td>${f(v[1])}</td>${cell(a)}<td>${f(v[2])}</td><td>${f(v[3])}</td>${cell(b)}${cell(hr.length?hr.reduce((s,x)=>s+x,0)/hr.length:null)}`+
+    (det.kn?(k?`${cell(k[0]/k[1])}<td>${(100*k[2]/k[1]).toFixed(1)}%</td>`:`<td>—</td><td>—</td>`):"")+"</tr>"}).join("")+
+  `<tr class="tot"><td class="cvh">${tr("전체 (신뢰도)","All (reliability)")}</td><td colspan="6"></td>${cell(all.length?all.reduce((s,x)=>s+x,0)/all.length:null)}${det.kn?"<td colspan=2></td>":""}</tr></table>`}
+ else hero=`<p class="rlx">${tr("이 결과 파일은 영웅별 값이 들어가기 전 판입니다 — 같은 경기를 다시 만들면 보입니다.","This result file is from before per-hero values were kept — make it again to see them.")}</p>`;
+ // per measure: how much of each score the records caught (the rest is the "(no record)" slice / the adjust estimate)
+ const MS=MET.filter(m=>["hero","siege","merc","healed","self"].includes(m[0])),nr=r=>D.sk[r[0]]&&/^\((기록 없음|점수 합계)\)/.test(D.sk[r[0]].n);
+ const cap=(h,k)=>{const m=h.m[k];if(!m||!m.raw)return null;const T=m.raw.reduce((s,r)=>s+r[2],0);if(!(T>0))return null;return Math.min(1,m.raw.filter(r=>!nr(r)).reduce((s,r)=>s+r[2],0)/T)};
+ const tot=MS.map(()=>[0,0]);
+ const meas=`<table class="rlt"><tr><th></th>${MS.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}</tr>`+D.heroes.map(h=>`<tr class="t${h.team}"><td class="cvh">${hn(h)}</td>`+MS.map((m,i)=>{const x=cap(h,m[0]),mm=h.m[m[0]];if(x!=null){const T=mm.raw.reduce((s,r)=>s+r[2],0);tot[i][0]+=x*T;tot[i][1]+=T}return cell(x)}).join("")+"</tr>").join("")+
+  `<tr class="tot"><td class="cvh">${tr("전체","All")}</td>${tot.map(([a,b])=>cell(b>0?a/b:null)).join("")}</tr></table>`;
+ el.innerHTML=`<div class="cvbox"><div class="cvtop"><b>${tr("신뢰도 — 어떻게 매기나","Reliability — how it is scored")}</b><button id="covx">${tr("닫기 ✕","Close ✕")}</button></div>
+ <div class="check" style="cursor:default"><b>${c[0]===true?"✔":c[0]===false?"⚠":"?"}</b>${(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/</g,"&lt;")}</div>
+ <ul class="rlx">${[
+  tr("<b>정답</b> = 리플레이 파일에 저장된 게임의 경기 끝 점수(영웅 피해·받은 피해). 우리 값 = 재생하면서 모은 효과 기록의 합.","<b>Truth</b> = the game's end-of-game scores saved in the replay (hero damage, damage taken). Ours = the sum of the effect records collected during playback."),
+  tr("<b>값 하나의 점수</b> = 1 − |기록 ÷ 점수 − 1| (0 아래면 0). 기록이 점수와 같으면 100%, 10% 모자라거나 넘치면 90%.","<b>Each value scores</b> 1 − |records ÷ score − 1| (at least 0): equal = 100%, 10% short or over = 90%."),
+  tr("<b>신뢰도</b> = 영웅 10명 × (영웅 피해, 받은 피해) = 값 20개 점수의 평균. 정상 경기는 보통 95~99%, 92% 아래면 의심.","<b>Reliability</b> = the mean over 10 heroes × (hero damage, damage taken) = 20 values. Normal games: 95–99%; under 92% is suspect."),
+  tr("<b>판정</b> ✔ 실제 경기와 같음 = 영웅 피해가 점수와 10% 안인 영웅이 70% 이상. 아니면 ⚠ 다르게 재생됨(원본 리플레이도 지금 게임에서 다른 경기로 재생되는 경우).","<b>Verdict</b> ✔ same as the real game = hero damage within 10% of the score for at least 70% of heroes; otherwise ⚠ played back differently (the replay itself plays a different game in today's client)."),
+  tr("<b>10초 검산</b> = 재생 중 10초마다 게임이 들고 있는 영웅 피해 점수와 그때까지의 기록 합을 비교(점수 500 미만 구간은 뺌). 끝 점수만이 아니라 경기 내내 맞았는지 봅니다.","<b>10 s check</b> = every 10 s of playback, the game's own hero damage score vs the records up to then (stretches under 500 left out): right all game long, not only at the end."),
+  tr("<b>100%가 안 되는 까닭</b>: 사라진 유닛의 기록, 기록 개수 상한, 보호막·방어력 처리 차이, 일부 기술은 기록이 없음(집계 범위 표의 ✕).","<b>Why not 100%</b>: records of removed units, the record cap, shield / armor handling, some skills leave no record (✕ in the What-is-counted table).")].map(x=>"<li>"+x+"</li>").join("")}</ul>
+ <div class="rlh"><b>${tr("영웅별","Per hero")}</b></div>${hero}
+ <div class="rlh"><b>${tr("항목별 — 기록이 잡은 몫","Per measure — share the records caught")}</b></div>
+ <ul class="rlx"><li>${tr("항목 점수 중 효과 기록으로 잡힌 몫. 나머지는 '(기록 없음)' 조각이나 [보정 켬]의 추정으로 채웁니다 — 낮을수록 기술별 나눔에 추정이 많이 섞임. 합계 자체는 언제나 게임 점수.","The share of each score that effect records caught. The rest is the '(no record)' slice or the [Adjust on] estimate — the lower, the more of the per-skill split is estimated. The totals are always the game's scores.")}</li>
+ <li><span class="rg">&nbsp;95%↑&nbsp;</span> <span class="ry">&nbsp;85~95%&nbsp;</span> <span class="rr">&nbsp;85%↓&nbsp;</span></li></ul>${meas}</div>`;
+ document.getElementById("covx").onclick=()=>{el.style.display="none"};el.onclick=e=>{if(e.target===el)el.style.display="none"}}
 function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.querySelector(".viz-root").style.zoom=Z;document.getElementById("zv").textContent=Math.round(Z*100)+"%";
  try{localStorage.setItem("donut.zoom",Z)}catch(e){}if(D){board();show()}}
 document.getElementById("zoom").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=+b.dataset.z;setZoom(d?Z+d*0.1:1)};
@@ -1640,7 +1685,7 @@ const VW=()=>document.documentElement.clientWidth||innerWidth;let LAY="";const l
 let LAYT=0;const relayout=()=>{clearTimeout(LAYT);LAYT=setTimeout(()=>{if(D&&LAY&&layKey()!==LAY)refresh()},120)};   // board() records the layout it drew; any size change re-checks it once things settle
 addEventListener("resize",relayout);matchMedia(PHONE).addEventListener("change",relayout);if(window.ResizeObserver)new ResizeObserver(relayout).observe(document.documentElement);
 addEventListener("keydown",e=>{const x=document.querySelector("#phead .x");if(e.key==="Escape"&&x&&document.getElementById("panel").style.display!=="none")x.click()});
-document.addEventListener("click",e=>{const c=e.target.closest(".check");if(c&&MOB())c.classList.toggle("open")});
+document.addEventListener("click",e=>{const c=e.target.closest(".check");if(c&&MOB())c.classList.toggle("open");else if(c&&D&&!D.quick&&typeof relShow==="function")relShow()});
 // the three views of a game: the whole board ("전체 통계"), the donuts of the picked hero(es) and the step chart
 // by level band ("누적 그래프"); one or two of them side by side, in the order picked (board first when on)
 const PANES=[["board","전체 통계","Board"],["donut","도넛","Donuts"],["stair","누적 그래프","Growth chart"]];
@@ -1889,9 +1934,25 @@ def quick_meta(replay):
              "build": use, "replay": str(replay)}, use, note)
 
 
-def check(sync, meta_path):
+def cov_all_json():
+    """every hero's coverage rows with names (coverage.json), for the viewer's "other hero" list: {unit: [ko, en,
+    portrait, [[kind, ko, en, icon, group or level, status, why]]]}"""
+    try:
+        cv = json.loads((pathlib.Path(__file__).parent / "coverage.json").read_text(encoding="utf-8"))
+        info, names = cv["info"], cv["names"]
+    except (OSError, ValueError, KeyError):
+        return "null"
+    out = {u: info[u] + [[k, *names.get(b, [b, b]), ("abilitytalents/" + ic) if ic else None, w, st, why]
+                         for k, b, x, ic, w, st, why in rows]
+           for u, rows in cv["heroes"].items() if u in info}
+    return json.dumps({u: v[:3] + [v[3:]] for u, v in out.items()}, ensure_ascii=False, separators=(",", ":"))
+
+
+def check(sync, meta_path, detail=None):
     """(same, text): does the playback match the game the replay recorded? Hero damage per player, ours vs the
-    replay file's own end score. A replay can play back a different game than was played (even untouched)."""
+    replay file's own end score. A replay can play back a different game than was played (even untouched).
+    detail (a dict): filled with what the viewer's reliability page shows - {"h": {player: [hero damage ours, score,
+    damage taken ours, score]}, "k": {player: [keyframes within 10%, keyframes, summed gap]}, "kn": keyframes}"""
     import stats_check
     meta = meta_path if isinstance(meta_path, dict) else json.loads(pathlib.Path(meta_path).read_text(encoding="utf-8"))
     try:
@@ -1932,7 +1993,7 @@ def check(sync, meta_path):
         hits = sorted((r["loop"], r["src"][1], r["amt"].get(96, 0)) for r in recs
                       if r["kind"] == 0 and r["src"][1] in team and r["tgt"][1] in team
                       and team[r["src"][1]] != team[r["tgt"][1]] and r["tgt"] in hu)
-        cum, j, errs, ok = collections.Counter(), 0, [], 0
+        cum, j, errs, ok, perk = collections.Counter(), 0, [], 0, {}
         for L in sorted(ksc):
             while j < len(hits) and hits[j][0] <= L:
                 cum[hits[j][1]] += hits[j][2]
@@ -1943,11 +2004,21 @@ def check(sync, meta_path):
                     e = abs(cum[q] - s) / s
                     errs.append(e)
                     ok += e <= 0.1
+                    k_ = perk.setdefault(q, [0, 0, 0.0])
+                    k_[0] += e <= 0.1
+                    k_[1] += 1
+                    k_[2] += e
         if errs:
             kcheck = (f" · 10초 검산: {len(ksc)}구간 × 영웅 {len(team)}명 중 {round(100 * ok / len(errs))}%가 게임 점수와 10% 안"
                       f"(평균 차이 {100 * sum(errs) / len(errs):.1f}%)")
             kcheck_en = (f" · 10 s check: {round(100 * ok / len(errs))}% of {len(ksc)} keyframes × {len(team)} heroes within 10% of the "
                          f"game's score (mean gap {100 * sum(errs) / len(errs):.1f}%)")
+    if detail is not None:
+        detail["h"] = {p: [round(ours[p]), rec[p - 1] if p - 1 < len(rec) else 0, round(taken[p]),
+                           _dt[p - 1] if p - 1 < len(_dt) else 0] for p in sorted(team)}
+        if ksc:
+            detail["kn"] = len(ksc)
+            detail["k"] = {q: [a, b, round(c, 4)] for q, (a, b, c) in (perk if errs else {}).items()}
     text = f"신뢰도 {rel}% · " + (f"실제 경기와 같음 — 영웅 {len(ratios)}명 중 {good}명의 영웅 피해가 리플레이 기록 점수와 10% 안" if same else
             f"실제 경기와 다르게 재생됨 — 영웅 피해가 기록 점수와 맞는 영웅이 {len(ratios)}명 중 {good}명뿐. "
             "이 리플레이는 원본도 지금 게임에서 다른 경기로 재생됩니다. 아래 값은 재생된 경기 기준") + kcheck
@@ -1967,7 +2038,8 @@ def main(sync, meta_path, out=None):
     out.parent.mkdir(parents=True, exist_ok=True)
     title = html.escape(data["replay"] + " — 영웅별 피해·치유")
     out.write_text(PAGE.replace("__TITLE__", title).replace("__CHECK__", f'<div class="check"><b>{mark}</b>{html.escape(text)}</div>')
-                   .replace("__DATA__", json.dumps(data, ensure_ascii=False)).replace("__LOADER__", ""),
+                   .replace("__DATA__", json.dumps(data, ensure_ascii=False)).replace("__LOADER__", "")
+                   .replace("__COVALL__", cov_all_json()),
                    encoding="utf-8")
     print(out)
     return out

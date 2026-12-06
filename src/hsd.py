@@ -103,11 +103,12 @@ def save(session, meta, out_dir):
     import make_donut as MD
     D = MD.build(session, meta)
     _add_pos(D, session)
-    same, text, en = MD.check(session, meta)
+    det = {}
+    same, text, en = MD.check(session, meta, det)
     _add_rv(D, (meta if isinstance(meta, dict) else json.loads(pathlib.Path(meta).read_text(encoding="utf-8")))["replay"], not same)
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(dumps(D, [same, text, en]))
+    out.write_bytes(dumps(D, [same, text, en, det]))
     try:
         keep(session, meta, out_dir, D["replay"])
     except Exception:
@@ -184,12 +185,13 @@ def rebuild(src, out_dir):
     meta["replay"] = str(src / meta["replay"])
     D = MD.build(src, meta)
     _add_pos(D, src)
-    same, text, en = MD.check(src, meta)
+    det = {}
+    same, text, en = MD.check(src, meta, det)
     _add_rv(D, meta["replay"], not same)
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".hsd.part")
-    tmp.write_bytes(dumps(D, [same, text, en]))
+    tmp.write_bytes(dumps(D, [same, text, en, det]))
     tmp.replace(out)
     return out
 
@@ -256,7 +258,7 @@ async function openBytes(buf){
  start()}
 function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");if(D.ver)document.getElementById("title").insertAdjacentHTML("beforeend",`<small class="ver">${tr("히오스","HotS")} ${D.ver}</small>`);
  const c=D.check||[null,""],mark=c[0]===true?"✔":c[0]===false?"⚠":"?",txt=LANG==="en"&&c[2]?c[2]:c[1];
- document.getElementById("checkbox").innerHTML=txt?`<div class="check"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt);if(txt&&!D.quick){const r=document.createElement("div");r.className="rely";r.textContent=c[0]===false?tr("⚠ 이 경기는 다르게 재생되어, 아래 값은 실제 경기가 아니라 재생된 경기 기준입니다. 실제와 크게 다를 수 있습니다.","⚠ This game played differently: the numbers below are from the replayed game, not the real one, and can differ a lot."):tr("신뢰도 = 영웅마다 영웅 피해·받은 피해를 리플레이에 저장된 점수와 비교한 일치도(100% = 똑같음). 통계에는 오차가 있을 수 있습니다: 기술 이름 일부는 빗나갈 수 있고, [보정 켬]의 나눔은 추정치입니다.","Reliability = how closely each hero's hero damage and damage taken match the scores saved in the replay (100% = identical). The stats can be off a little: some skill names may be wrong and the [Adjust on] split is an estimate.");document.getElementById("checkbox").append(r)}}
+ document.getElementById("checkbox").innerHTML=txt?`<div class="check"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt);if(txt&&!D.quick){const r=document.createElement("div");r.className="rely";r.textContent=c[0]===false?tr("⚠ 이 경기는 다르게 재생되어, 아래 값은 실제 경기가 아니라 재생된 경기 기준입니다. 실제와 크게 다를 수 있습니다.","⚠ This game played differently: the numbers below are from the replayed game, not the real one, and can differ a lot."):tr("신뢰도 = 영웅마다 영웅 피해·받은 피해를 리플레이에 저장된 점수와 비교한 일치도(100% = 똑같음). 통계에는 오차가 있을 수 있습니다: 기술 이름 일부는 빗나갈 수 있고, [보정 켬]의 나눔은 추정치입니다.","Reliability = how closely each hero's hero damage and damage taken match the scores saved in the replay (100% = identical). The stats can be off a little: some skill names may be wrong and the [Adjust on] split is an estimate.");document.getElementById("checkbox").append(r);const b=document.createElement("button");b.id="relb";b.textContent=tr("신뢰도 자세히 ▸","Reliability details ▸");b.onclick=relShow;r.append(" ",b)}}
 // the empty page: how to open a file, where the program comes from (its release page, never a direct exe link), and
 // the other way to view (the downloaded page <-> the site)
 function emptyText(){const R="https://github.com/SIN0NIS/hots-scrap-replay-stats",S="https://hotscrap.com/donut/",
@@ -307,7 +309,7 @@ function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일�
 def viewer_html():
     import make_donut as MD
     why = {k: {"t": t, "why": w, "how": h} for k, (t, w, h) in MD.WHY.items()}
-    return (MD.PAGE.replace("__TITLE__", "리플레이 세부 통계").replace("__CHECK__", "").replace("__DATA__", "null")
+    return (MD.PAGE.replace("__TITLE__", "리플레이 세부 통계").replace("__CHECK__", "").replace("__DATA__", "null").replace("__COVALL__", MD.cov_all_json())
             .replace("__LOADER__", LOADER.replace("__ICON_BASE__", ICON_BASE)
                      .replace("__WHY__", json.dumps(why, ensure_ascii=False))
                      .replace("__WHYE__", json.dumps({k: {"t": t, "why": w, "how": h} for k, (t, w, h) in MD.WHY_EN.items()}, ensure_ascii=False))))
