@@ -456,7 +456,7 @@ class App:
         heroes = sorted({v["hero"] for v in live if v.get("hero")} if sc == "me" else
                         {h for v in live for h in (v.get("heroes") or []) if h})
         self.cb_map["values"] = [L(*self.ALL_MAP)] + maps
-        self.cb_hero["values"] = [L(*self.ALL_HERO)] + heroes
+        self.hero_values = heroes
         vs, d = self.versions(), lambda t: time.strftime("%y-%m-%d", time.localtime(t))
         self.cb_patch["values"] = [L(*self.PATCH_ALL)] +             ([f"{L(*self.PATCH_NEW)} ({vs[0][0]})"] if vs else []) + ([f"{L(*self.PATCH_PREV)} ({vs[1][0]})"] if len(vs) > 1 else []) +             [L(f"{v}  ({d(a)}~{d(b)}, {n}판)", f"{v}  ({d(a)}~{d(b)}, {n} games)") for v, a, b, n in vs]
 
@@ -540,10 +540,127 @@ class App:
             self.f_map.set(L(*self.ALL_MAP))
 
     def refilter(self, *_):
-        """typing / picking: the list again, a moment after the last key"""
+        """[검색] / Enter: the list again with every condition set (picking alone does not search)"""
         if self._after:
             self.root.after_cancel(self._after)
-        self._after = self.root.after(250, self.fill)
+        self._after = None
+        self.fill()
+
+    # --- hero picker: a grid of small portraits (pictures from the site once, then from this PC)
+    PIC_URL = "https://hotscrap.com/cdn/images/"
+    PIC_DIR = pathlib.Path(os.environ["LOCALAPPDATA"]) / "SinonisReplay" / "icons"
+
+    def hero_pics(self):
+        """{hero name (ko / en): portrait file} from the newest build's data on this PC"""
+        if getattr(self, "_hero_pic", None) is not None:
+            return self._hero_pic
+        out = {}
+        try:
+            import make_view as MV
+            bs = sorted({int(v.get("build") or 0) for v in self.idx.values()}, reverse=True)
+            b = next((x for x in bs if x and GD.has(x)), None) or (GD.builds() or [None])[-1]
+            if b:
+                N, NE = GD.strings(b), {"strings": GD.strings(b, "en")["strings"]}
+                for h in GD.herodata(b).values():
+                    u = h.get("unitId")
+                    pic = u and GD.hero_icon(b, u)
+                    if pic:
+                        out[MV.hero_name(N, u)] = pic
+                        out[MV.hero_name(NE, u)] = pic
+        except Exception:
+            traceback.print_exc()
+        self._hero_pic = out
+        return out
+
+    def pic_file(self, rel):
+        """the portrait on this PC (downloaded once), or None"""
+        f = self.PIC_DIR / rel
+        if f.exists():
+            return f
+        try:
+            if GD.mode() == "dev":
+                import icons as IC
+                if (IC.IMG / rel).exists():
+                    return IC.IMG / rel
+            import urllib.request
+            req = urllib.request.Request(self.PIC_URL + rel, headers={"User-Agent": "HotSDonut"})
+            data = urllib.request.urlopen(req, timeout=10).read()
+            if data[:8] != b"\x89PNG\r\n\x1a\n":
+                return None
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(data)
+            return f
+        except Exception:
+            return None
+
+    def hero_label(self, *_):
+        if hasattr(self, "hero_btn"):
+            h = self.f_hero.get()
+            self.hero_btn.configure(text=(L("영웅: 전체", "Hero: all") if h in ("",) + self.ALL_HERO else L("영웅: ", "Hero: ") + h) + " ▾")
+
+    def pick_hero(self):
+        """a window of hero portraits (only heroes in the replays), click one; [전체] lets the hero go"""
+        win = tk.Toplevel(self.root)
+        win.title(L("영웅 고르기", "Pick a hero"))
+        win.transient(self.root)
+        top = ttk.Frame(win, padding=8)
+        top.pack(fill="both", expand=True)
+        bar = ttk.Frame(top)
+        bar.pack(fill="x", pady=(0, 6))
+        qv = tk.StringVar()
+
+        def choose(name):
+            self.f_hero.set(name)
+            win.destroy()
+        ttk.Button(bar, text=L("전체 (영웅 조건 없음)", "All (no hero condition)"), command=lambda: choose(L(*self.ALL_HERO))).pack(side="left")
+        ttk.Label(bar, text=L("   이름", "   Name")).pack(side="left")
+        qe = ttk.Entry(bar, textvariable=qv, width=14)
+        qe.pack(side="left", padx=4)
+        grid = ttk.Frame(top)
+        grid.pack(fill="both", expand=True)
+        names = list(getattr(self, "hero_values", []))
+        pics = self.hero_pics()
+        imgs = self._pics = getattr(self, "_pics", {})
+        cells = {}
+        COLS = 12
+
+        def place():
+            q = qv.get().strip().lower()
+            shown = [n for n in names if q in n.lower()]
+            for w in cells.values():
+                w.grid_forget()
+            for i, n in enumerate(shown):
+                cells[n].grid(row=i // COLS, column=i % COLS, padx=1, pady=1, sticky="n")
+
+        blank = imgs.setdefault("", tk.PhotoImage(width=43, height=43))     # same size before / without a picture
+        for n in names:
+            b = tk.Button(grid, text=n, image=blank, compound="top", font=("", 8), width=58, height=62, relief="flat", wraplength=60,
+                          command=lambda n=n: choose(n), cursor="hand2")
+            if n == self.f_hero.get():
+                b.configure(relief="solid", bd=2)
+            cells[n] = b
+        place()
+        qv.trace_add("write", lambda *_: place())
+        qe.bind("<Return>", lambda e: (lambda s_: choose(s_[0]) if len(s_) == 1 else None)([n for n in names if qv.get().strip().lower() in n.lower()]))
+        win.bind("<Escape>", lambda e: win.destroy())
+        qe.focus_set()
+
+        def load():                       # pictures in the background: the window opens at once
+            for n in names:
+                rel = pics.get(n) or next((v for k, v in pics.items() if k.startswith(n + " ") or n.startswith(k + " ")), None)
+                f = rel and self.pic_file(rel)
+                if f and win.winfo_exists():
+                    self.root.after(0, put, n, rel, f)
+
+        def put(n, rel, f):
+            try:
+                if rel not in imgs:
+                    imgs[rel] = tk.PhotoImage(file=str(f)).subsample(3)
+                if win.winfo_exists():
+                    cells[n].configure(image=imgs[rel])
+            except Exception:
+                pass
+        threading.Thread(target=load, daemon=True).start()
 
     def clear_filters(self):
         self.q.set("")
@@ -603,21 +720,24 @@ class App:
         fb = ttk.Frame(lf)
         fb.pack(fill="x", pady=(4, 4))
         ttk.Label(fb, text=L("검색", "Search")).pack(side="left")
-        se = ttk.Entry(fb, textvariable=self.q, width=18)
+        se = ttk.Entry(fb, textvariable=self.q, width=24)
         se.pack(side="left", padx=(4, 8))
         ttk.Combobox(fb, textvariable=self.f_kind, state="readonly", width=14,
                      values=[L(ko, en) for ko, en, _ in self.KIND]).pack(side="left", padx=(0, 4))
         self.cb_map = ttk.Combobox(fb, textvariable=self.f_map, state="readonly", width=14)
         self.cb_map.pack(side="left", padx=(0, 4))
+        fb = ttk.Frame(lf)                 # second row: who / hero / when / patch, then [검색]
+        fb.pack(fill="x", pady=(0, 4))
         ttk.Combobox(fb, textvariable=self.f_scope, state="readonly", width=8,
-                     values=[L(ko, en) for ko, en, _ in self.SCOPE]).pack(side="left")
-        self.cb_hero = ttk.Combobox(fb, textvariable=self.f_hero, state="readonly", width=12)
-        self.cb_hero.pack(side="left", padx=(0, 4))
+                     values=[L(ko, en) for ko, en, _ in self.SCOPE]).pack(side="left", padx=(0, 4))
+        self.hero_btn = ttk.Button(fb, width=14, command=self.pick_hero)
+        self.hero_btn.pack(side="left", padx=(0, 4))
         cw = ttk.Combobox(fb, textvariable=self.f_when, state="readonly", width=10, values=[L(ko, en) for ko, en, _ in self.WHEN])
         cw.pack(side="left", padx=(0, 4))
-        self.cb_patch = ttk.Combobox(fb, textvariable=self.f_patch, state="readonly", width=16)
+        self.cb_patch = ttk.Combobox(fb, textvariable=self.f_patch, state="readonly", width=24)
         self.cb_patch.pack(side="left", padx=(0, 4))
-        ttk.Button(fb, text=L("지우기", "Clear"), width=6, command=self.clear_filters).pack(side="left")
+        ttk.Button(fb, text=L("검색", "Search"), width=6, command=self.refilter).pack(side="left", padx=(0, 4))
+        ttk.Button(fb, text=L("지우기", "Clear"), width=6, command=lambda: (self.clear_filters(), self.refilter())).pack(side="left")
         for v, alls in ((self.f_kind, self.KIND[0][:2]), (self.f_map, self.ALL_MAP), (self.f_hero, self.ALL_HERO), (self.f_when, self.WHEN[0][:2]), (self.f_scope, self.SCOPE[0][:2]), (self.f_patch, self.PATCH_ALL)):
             if v.get() in ("",) + tuple(alls):
                 v.set(L(*alls))
@@ -626,12 +746,14 @@ class App:
         for v in (self.q, self.f_kind, self.f_map, self.f_hero, self.f_when, self.f_scope, self.f_patch):
             for tr_ in v.trace_info():
                 v.trace_remove(*tr_)
-            v.trace_add("write", self.refilter)
+        self.f_hero.trace_add("write", self.hero_label)
+        self.hero_label()
         self.f_scope.trace_add("write", lambda *_: self.filter_choices())
         self.f_kind.trace_add("write", lambda *_: self.kind_changed())
-        se.bind("<Escape>", lambda e: self.clear_filters())
-        ttk.Label(lf, foreground="#777", text=L("검색: 리플레이 이름·맵·영웅·선수 이름 (띄어 쓰면 모두 맞는 것)  ·  영웅: 내가 한 / 우리 팀 / 상대 팀 / 아무나",
-                                               "Search: replay name, map, hero, player name (words: all must match)  ·  Hero: played by me / my team / enemy team / anyone")).pack(anchor="w")
+        se.bind("<Escape>", lambda e: (self.clear_filters(), self.refilter()))
+        se.bind("<Return>", lambda e: self.refilter())
+        ttk.Label(lf, foreground="#777", text=L("조건을 모두 고른 뒤 [검색] (또는 Enter)  ·  글자: 리플레이 이름·맵·영웅·선수 이름 (띄어 쓰면 모두 맞는 것)  ·  영웅: 내가 한 / 우리 팀 / 상대 팀 / 아무나",
+                                               "Set every condition, then [Search] (or Enter)  ·  Text: replay name, map, hero, player name (words: all must match)  ·  Hero: played by me / my team / enemy team / anyone")).pack(anchor="w")
         self.tree = ttk.Treeview(lf, columns=("info",), selectmode="browse")
         self.tree.heading("#0", text=L("계정 / 리플레이", "Account / replay"), anchor="w")
         self.tree.heading("info", text=L("정보 · 결과", "Info · result"), anchor="w")
