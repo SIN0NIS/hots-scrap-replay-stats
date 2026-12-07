@@ -66,7 +66,8 @@ def encode(D, check=None):
             "whoE": D.get("whoE") or D["who"],
             "icons": icons, "heroes": heroes, "check": check, **({"quick": 1} if D.get("quick") else {}),
             **({"pos": D["pos"]} if D.get("pos") else {}),
-            **({"rv": D["rv"]} if D.get("rv") else {})}
+            **({"rv": D["rv"]} if D.get("rv") else {}),
+            **({"events": D["events"]} if D.get("events") else {})}
 
 
 def decode(o):
@@ -86,7 +87,8 @@ def decode(o):
             "teams": o["teams"], "sk": [{"n": s[0], "t": bool(s[1]), "o": bool(s[2]), "u": s[3] or None, "i": I(s[4]), "id": s[5],
                                          **({"e": s[6]} if len(s) > 6 else {})} for s in o["sk"]],
             **({"whoE": o["whoE"]} if "whoE" in o else {}),
-            "who": o["who"], "whoIcon": {k: I(v) for k, v in o["whoIcon"].items()}, "icons": o["icons"], "quick": bool(o.get("quick"))}
+            "who": o["who"], "whoIcon": {k: I(v) for k, v in o["whoIcon"].items()}, "icons": o["icons"], "quick": bool(o.get("quick")),
+            **({"events": o["events"]} if o.get("events") else {})}
 
 
 def dumps(D, check=None):
@@ -240,7 +242,7 @@ const WHY0=__WHY__,WHYE0=__WHYE__;
 function decodeHsd(o){
  if(o.v!==1)throw new Error(tr("이 보기 화면이 모르는 파일 형식(v"+o.v+")입니다. 보기 화면을 새로 받아 주세요","Unknown file format (v"+o.v+"): get the latest viewer"));
  const I=o.icons,ic=i=>i>=0?I[i]:null,rows=(f,c,J)=>{const r=[];for(let i=0;i<f.length;i+=4)r.push(f.slice(i,i+4));if(c||J)r.forEach((x,j)=>x.push(c?c[j]:null));if(J)r.forEach((x,j)=>{if(J[j])x.push(J[j])});return r};
- const d={replay:o.replay,ver:o.ver||"",gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,whoIcon:{}};
+ const d={replay:o.replay,ver:o.ver||"",gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,events:o.events||null,whoIcon:{}};
  for(const k in o.whoIcon)d.whoIcon[k]=ic(o.whoIcon[k]);
  d.sk=o.sk.map(([n,t,ob,u,i,id,e])=>({n,e,t:!!t,o:!!ob,u:u||null,i:ic(i),id}));
  d.heroes=o.heroes.map(h=>{const x=Object.assign({},h);x.icon=ic(h.icon);x.m={};

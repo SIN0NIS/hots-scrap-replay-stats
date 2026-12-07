@@ -30,6 +30,32 @@ def _d(s):
     return T._d(s)
 
 
+# map events (objectives, camps) for the timeline: everything else the game logs as a stat event
+MAP_EV_SKIP = {"GameStart", "PlayerInit", "PlayerSpawned", "LevelUp", "TalentChosen", "GatesOpen", "RegenGlobePickedUp",
+               "PlayerDeath", "PeriodicXPBreakdown", "TownStructureInit", "TownStructureDeath", "JungleCampInit"}
+
+
+def _ev_team(ev, ints, fixed):
+    """0 / 1 = the team the event is for, None = neutral (the keys differ by map)"""
+    if ev == "BraxisHoldoutMapEventComplete":
+        a, b = fixed.get("TeamOrderProgress", 0), fixed.get("TeamChaosProgress", 0)
+        return 0 if a > b else 1 if b > a else None
+    for k in ("TeamID", "Winning Team", "WinningTeam", "OwningTeam", "Owning Team", "Owning Team of Punisher",
+              "Firing Team", "New Owner", "Team"):
+        v = ints.get(k, fixed.get(k))
+        if v is not None and round(v) in (1, 2):
+            return round(v) - 1
+        if v is not None and round(v) in (11, 12):         # Tower of Doom's town owner is the team's player slot
+            return round(v) - 11
+    return None
+
+
+# map objective units: born .. died, with the last player / team slot that held them (their run on the timeline)
+TOWN = ("TownTownHall", "TownCannonTower", "TownMoonwell", "KingsCore")
+OBJ_UNITS = {"GardenTerror", "AllianceCavalry", "HordeCavalry", "VehicleDragon", "VolskayaVehicle", "BossDuelLanerHeaven",
+             "BossDuelLanerHell", "MercPunisherLaner", "SoulEater", "Payload_Neutral"}
+
+
 def from_tracker(replay):
     arc = T.mpyq.MPQArchive(str(replay))
     header = T.protocol.decode_replay_header(arc.header["user_data_header"]["content"])
@@ -41,7 +67,7 @@ def from_tracker(replay):
     for i, p in enumerate(plist[:10]):
         players[i + 1] = {"name": _d(p["m_name"]), "hero_name": _d(p["m_hero"]), "team": p["m_teamId"],
                           "result": p["m_result"], "hero": ""}
-    units, out = {}, collections.defaultdict(list)
+    units, objs, spos, out = {}, {}, {}, collections.defaultdict(list)
     team_level = {0: {1: 0}, 1: {1: 0}}
     scores, xp_player, xp_team = {}, {}, []
     for e in tracker:
@@ -49,10 +75,25 @@ def from_tracker(replay):
         if n == "SUnitBornEvent":
             name, pid = _d(e["m_unitTypeName"]), e["m_controlPlayerId"]
             units[(e["m_unitTagIndex"], e["m_unitTagRecycle"])] = (name, pid)
+            if name.startswith(TOWN):            # every town building with its place (lanes come from the halls)
+                out["structs"].append({"unit": name, "owner": pid, "x": e["m_x"], "y": e["m_y"]})
+                spos[(e["m_unitTagIndex"], e["m_unitTagRecycle"])] = (e["m_x"], e["m_y"])
+            if name in OBJ_UNITS:
+                objs[(e["m_unitTagIndex"], e["m_unitTagRecycle"])] = {"unit": name, "born": loop, "died": None,
+                                                                       "owner": pid if 1 <= pid <= 12 else None}
             if name.startswith("Hero") and pid in players and not players[pid]["hero"]:
                 players[pid]["hero"] = name
+        elif n == "SUnitOwnerChangeEvent":
+            o = objs.get((e["m_unitTagIndex"], e["m_unitTagRecycle"]))
+            if o and 1 <= e["m_controlPlayerId"] <= 12:
+                o["owner"] = e["m_controlPlayerId"]
         elif n == "SUnitDiedEvent":
+            if (e["m_unitTagIndex"], e["m_unitTagRecycle"]) in objs:
+                objs[(e["m_unitTagIndex"], e["m_unitTagRecycle"])]["died"] = loop
             name, owner = units.get((e["m_unitTagIndex"], e["m_unitTagRecycle"]), ("", 0))
+            if name.startswith(TOWN):
+                x, y = spos.get((e["m_unitTagIndex"], e["m_unitTagRecycle"]), (None, None))
+                out["struct_died"].append({"loop": loop, "unit": name, "owner": owner, "x": x, "y": y})
             if name.startswith("Hero") and owner in players:
                 out["deaths"].append({"loop": loop, "player": owner, "killer_player": e.get("m_killerPlayerId")})
         elif n == "SUnitRevivedEvent":
@@ -81,13 +122,17 @@ def from_tracker(replay):
                 xp_team.append({"loop": loop, "team": ints.get("Team", 0) - 1, **fixed})
             elif ev == "JungleCampCapture":
                 out["camps"].append({"loop": loop, "team": round(fixed.get("TeamID", 0)) - 1, "camp": strs.get("CampType")})
-            elif ev == "TownStructureDeath":
+            elif ev not in MAP_EV_SKIP and not ev.startswith(("EndOfGame", "Loot")):
+                out["map_events"].append({"loop": loop, "ev": ev, "team": _ev_team(ev, ints, fixed)})
+            if ev == "TownStructureDeath":
                 out["structures"].append({"loop": loop, "killers": [i["m_value"] for i in e["m_intData"] or []
                                                                      if _d(i["m_key"]).startswith("KillingPlayer")]})
         elif n == "SScoreResultEvent":
             for inst in e["m_instanceList"]:
                 vals = [v[0]["m_value"] if v else None for v in inst["m_values"]][:10]
                 scores[_d(inst["m_name"])] = vals
+    out["obj_units"] = [dict(o, team=(o["owner"] - 11 if o["owner"] in (11, 12) else
+                                      players[o["owner"]]["team"] if o["owner"] in players else None)) for o in objs.values()]
     return {"total_loops": total, "build": header["m_version"]["m_baseBuild"], "players": players,
             "team_level": team_level, "scores": scores, "xp_player": xp_player, "xp_team": xp_team,
             **{k: v for k, v in out.items()}}
