@@ -1205,7 +1205,7 @@ button.on{border-color:var(--text-primary);font-weight:700}
 .rng input,.rng select{font:inherit;font-size:12px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--grid);border-radius:4px;padding:2px 4px;width:52px}
 .rng .lbl{font-size:12px;color:var(--text-secondary)}.rng .now{font-size:12px;color:var(--hi);margin-left:6px}
 #tl{flex:1;min-width:300px;height:66px;user-select:none}#tl svg{display:block;cursor:crosshair}
-#tl text{font-size:11px;fill:var(--text-secondary)}#tl{position:relative}#tl .tlev{position:absolute;left:0;top:0;font-size:10px;font-weight:700;letter-spacing:.5px;padding:0 5px;line-height:15px;border-radius:3px;z-index:1;background:linear-gradient(#2c2468,#141036);border:1px solid #8c7438;color:#d9c48a}#tl .tlev:hover{border-color:#e8c766;color:#ffe9a8}#tl .tlev b{color:#8a85b0;font-weight:800}#tl .tlev.on b{color:#ffd56a}#tl .tlev.on{border-color:#ffd56a;color:#fff3c4;box-shadow:0 0 6px #ffcf5a99,inset 0 0 6px #ffcf5a55}#tl .ev{cursor:help;filter:drop-shadow(0 1px 1.5px #000c)}#tl .ev:hover{filter:drop-shadow(0 0 4px #ffd56a)}#tl text.evn{font-size:8px;font-weight:800;fill:#1a1300}#tl text.evl{font-size:8.5px;font-weight:700;fill:#ffe9a8;stroke:#0d0b22;stroke-width:2.4px;paint-order:stroke;pointer-events:none}#tl .lv{font-size:11px;font-weight:700;fill:var(--text-primary)}
+#tl text{font-size:11px;fill:var(--text-secondary)}#tl{position:relative}#tl .tlev{position:absolute;left:0;top:0;font-size:10px;font-weight:700;letter-spacing:.5px;padding:0 5px;line-height:15px;border-radius:3px;z-index:1;background:linear-gradient(#2c2468,#141036);border:1px solid #8c7438;color:#d9c48a}#tl .tlev:hover{border-color:#e8c766;color:#ffe9a8}#tl .tlev b{color:#8a85b0;font-weight:800}#tl .tlev.on b{color:#ffd56a}#tl .tlev.on{border-color:#ffd56a;color:#fff3c4;box-shadow:0 0 6px #ffcf5a99,inset 0 0 6px #ffcf5a55}#tl .ev{cursor:help;filter:drop-shadow(0 1px 1.5px #000c)}#tl .ev:hover{filter:drop-shadow(0 0 4px #ffd56a)}#tl text.evn{font-size:8px;font-weight:800;fill:#1a1300}#tl text.evr{font-size:10px;font-weight:700}#tl text.evr tspan{fill:var(--text-primary)}#tl text.evr tspan.evw{fill:#ffd56a}#tl .evrow{cursor:help}#tl text.evl{font-size:8.5px;font-weight:700;fill:#ffe9a8;stroke:#0d0b22;stroke-width:2.4px;paint-order:stroke;pointer-events:none}#tl .lv{font-size:11px;font-weight:700;fill:var(--text-primary)}
 .toprow{display:flex;align-items:center;gap:30px;margin:0 0 8px}.toprow .teams,.toprow .tabs{margin:0}
 .wrap{display:flex;flex-wrap:nowrap;gap:18px;align-items:flex-start}
 .left{flex:none}
@@ -1638,8 +1638,9 @@ function restore(){let s=null;try{s=JSON.parse(localStorage.getItem("donut.view"
 const TIERS=[1,4,7,10,13,16,20];
 // timeline events: each team's above / below its bar (kills from the heroes' deaths, the rest from D.events)
 let TLEV=(()=>{try{return localStorage.getItem("donut.tlev2")!=="0"}catch(e){return true}})();   // on unless turned off
-function tlEvents(X,HH){
- const tc=["--blueline","--redline"],KY=[21,HH-21],OY=[7,HH-7],G="#f2c14e",DK="#0d0b22";let g=`<defs><clipPath id="evc" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath><filter id="evgr"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="1.15"/><feFuncG type="linear" slope="1.15"/><feFuncB type="linear" slope="1.15"/></feComponentTransfer></filter></defs>`;
+function tlEvents(X,HH,BY,BH,L,R){
+ // a row per kind and team, kills next to the team's bar, then structures, then objectives (and camps) outside
+ const tc=["--blueline","--redline"],KY=[BY[0]-22,BY[1]+BH+22],SY=[BY[0]-38,BY[1]+BH+38],OY=[BY[0]-54,BY[1]+BH+54],G="#f2c14e",DK="#0d0b22";let g=`<defs><clipPath id="evc" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath><filter id="evgr"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="1.15"/><feFuncG type="linear" slope="1.15"/><feFuncB type="linear" slope="1.15"/></feComponentTransfer></filter></defs>`;
  const GL={fort:"M-3.5,4V-1H-4.5V-4.2H-2.6V-2.6H-.9V-4.2H.9V-2.6H2.6V-4.2H4.5V-1H3.5V4Z",
   tower:"M-1.9,4.2V-1.6H-2.9V-4.6H-1.6V-3.4H-.55V-4.6H.55V-3.4H1.6V-4.6H2.9V-1.6H1.9V4.2Z",
   keep:"M-4.9,4.2V-1.4H-3.8V-.4H-2.7V-1.4H-1.8V-3.6H-2.3V-5.2H-1.3V-4.4H-.45V-5.2H.45V-4.4H1.3V-5.2H2.3V-3.6H1.8V-1.4H2.7V-.4H3.8V-1.4H4.9V4.2H1V2.2A1,1 0 0 0 -1,2.2V4.2Z",
@@ -1661,20 +1662,30 @@ ${mmss(t1)} ${d.z?tr(...d.z):tr("끝","ended")} · ${tr(dur(t1-t)+" 동안","las
  // kills: the victim's portrait ringed in the killing team's colour (kills within 8 s grouped, with a count)
  const ks=[[],[]];D.heroes.forEach(h=>(h.deaths||[]).forEach(d=>{const t=(d.loop-D.gates)/16;if(t>=0)ks[1-h.team].push({t,h,k:(LANG==="en"?d.ke:d.killers)||[]})}));
  ks.forEach((L,team)=>{L.sort((a,b)=>a.t-b.t);let c=null;const cl=[];L.forEach(x=>{if(c&&x.t-c[0].t<=8)c.push(x);else cl.push(c=[x])});
-  cl.forEach(c=>{const x=X(c[0].t),y=KY[team],n=c.length,h=c[0].h,ring=css(tc[team]),tt=`${mmss(c[0].t)} ${TN(team)} ${tr("처치","kills")}${n>1?" "+n:""}: `+c.map(z=>hn(z.h)+(z.k.length?` ◀ ${z.k.join(", ")}`:"")).join(" / ");
-   g+=`<g class="ev"><title>${tt}</title><circle cx="${x}" cy="${y}" r="7.6" fill="${DK}" stroke="${ring}" stroke-width="1.8"/>`+(h.icon?`<image href="${D.icons[h.icon]}" x="${x-6.4}" y="${y-6.4}" width="12.8" height="12.8" clip-path="url(#evc)" preserveAspectRatio="xMidYMid slice" filter="url(#evgr)"/>`:"")+
-    `<path d="M${x-4.2},${y-4.2}L${x+4.2},${y+4.2}M${x+4.2},${y-4.2}L${x-4.2},${y+4.2}" stroke="${DK}" stroke-width="3.2" stroke-linecap="round"/><path d="M${x-4.2},${y-4.2}L${x+4.2},${y+4.2}M${x+4.2},${y-4.2}L${x-4.2},${y+4.2}" stroke="#d8d8e0" stroke-width="1.6" stroke-linecap="round"/>`+
-    (n>1?`<circle cx="${x+6}" cy="${y-5}" r="4.4" fill="${G}" stroke="${DK}" stroke-width=".8"/><text class="evn" x="${x+6}" y="${y-2.2}" text-anchor="middle">${n}</text>`:"")+`</g>`})});
+  cl.forEach(c=>{const x=X(c[0].t),y=KY[team],n=c.length,h=c[0].h,ring=css(tc[team]),tt=`${mmss(c[0].t)} ${tr("죽음","died")}${n>1?" "+n:""}: `+c.map(z=>`${hn(z.h)} (${TS(z.h.team)})`).join(", ");
+   const one=(x,h)=>`<circle cx="${x}" cy="${y}" r="7.6" fill="${DK}" stroke="${ring}" stroke-width="1.8"/>`+(h.icon?`<image href="${D.icons[h.icon]}" x="${x-6.4}" y="${y-6.4}" width="12.8" height="12.8" clip-path="url(#evc)" preserveAspectRatio="xMidYMid slice" filter="url(#evgr)"/>`:"")+
+    `<path d="M${x-4.2},${y-4.2}L${x+4.2},${y+4.2}M${x+4.2},${y-4.2}L${x-4.2},${y+4.2}" stroke="${DK}" stroke-width="3.2" stroke-linecap="round"/><path d="M${x-4.2},${y-4.2}L${x+4.2},${y+4.2}M${x+4.2},${y-4.2}L${x-4.2},${y+4.2}" stroke="#d8d8e0" stroke-width="1.6" stroke-linecap="round"/>`;
+   // every hero who died, side by side (later ones under earlier ones), so each face shows
+   g+=`<g class="ev"><title>${tt}</title>`+c.map((z,i)=>[x+i*10,z.h]).reverse().map(([xx,hh])=>one(xx,hh)).join("")+`</g>`})});
  // single events: structures, camps, objectives in the team's outer row; neutral ones as a gold dashed line
  (D.events||[]).filter(e=>!e[5]).forEach(e=>{const [t,k,team,ko,en]=e,d=e[6]||{},x=X(t),nm=tr(ko,en);
   if(team<0){g+=`<g class="ev"><title>${mmss(t)} ${what(e,d)}${cnt(d)}</title><line x1="${x}" x2="${x}" y1="${OY[0]+6}" y2="${OY[1]-6}" stroke="${G}" stroke-dasharray="2 3" opacity=".55"/><line x1="${x}" x2="${x}" y1="0" y2="${HH}" stroke="transparent" stroke-width="7"/><path d="${GL.o}" transform="translate(${x},${OY[0]}) scale(.9)" fill="${G}" stroke="${DK}" stroke-width=".8"/></g>`;return}
   const tt=k==="s"?`${mmss(t)} ${TN(team)} — ${d.w?tr(...d.w)+" · ":""}${nm}${tr(" 파괴"," destroyed")}`:k==="c"?`${mmss(t)} ${TN(team)} — ${nm}${tr(" 점령"," taken")}`:`${mmss(t)} ${TN(team)} — ${what(e,d)}${cnt(d)}`;
-  g+=`<g class="ev"><title>${tt}</title>${badge(k==="c"?campK(en):k==="s"?d.g||"fort":k,x,OY[team],css(tc[team]),k==="o")}</g>`});
- return g}
+  g+=`<g class="ev"><title>${tt}</title>${badge(k==="c"?campK(en):k==="s"?d.g||"fort":k,x,k==="s"?SY[team]:OY[team],css(tc[team]),k==="o")}</g>`});
+ // the rows: a faint band each, its name and how many at the left (the two teams side by side)
+ const EV=D.events||[],n=(k,t)=>D.events?EV.filter(e=>e[1]===k&&e[2]===t).length:"–",
+  none=tr("이 파일엔 건물·오브젝트 기록이 없음 — 프로그램(HotSDonut)을 켜면 리플레이에서 읽어 채웁니다","no structure / objective records in this file: the program (HotSDonut) fills them in from the replay when it starts");
+ const rows=[[KY,tr("킬","Kills"),t=>ks[t].length,t=>`${TN(t)} ${tr("킬","kills")} ${ks[t].length} · ${tr("상대","the other team")} ${ks[1-t].length}`],
+  [SY,tr("철거","Bldg."),t=>n("s",t),t=>D.events?`${TN(t)} ${tr("철거한 건물","structures destroyed")} ${n("s",t)} · ${tr("상대","the other team")} ${n("s",1-t)}`:none],
+  [OY,tr("오브젝트","Obj."),t=>n("o",t),t=>D.events?`${TN(t)} ${tr("오브젝트","objectives")} ${n("o",t)} · ${tr("용병 캠프","camps")} ${n("c",t)} — ${tr("상대","the other team")} ${n("o",1-t)} · ${n("c",1-t)}`:none]];
+ let bg="";rows.forEach(([Y,nm,c,tip])=>[0,1].forEach(t=>{const y=Y[t],col=css(tc[t]),win=c(t)>c(1-t);
+  bg+=`<rect x="${L}" y="${y-8}" width="${R-L}" height="16" rx="3" fill="${col}" opacity=".08"/><g class="evrow"><title>${tip(t)}</title><rect x="0" y="${y-8}" width="${L-2}" height="16" fill="transparent"/>`+
+   `<text class="evr" x="${L-5}" y="${y+3.5}" text-anchor="end" style="fill:${col}">${nm} <tspan class="${win?"evw":""}">${c(t)}</tspan></text></g>`}));
+ return bg+g}
 function timeline(){
  const el=document.getElementById("tl");el.style.visibility=cur.tab!=="death"?"":"hidden";if(cur.tab==="death")return;
- const EO=TLEV?30:0,W=Math.max(300,el.clientWidth),HH=66+2*EO,L=40,Rp=12,E=Math.max(D.end,...D.teams.flatMap(t=>Object.values(t.at))),X=t=>L+(W-L-Rp)*Math.min(t,E)/E,T=x=>Math.max(0,Math.min(E,(x-L)/(W-L-Rp)*E));
- const BY=[13+EO,39+EO],BH=12,tc=["--blueline","--redline"];el.style.height=HH+"px";
+ const EO=TLEV?65:0,W=Math.max(300,el.clientWidth),L=TLEV?78:40,Rp=12,E=Math.max(D.end,...D.teams.flatMap(t=>Object.values(t.at))),X=t=>L+(W-L-Rp)*Math.min(t,E)/E,T=x=>Math.max(0,Math.min(E,(x-L)/(W-L-Rp)*E));
+ const BY=[13+EO,39+EO],BH=12,tc=["--blueline","--redline"],HH=TLEV?BY[1]+BH+63:66;el.style.height=HH+"px";
  let h=`<svg width="${W}" height="${HH}">`;
  for(let m=0;m*60<=E;m++){const x=X(m*60);h+=`<line x1="${x}" x2="${x}" y1="${BY[0]}" y2="${BY[1]+BH}" stroke="${css("--grid")}" stroke-width="${m%5?0.5:1}"/>`;if(m%5===0)h+=`<text x="${x}" y="${BY[0]+BH+11}" text-anchor="middle">${m}${tr("분","m")}</text>`}
  // selection
@@ -1690,10 +1701,10 @@ function timeline(){
   TIERS.forEach(lv=>{const at=t.at[lv];if(at===undefined)return;const x=X(at),up=i===0;
    h+=`<line x1="${x}" x2="${x}" y1="${BY[i]-(up?4:0)}" y2="${BY[i]+BH+(up?0:4)}" stroke="${css(tc[i])}" stroke-width="2" pointer-events="none"/>`;
    h+=`<text class="lv" x="${x}" y="${up?BY[i]-5:BY[i]+BH+13}" text-anchor="middle"><title>${TN(i)} ${tr(lv+"레벨","level "+lv)} ${mmss(at)}</title>${lv}</text>`})});
- if(TLEV)h+=tlEvents(X,HH);
+ if(TLEV)h+=tlEvents(X,HH,BY,BH,L,W-Rp);
  h+=`<rect id="tlsel" y="${BY[0]-3}" height="${BY[1]+BH-BY[0]+6}" style="fill:var(--w13);stroke:var(--text-primary)" stroke-dasharray="3 2" display="none" pointer-events="none"/></svg>`;
  el.innerHTML=h;
- el.insertAdjacentHTML("afterbegin",`<button class="tlev${TLEV?" on":""}" title="${tr("이벤트 켜기/끄기 — 파랑팀 것은 위, 빨강팀 것은 아래. 회색 초상화 ✕ = 죽은 영웅(테두리는 잡은 팀, 가까운 것은 묶어 숫자) · 탑/성/금빛 큰 성 = 포탑/요새/성채 파괴(샘은 그 마을 그림, 마우스를 올리면 진영·길) · 칼/폭탄/왕관/동전 = 투사/공성/우두머리/해적 캠프 · 금색 별 = 오브젝트(막대 = 획득~끝, 마우스를 올리면 무엇을 얻고 어떻게 끝났는지·얼마 동안), 회색 점선 = 오브젝트 등장","Events on / off — blue's above, red's below. grey portrait ✕ = hero killed (ring = the killing team, close ones grouped with a count) · turret / castle / gold keep = tower / fort / keep destroyed (a fountain shows its town; hover for side and lane) · swords / bomb / crown / coin = bruiser / siege / boss / doubloon camp · gold star = objective (bar = taken to end; hover for what, how it ended and how long), gray dashes = objective spawns")+(D.events?"":tr(" (이 파일엔 처치만 — 건물·용병·오브젝트는 새로 만든 파일부터)"," (kills only in this file: structures / camps / objectives come with newly made files)"))}">${tr("이벤트","Events")} <b>${TLEV?"ON":"OFF"}</b></button>`);
+ el.insertAdjacentHTML("afterbegin",`<button class="tlev${TLEV?" on":""}" title="${tr("이벤트 켜기/끄기 — 파랑팀 것은 위, 빨강팀 것은 아래. 회색 초상화 ✕ = 죽은 영웅(테두리는 잡은 팀, 8초 안에 함께 죽은 영웅은 나란히) · 탑/성/금빛 큰 성 = 포탑/요새/성채 파괴(샘은 그 마을 그림, 마우스를 올리면 진영·길) · 칼/폭탄/왕관/동전 = 투사/공성/우두머리/해적 캠프 · 금색 별 = 오브젝트(막대 = 획득~끝, 마우스를 올리면 무엇을 얻고 어떻게 끝났는지·얼마 동안), 회색 점선 = 오브젝트 등장","Events on / off — blue's above, red's below. grey portrait ✕ = hero who died (ring = the killing team, heroes dying within 8 s side by side) · turret / castle / gold keep = tower / fort / keep destroyed (a fountain shows its town; hover for side and lane) · swords / bomb / crown / coin = bruiser / siege / boss / doubloon camp · gold star = objective (bar = taken to end; hover for what, how it ended and how long), gray dashes = objective spawns")+(D.events?"":tr(" (이 파일엔 처치만 — 건물·용병·오브젝트는 새로 만든 파일부터)"," (kills only in this file: structures / camps / objectives come with newly made files)"))}">${tr("이벤트","Events")} <b>${TLEV?"ON":"OFF"}</b></button>`);
  el.querySelector(".tlev").onclick=e=>{e.stopPropagation();TLEV=!TLEV;try{localStorage.setItem("donut.tlev2",TLEV?"1":"0")}catch(_){}timeline()};
  const svg=el.querySelector("svg"),sel=el.querySelector("#tlsel"),snaps=[0,E,...D.teams.flatMap(t=>TIERS.map(l=>t.at[l]).filter(v=>v!==undefined))];
  const snap=x=>{let best=null;snaps.forEach(t=>{const d=Math.abs(X(t)-x);if(d<=10&&(!best||d<best[0]))best=[d,t]});return best?best[1]:T(x)};

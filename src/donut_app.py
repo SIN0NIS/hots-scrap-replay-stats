@@ -388,6 +388,12 @@ class App:
                 done += 1
             except Exception:
                 traceback.print_exc()
+        try:     # older games: structures / camps / objectives from their replays
+            reps = {r.stem: r for _, items in accounts() for _, r in items}
+            if hsd.add_events(OUT_DIR, reps, stop=lambda: bool(self.job)):
+                self.root.after(0, self.refresh)
+        except Exception:
+            traceback.print_exc()
         if done:
             self.root.after(0, self.refresh)
         if done and not self.job:

@@ -212,6 +212,34 @@ def stale(out_dir, code):
     return out
 
 
+def add_events(out_dir, replays, stop=lambda: False):
+    """games made before the timeline had structures / camps / objectives: read them from the replay (its tracker
+    events only, a second or two) and add them to the .hsd. replays: {file stem: path} (the .hsd's "replay" is the
+    replay's stem; a kept game's own copy is looked up too). Tried once per file ("evd"); returns how many got them"""
+    import make_donut as MD, replay_analyze as RA
+    done = 0
+    for f in sorted(pathlib.Path(out_dir).glob("*.hsd")):
+        if stop():
+            break
+        try:
+            o = load(f)
+            if o.get("events") or o.get("evd"):
+                continue
+            rp = replays.get(o.get("replay")) or next((pathlib.Path(out_dir) / SRC / f.stem).glob("*.StormReplay"), None)
+            o["evd"] = 1
+            if rp and pathlib.Path(rp).exists():
+                ev = MD.map_events(RA.from_tracker(str(rp)), o["gates"])
+                if ev:
+                    o["events"] = ev
+                    done += 1
+            tmp = f.with_suffix(".hsd.part")
+            tmp.write_bytes(gzip.compress(json.dumps(o, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 9, mtime=0))
+            tmp.replace(f)
+        except Exception:
+            continue
+    return done
+
+
 def save_quick(replay, out_dir):
     """quick stats from the replay file alone (no playback): <out_dir>/<replay> (간이).hsd"""
     import make_donut as MD
