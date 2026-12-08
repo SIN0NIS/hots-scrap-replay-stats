@@ -258,6 +258,9 @@ def main(replay, minimal=False, variant=None):
                 put[pos_script.LIB_PATH] = pos_script.patch_gamelib(pos_script.gamelib_source(info["build"]), replay_id, mode)
                 print("pos    ", pos_script.LIB_PATH, "(recorder id", replay_id, ")")
                 try:    # + the effect history of every dying unit (heroes, minions, summons) read at its death
+                    # OFF by default (2026-12-08): Cursed Mines 15.32.49 played as another game from ~3:47 with it on
+                    if os.environ.get("SINONIS_DTH") != "1":
+                        raise SystemExit("off (set SINONIS_DTH=1 to try it)")
                     import dth_script
                     put[pos_script.LIB_PATH] = dth_script.patch_bytes(put[pos_script.LIB_PATH])
                     print("dth    ", pos_script.LIB_PATH, "(death history reader)")
