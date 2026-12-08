@@ -82,7 +82,7 @@ def ask_lang(root, current, fixed):
         if v == current:
             b.focus_set()
     ttk.Checkbutton(f, text="다음부터 이 언어로만 시작  /  Always start in this language", variable=keep).pack(pady=(12, 0))
-    ttk.Label(f, foreground="#777", text="나중에 [언어 / Language] 버튼으로 바꿀 수 있습니다  /  Change it later with the [언어 / Language] button").pack(pady=(4, 0))
+    ttk.Label(f, style="Muted.TLabel", text="나중에 [언어 / Language] 버튼으로 바꿀 수 있습니다  /  Change it later with the [언어 / Language] button").pack(pady=(4, 0))
     win.protocol("WM_DELETE_WINDOW", lambda: pick(current))
     win.grab_set()
     root.wait_window(win)
@@ -342,11 +342,138 @@ class Collector:
             traceback.print_exc()
 
 
+# --- look (stdlib ttk only: the exe needs no new package): the site's colours (hotscrap.com/donut, make_donut PAGE
+# --surface / --tab / --pu ...), dark by default with a light one beside it; Malgun Gothic, 4/8 px spacing, striped lists
+UI_FONT = "Malgun Gothic"
+THEMES = {
+    "dark": dict(bg="#14122b", card="#1d1a45", field="#221f44", odd="#29264f", head="#2a2660", border="#4a46a0",
+                 fg="#eef0ff", muted="#a3a6cf", sel="#3b3590", selb="#9b95ff", accent="#3b3590", accent_on="#4a43b0",
+                 ok="#4fd18b", quick="#ffd27a", bad="#ff6b6b", link="#8fd0ff", dis="#6b6b8b", title="#ffffff"),
+    "light": dict(bg="#f4f5fa", card="#ffffff", field="#ffffff", odd="#f1f2f9", head="#e8eaf4", border="#c9cde0",
+                  fg="#1b1d2e", muted="#585d75", sel="#6a4fc8", selb="#6a4fc8", accent="#6a4fc8", accent_on="#5a3fb8",
+                  ok="#1a7a43", quick="#a85f00", bad="#c62828", link="#1f6fb8", dis="#a0a3b8", title="#1b1d2e"),
+}
+PAL = THEMES["dark"]
+MUTED, OK_FG, QUICK_FG, LINK_FG, BAD_FG, ODD_BG = (PAL[k] for k in ("muted", "ok", "quick", "link", "bad", "odd"))
+
+
+def dpi_aware():
+    """sharp text on a scaled (125 / 150 %) screen; Tk then sizes its fonts by the real DPI"""
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
+def mins(sec, en=False):
+    m = max(1, round(sec / 60))
+    if en:
+        return f"{m // 60} h {m % 60} min" if m >= 60 else f"{m} min"
+    return f"{m // 60}시간 {m % 60}분" if m >= 60 else f"{m}분"
+
+
+def theme_name():
+    t = settings().get("theme")
+    return t if t in THEMES else "dark"
+
+
+def style_ui(root):
+    """every ttk style from the theme in the settings (again after [다크/라이트]: the widgets made after it follow)"""
+    global PAL, MUTED, OK_FG, QUICK_FG, LINK_FG, BAD_FG, ODD_BG
+    from tkinter import font as tkfont
+    PAL = p = THEMES[theme_name()]
+    MUTED, OK_FG, QUICK_FG, LINK_FG, BAD_FG, ODD_BG = (p[k] for k in ("muted", "ok", "quick", "link", "bad", "odd"))
+    for n, size, w in (("TkDefaultFont", 10, "normal"), ("TkTextFont", 10, "normal"), ("TkMenuFont", 10, "normal"),
+                       ("TkHeadingFont", 10, "bold"), ("TkCaptionFont", 10, "bold"), ("TkTooltipFont", 9, "normal")):
+        try:
+            tkfont.nametofont(n).configure(family=UI_FONT, size=size, weight=w)
+        except tk.TclError:
+            pass
+    st = ttk.Style(root)
+    st.theme_use("clam")              # the one built-in theme whose colours can all be set
+    lh = tkfont.nametofont("TkDefaultFont").metrics("linespace")
+    st.configure(".", background=p["bg"], foreground=p["fg"], fieldbackground=p["field"], bordercolor=p["border"],
+                 lightcolor=p["card"], darkcolor=p["card"], troughcolor=p["field"], selectbackground=p["sel"],
+                 selectforeground="#ffffff", insertcolor=p["fg"], arrowcolor=p["fg"], focuscolor=p["selb"], font=(UI_FONT, 10))
+    st.map(".", foreground=[("disabled", p["dis"])])
+    st.configure("TButton", background=p["card"], bordercolor=p["border"], padding=(10, 4), focusthickness=1)
+    st.map("TButton", background=[("disabled", p["bg"]), ("pressed", p["sel"]), ("active", p["head"])],
+           bordercolor=[("disabled", p["head"]), ("active", p["selb"])], foreground=[("disabled", p["dis"])])
+    st.configure("Big.TButton", padding=(12, 6))
+    st.configure("Accent.TButton", background=p["accent"], foreground="#ffffff", bordercolor=p["selb"],
+                 font=(UI_FONT, 10, "bold"), padding=(14, 6))
+    st.map("Accent.TButton", background=[("disabled", p["card"]), ("pressed", p["accent_on"]), ("active", p["accent_on"])],
+           foreground=[("disabled", p["dis"])], bordercolor=[("disabled", p["head"])])
+    st.configure("Treeview", background=p["field"], fieldbackground=p["field"], foreground=p["fg"],
+                 bordercolor=p["border"], rowheight=int(lh * 1.7))
+    st.map("Treeview", background=[("selected", p["sel"])], foreground=[("selected", "#ffffff")])
+    st.configure("Treeview.Heading", background=p["head"], foreground=p["fg"], bordercolor=p["border"],
+                 font=(UI_FONT, 10, "bold"), padding=(6, 4), relief="flat")
+    st.map("Treeview.Heading", background=[("active", p["sel"])])
+    st.configure("TEntry", fieldbackground=p["field"], foreground=p["fg"], bordercolor=p["border"], padding=(4, 3))
+    st.map("TEntry", bordercolor=[("focus", p["selb"])])
+    st.configure("TCombobox", fieldbackground=p["field"], background=p["card"], foreground=p["fg"], arrowcolor=p["fg"],
+                 bordercolor=p["border"], padding=(4, 2))
+    st.map("TCombobox", fieldbackground=[("readonly", p["field"])], foreground=[("readonly", p["fg"])],
+           selectbackground=[("readonly", p["field"])], selectforeground=[("readonly", p["fg"])],
+           bordercolor=[("focus", p["selb"])], background=[("active", p["head"])])
+    st.configure("TCheckbutton", background=p["bg"], foreground=p["fg"], indicatorbackground=p["field"],
+                 indicatorforeground=p["fg"])
+    st.map("TCheckbutton", background=[("active", p["bg"])])
+    for o in ("Horizontal.TProgressbar", "TProgressbar"):
+        st.configure(o, background=p["selb"], troughcolor=p["field"], bordercolor=p["border"],
+                     lightcolor=p["selb"], darkcolor=p["selb"])
+    st.configure("Vertical.TScrollbar", background=p["card"], troughcolor=p["bg"], bordercolor=p["bg"], arrowcolor=p["muted"])
+    st.map("Vertical.TScrollbar", background=[("active", p["head"])])
+    st.configure("TPanedwindow", background=p["bg"])
+    st.configure("Sash", sashthickness=8, gripcount=0, background=p["bg"], lightcolor=p["bg"], bordercolor=p["bg"])
+    st.configure("TSeparator", background=p["border"])
+    st.configure("H.TLabel", font=(UI_FONT, 11, "bold"), foreground=p["title"])
+    st.configure("Title.TLabel", font=(UI_FONT, 15, "bold"), foreground=p["title"])
+    st.configure("Muted.TLabel", foreground=p["muted"])
+    st.configure("Link.TLabel", foreground=p["link"])
+    st.configure("Card.TFrame", background=p["card"], bordercolor=p["border"], relief="solid", borderwidth=1)
+    st.configure("Status.TLabel", font=(UI_FONT, 10), background=p["card"])
+    st.configure("CardMuted.TLabel", background=p["card"], foreground=p["muted"])
+    st.configure("CardBig.TLabel", background=p["card"], foreground=p["title"], font=(UI_FONT, 13, "bold"))
+    st.configure("CardOk.TLabel", background=p["card"], foreground=p["ok"], font=(UI_FONT, 10, "bold"))
+    st.configure("Card.TLabel", background=p["card"], foreground=p["fg"])
+    root.configure(bg=p["bg"])
+    for k, v in (("*Toplevel.background", p["bg"]), ("*Menu.background", p["card"]), ("*Menu.foreground", p["fg"]),
+                 ("*Menu.activeBackground", p["sel"]), ("*Menu.activeForeground", "#ffffff"),
+                 ("*TCombobox*Listbox.background", p["field"]), ("*TCombobox*Listbox.foreground", p["fg"]),
+                 ("*TCombobox*Listbox.selectBackground", p["sel"]), ("*TCombobox*Listbox.selectForeground", "#ffffff"),
+                 ("*Button.background", p["card"]), ("*Button.foreground", p["fg"]), ("*Button.activeBackground", p["head"]),
+                 ("*Button.activeForeground", p["fg"]), ("*Canvas.background", p["bg"])):
+        root.option_add(k, v)
+    return st
+
+
+def stripe(t, parent=""):
+    """light zebra rows over what is visible (open folders only), the other tags kept"""
+    n = 0
+
+    def walk(p):
+        nonlocal n
+        for i in t.get_children(p):
+            tg = tuple(x for x in t.item(i, "tags") if x != "odd")
+            t.item(i, tags=tg + (("odd",) if n % 2 else ()))
+            n += 1
+            if t.item(i, "open"):
+                walk(i)
+    walk(parent)
+
+
 class App:
     def __init__(self, root):
         self.root, self.job = root, None
         self.server = None
-        root.geometry("1120x700")
+        k = max(1.0, root.winfo_fpixels("1i") / 96)     # a scaled screen (125 / 150 %): bigger in pixels too
+        root.geometry(f"{min(int(1320 * k), root.winfo_screenwidth() - 60)}x{min(int(820 * k), root.winfo_screenheight() - 90)}")   # roomy, never past the screen
+        root.minsize(min(int(980 * k), root.winfo_screenwidth() - 60), min(int(620 * k), root.winfo_screenheight() - 90))
         self.status = tk.StringVar()
         self.accs = accounts()
         self.nums = account_numbers([k for k, _ in self.accs])
@@ -366,6 +493,7 @@ class App:
         threading.Thread(target=self.index_all, daemon=True).start()
         threading.Thread(target=self.cache_back, args=(False,), daemon=True).start()   # a random-hero map left in the cache
         threading.Thread(target=self.copy_back, daemon=True).start()   # stats copies left from before
+        threading.Thread(target=leftovers_clean, daemon=True).start()  # records / metas / maps left from before
 
     def renew(self):
         """after the program's code was renewed (launcher.py): the kept games' stats made again with it, and the
@@ -689,14 +817,17 @@ class App:
             if not isinstance(w, tk.Toplevel):
                 w.destroy()
         root.title(title())
-        if not self.job:
+        running = bool(self.job or getattr(self, "auto_stop", None))
+        if not running:
             self.status.set(L("대기 중", "Ready"))
-        top = ttk.Frame(root, padding=10)
+        top = ttk.Frame(root, padding=(12, 10, 12, 8))
         top.pack(fill="both", expand=True)
         head = ttk.Frame(top)
         head.pack(fill="x")
         ttk.Button(head, text="언어 / Language", command=self.change_lang).pack(side="right", anchor="n")
-        ttk.Label(head, wraplength=960, text=L(
+        ttk.Button(head, text=L("다크/라이트", "Dark/Light"), command=self.change_theme).pack(side="right", anchor="n", padx=(0, 6))
+        ttk.Label(head, style="Title.TLabel", text=L("리플레이 세부 통계", "Replay detailed stats")).pack(anchor="w")
+        ttk.Label(head, wraplength=900, style="Muted.TLabel", justify="left", text=L(
             "히오스를 켜고 로그인한 상태에서 리플레이를 고르고 [통계 만들기]를 누르세요. 게임에서 통계용 사본이 열리면 "
             "배속(x8)을 올리고 끝까지 재생하면 됩니다. 끝나면 결과가 보기 화면(hotscrap.com, 안 되면 내부 화면)에 바로 열립니다. "
             "원본은 건드리지 않습니다." + chr(10) +
@@ -706,18 +837,18 @@ class App:
             "built-in one). The original replay is "
             "not touched." + chr(10) +
             "[Quick stats] reads the replay file alone, without the game, in seconds: scores, levels, talents, kills / deaths "
-            "(no split by skill).")).pack(side="left", anchor="w")
+            "(no split by skill).")).pack(anchor="w", pady=(2, 0))
         b = GD.builds() if GD.mode() == "pack" else []
         if b:
-            ttk.Label(top, foreground="#777", text=L(f"받아 둔 패치(빌드): {', '.join(map(str, b))} — 새 패치는 [통계 만들기]를 누를 때 자료를 저절로 받아 옵니다",
+            ttk.Label(top, style="Muted.TLabel", text=L(f"받아 둔 패치(빌드): {', '.join(map(str, b))} — 새 패치는 [통계 만들기]를 누를 때 자료를 저절로 받아 옵니다",
                                                      f"Patches on this PC (build): {', '.join(map(str, b))} — a new patch's data is downloaded by itself when you press [Make stats]")).pack(anchor="w")
         pw = ttk.PanedWindow(top, orient="horizontal")
-        pw.pack(fill="both", expand=True, pady=8)
+        pw.pack(fill="both", expand=True, pady=(10, 8))
         # left: the replay folders, one per account (click to open), and their replays
         lf = ttk.Frame(pw)
         lh = ttk.Frame(lf)
         lh.pack(fill="x")
-        ttk.Label(lh, text=L("리플레이", "Replays"), font=("", 10, "bold")).pack(side="left")
+        ttk.Label(lh, text=L("리플레이", "Replays"), style="H.TLabel").pack(side="left")
         if self.f_order.get() not in [x for ko, en, _ in self.ORDER for x in (ko, en)]:
             o = settings().get("order", "acc")
             self.f_order.set(next((L(ko, en) for ko, en, k in self.ORDER if k == o), L(*self.ORDER[0][:2])))
@@ -734,6 +865,7 @@ class App:
         ttk.Label(fb, text=L("검색", "Search")).pack(side="left")
         se = ttk.Entry(fb, textvariable=self.q, width=24)
         se.pack(side="left", padx=(4, 8))
+        self.search_entry = se
         ttk.Combobox(fb, textvariable=self.f_kind, state="readonly", width=14,
                      values=[L(ko, en) for ko, en, _ in self.KIND]).pack(side="left", padx=(0, 4))
         self.cb_map = ttk.Combobox(fb, textvariable=self.f_map, state="readonly", width=14)
@@ -764,31 +896,36 @@ class App:
         self.f_kind.trace_add("write", lambda *_: self.kind_changed())
         se.bind("<Escape>", lambda e: (self.clear_filters(), self.refilter()))
         se.bind("<Return>", lambda e: self.refilter())
-        ttk.Label(lf, foreground="#777", text=L("조건을 모두 고른 뒤 [검색] (또는 Enter)  ·  글자: 리플레이 이름·맵·영웅·선수 이름 (띄어 쓰면 모두 맞는 것)  ·  영웅: 내가 한 / 우리 팀 / 상대 팀 / 아무나",
-                                               "Set every condition, then [Search] (or Enter)  ·  Text: replay name, map, hero, player name (words: all must match)  ·  Hero: played by me / my team / enemy team / anyone")).pack(anchor="w")
-        self.tree = ttk.Treeview(lf, columns=("info",), selectmode="browse")
+        ttk.Label(lf, style="Muted.TLabel", wraplength=640, justify="left", text=L("조건을 모두 고른 뒤 [검색] (또는 Enter)  ·  글자: 리플레이 이름·맵·영웅·선수 이름 (띄어 쓰면 모두 맞는 것)  ·  영웅: 내가 한 / 우리 팀 / 상대 팀 / 아무나",
+                                               "Set every condition, then [Search] (or Enter)  ·  Text: replay name, map, hero, player name (words: all must match)  ·  Hero: played by me / my team / enemy team / anyone")).pack(anchor="w", pady=(0, 4))
+        self.tree = ttk.Treeview(lf, columns=("info",), selectmode="extended")   # Ctrl / Shift: several (auto-play list)
         self.tree.heading("#0", text=L("계정 / 리플레이", "Account / replay"), anchor="w")
         self.tree.heading("info", text=L("정보 · 결과", "Info · result"), anchor="w")
-        self.tree.column("#0", width=330, stretch=True)
-        self.tree.column("info", width=290, stretch=False)
-        self.tree.tag_configure("acc", font=("", 9, "bold"))
-        self.tree.tag_configure("full", foreground="#1a7f37")
-        self.tree.tag_configure("quick", foreground="#8a6d00")
+        self.tree.column("#0", width=440, stretch=True)
+        self.tree.column("info", width=260, stretch=True)
+        self.tree.tag_configure("acc", font=(UI_FONT, 10, "bold"))
+        self.tree.tag_configure("full", foreground=OK_FG)
+        self.tree.tag_configure("quick", foreground=QUICK_FG)
+        self.tree.tag_configure("odd", background=ODD_BG)
         ys = ttk.Scrollbar(lf, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ys.set)
         ys.pack(side="right", fill="y")
         self.tree.pack(fill="both", expand=True)
-        self.tree.bind("<<TreeviewOpen>>", lambda e: self.opened())
+        self.tree.bind("<<TreeviewOpen>>", lambda e: (self.opened(), self.root.after_idle(stripe, self.tree)))
+        self.tree.bind("<<TreeviewClose>>", lambda e: self.root.after_idle(stripe, self.tree))
         self.tree.bind("<Double-Button-1>", self.double)
         self.tree.bind("<F2>", lambda e: self.rename())
         menu = tk.Menu(self.tree, tearoff=0)
         menu.add_command(label=L("계정 이름 바꾸기…", "Rename account…"), command=self.rename)
         menu.add_command(label=L("이 계정 폴더 열기", "Open this account's folder"), command=self.open_acc_folder)
+        menu.add_separator()
+        menu.add_command(label=L("연속 재생 목록에 넣기", "Add to the auto-play list"), command=lambda: self.auto(add=True))
 
         def popup(e):
             row = self.tree.identify_row(e.y)
             if row:
-                self.tree.selection_set(row)
+                if row not in self.tree.selection():      # keep a several-row selection
+                    self.tree.selection_set(row)
                 self.tree.focus(row)
                 menu.tk_popup(e.x_root, e.y_root)
         self.tree.bind("<Button-3>", popup)
@@ -797,7 +934,7 @@ class App:
         rf = ttk.Frame(pw)
         rh = ttk.Frame(rf)
         rh.pack(fill="x")
-        ttk.Label(rh, text=L("처리된 결과 (.hsd)", "Results (.hsd)"), font=("", 10, "bold")).pack(side="left")
+        ttk.Label(rh, text=L("처리된 결과 (.hsd)", "Results (.hsd)"), style="H.TLabel").pack(side="left")
         ttk.Button(rh, text=L("폴더", "Folder"), command=lambda: os.startfile(OUT_DIR) if OUT_DIR.exists() else None).pack(side="right")
         ttk.Button(rh, text=L("열기", "Open"), command=self.open_result).pack(side="right", padx=4)
         self.res = ttk.Treeview(rf, columns=("kind", "when"), selectmode="browse")
@@ -805,10 +942,11 @@ class App:
         self.res.heading("kind", text=L("종류", "Kind"), anchor="w")
         self.res.heading("when", text=L("만든 때", "Made"), anchor="w")
         self.res.column("#0", width=260, stretch=True)
-        self.res.column("kind", width=60, stretch=False)
+        self.res.column("kind", width=60, stretch=False, anchor="center")
         self.res.column("when", width=90, stretch=False)
-        self.res.tag_configure("full", foreground="#1a7f37")
-        self.res.tag_configure("quick", foreground="#8a6d00")
+        self.res.tag_configure("full", foreground=OK_FG)
+        self.res.tag_configure("quick", foreground=QUICK_FG)
+        self.res.tag_configure("odd", background=ODD_BG)
         rs = ttk.Scrollbar(rf, orient="vertical", command=self.res.yview)
         self.res.configure(yscrollcommand=rs.set)
         rs.pack(side="right", fill="y")
@@ -820,40 +958,62 @@ class App:
         self.fill_results()
         row = ttk.Frame(top)
         row.pack(fill="x")
-        self.go = ttk.Button(row, text=L("통계 만들기", "Make stats"), command=self.start)
+        self.go = ttk.Button(row, text=L("▶ 통계 만들기", "▶ Make stats"), style="Accent.TButton", command=self.start)
         self.go.pack(side="left")
-        ttk.Button(row, text=L("간이 통계 (재생 없이)", "Quick stats (no playback)"), command=self.quick).pack(side="left", padx=6)
-        ttk.Button(row, text=L("결과 보기", "View result"), command=self.view).pack(side="left", padx=6)
-        ttk.Button(row, text=L("파일 고르기…", "Pick a file…"), command=self.pick).pack(side="left")
-        self.auto_btn = ttk.Button(row, text=L("연속 재생…", "Auto play…"), command=self.auto)
-        self.auto_btn.pack(side="left", padx=6)
-        self.cancel_btn = ttk.Button(row, text=L("그만두기", "Stop"), command=self.cancel, state="normal" if self.job else "disabled")
-        self.cancel_btn.pack(side="left")
-        if self.job:
+        ttk.Button(row, text=L("간이 통계 (재생 없이)", "Quick stats (no playback)"), style="Big.TButton", command=self.quick).pack(side="left", padx=(6, 0))
+        self.cancel_btn = ttk.Button(row, text=L("■ 그만두기", "■ Stop"), style="Big.TButton", command=self.cancel, state="normal" if running else "disabled")
+        self.cancel_btn.pack(side="left", padx=(6, 0))
+        ttk.Separator(row, orient="vertical").pack(side="left", fill="y", padx=10, pady=4)
+        ttk.Button(row, text=L("결과 보기", "View result"), style="Big.TButton", command=self.view).pack(side="left")
+        ttk.Button(row, text=L("파일 고르기…", "Pick a file…"), style="Big.TButton", command=self.pick).pack(side="left", padx=(6, 0))
+        self.auto_btn = ttk.Button(row, text=L("연속 재생…", "Auto play…"), style="Big.TButton", command=self.auto)
+        self.auto_btn.pack(side="left", padx=(6, 0))
+        if running:
             self.go.configure(state="disabled")
         if GD.mode() == "dev":
             ttk.Button(row, text="번호표 만들기(새 패치)", command=self.make_table).pack(side="left", padx=6)
-        ttk.Button(row, text=L("결과 목록 (웹)", "All results (web)"), command=lambda: self.show(None)).pack(side="right")
-        ttk.Label(top, textvariable=self.status, wraplength=1080, foreground="#444").pack(anchor="w", pady=(8, 0))
-        self.bar = ttk.Progressbar(top, maximum=100)
-        self.bar.pack(fill="x", pady=4)
-        ttk.Label(top, wraplength=1080, foreground="#777", text=L(
+        ttk.Button(row, text=L("결과 목록 (웹)", "All results (web)"), style="Big.TButton", command=lambda: self.show(None)).pack(side="right")
+        sb = ttk.Frame(top, style="Card.TFrame", padding=(10, 6))
+        sb.pack(fill="x", pady=(10, 0))
+        self.bar = ttk.Progressbar(sb, maximum=100, length=240)
+        self.bar.pack(side="right", padx=(12, 0))
+        self.status_lbl = ttk.Label(sb, textvariable=self.status, style="Status.TLabel", justify="left")
+        self.status_lbl.pack(side="left", fill="x", expand=True)
+        sb.bind("<Configure>", lambda e: self.status_lbl.configure(wraplength=max(200, e.width - 280)))
+        ttk.Label(top, style="Muted.TLabel", text=L("단축키: Ctrl+Enter 통계 만들기 · Shift+Enter 간이 통계 · Ctrl+F 검색 · Ctrl+O 파일 고르기 · F5 목록 새로 고침",
+                                                  "Keys: Ctrl+Enter make stats · Shift+Enter quick stats · Ctrl+F search · Ctrl+O pick a file · F5 refresh the lists")).pack(anchor="w", pady=(6, 0))
+        ttk.Label(top, wraplength=1080, style="Muted.TLabel", text=L(
             "[통계 만들기]는 일반 전장과 무작위 경기를 지원합니다. 난투 리플레이는 간이 통계만 됩니다. "
             "결과 페이지 맨 위에 실제 경기와 같은지(리플레이에 저장된 점수와 비교)가 표시됩니다.",
             "[Make stats] supports normal maps and random-hero (ARAM) games; brawl replays get quick stats only. The top of "
             "the result page tells whether the playback matched the real game (compared with the scores saved in the replay).")).pack(anchor="w")
-        site = ttk.Label(top, wraplength=1080, foreground="#1a5fb4", cursor="hand2", text=L(
+        site = ttk.Label(top, wraplength=1080, style="Link.TLabel", cursor="hand2", text=L(
             f".hsd 결과는 [결과 보기], exe 옆 '{VIEWER}', 또는 사이트 hotscrap.com/donut 에서 열립니다(폰 포함) — 누르면 사이트 열기",
             f"Open .hsd results with [View result], '{VIEWER}' next to the exe, or on the site hotscrap.com/donut (phones too) — click to open"))
-        site.pack(anchor="w", pady=(4, 0))
+        site.pack(anchor="w", pady=(2, 0))
         site.bind("<Button-1>", lambda e: webbrowser.open("https://hotscrap.com/donut/"))
         new = os.environ.get("HOTSDONUT_EXE_NEW")
         if new:            # only a change the downloaded code can't make needs a new exe (launcher.py)
-            up = ttk.Label(top, wraplength=1080, foreground="#c01c28", cursor="hand2", text=L(
+            up = ttk.Label(top, wraplength=1080, foreground=BAD_FG, cursor="hand2", font=(UI_FONT, 10, "bold"), text=L(
                 f"새 프로그램 v{new} 이 나왔습니다 (지금 v{os.environ.get('HOTSDONUT_EXE')}) — 누르면 받는 페이지(Releases) 열기",
                 f"A new program v{new} is out (this is v{os.environ.get('HOTSDONUT_EXE')}) — click to open the download page (Releases)"))
             up.pack(anchor="w", pady=(4, 0))
             up.bind("<Button-1>", lambda e: webbrowser.open("https://github.com/SIN0NIS/hots-scrap-replay-stats/releases/latest"))
+        keys = (("<Control-Return>", lambda e: self.start()), ("<Shift-Return>", lambda e: self.quick()),
+                ("<Control-f>", lambda e: (self.search_entry.focus_set(), self.search_entry.select_range(0, "end"))),
+                ("<Control-o>", lambda e: self.pick()), ("<F5>", lambda e: (self.fill_results(), self.refilter())))
+        for k, f in keys:
+            root.bind(k, f)
+
+    def change_theme(self):
+        save_settings(theme="light" if theme_name() == "dark" else "dark")
+        style_ui(self.root)
+        w = getattr(self, "auto_win", None)
+        if w is not None and w.winfo_exists() and not getattr(self, "auto_stop", None):
+            w.destroy()                   # made again in the new colours when opened
+        self.ui()
+        if w is not None and w.winfo_exists():
+            w.configure(bg=PAL["bg"])
 
     def change_lang(self):
         global LANG
@@ -951,6 +1111,7 @@ class App:
             t.see(want)
             if not flat and t.exists(self.acc):
                 t.see(self.acc)           # its account folder in sight too
+        stripe(t)
 
     def list_replays(self, k):
         if k in self.filled:
@@ -966,6 +1127,7 @@ class App:
             text, values, tg = self.row(k, mt, p)
             t.insert(k, "end", iid=iid, text=text, values=values, tags=tg)
             self.paths[iid] = p
+        stripe(t)
 
     def opened(self):
         k = self.tree.focus()
@@ -1021,6 +1183,7 @@ class App:
                              time.strftime("%m-%d %H:%M", time.localtime(f.stat().st_mtime))))
         if not files:
             t.insert("", "end", iid="-", text=L("(아직 없습니다)", "(none yet)"))
+        stripe(t)
 
     def refresh(self):
         """after a result was written: the marks on the left and the list on the right"""
@@ -1116,50 +1279,418 @@ class App:
             self.tree.focus(iid)
             self.tree.see(iid)
 
-    def auto(self):
-        """several replays, one after another, with no one at the keyboard (auto_play.py)"""
-        if self.job or getattr(self, "auto_stop", None):
+    # --- auto play: a list of replays, then one after another
+    def auto_files(self):
+        """the saved auto-play list (files that still exist)"""
+        return [pathlib.Path(x) for x in settings().get("auto_list", []) if pathlib.Path(x).exists()]
+
+    def auto_save(self, fs):
+        save_settings(auto_list=[str(f) for f in fs])
+
+    def picked_rows(self):
+        """the replays chosen on the left: rows, and every replay of a chosen account folder"""
+        out = []
+        for iid in self.tree.selection():
+            if iid in self.paths:
+                out.append(self.paths[iid])
+            elif iid in dict(self.accs):
+                flt = self.filtering()
+                out += [p for mt, p in dict(self.accs)[iid] if not flt or self.match(mt, p)]
+            elif iid == "picked":
+                out += list(self.picked)
+        return out
+
+    def filtered_rows(self):
+        """every replay the search / filters above let through, in the list's order"""
+        flt = self.filtering()
+        rows = [(mt, p) for k, items in self.accs for mt, p in items if not flt or self.match(mt, p)]
+        rows.sort(key=lambda r: r[0], reverse=self.order() != "old")
+        return [p for _, p in rows]
+
+    def auto(self, add=False):
+        """the auto-play list window: replays put in from the left (Ctrl / Shift for several), from files, or every
+        replay the filters let through; kept between runs; [Start] plays them one after another"""
+        w = getattr(self, "auto_win", None)
+        if w is not None and w.winfo_exists():
+            w.deiconify()
+            w.lift()
+            if add:
+                self.auto_win_add(self.picked_rows())
             return
+        w = self.auto_win = tk.Toplevel(self.root)
+        w.title(L("연속 재생 목록", "Auto-play list"))
+        k = max(1.0, w.winfo_fpixels("1i") / 96)
+        w.geometry(f"{int(760 * k)}x{min(int(600 * k), w.winfo_screenheight() - 90)}")
+        w.transient(self.root)
+        try:
+            w.iconbitmap(default=str(pathlib.Path(__file__).with_name("donut.ico")))
+        except Exception:
+            pass
+        ttk.Label(w, text=L("연속 재생 목록", "Auto-play list"), style="H.TLabel").pack(anchor="w", padx=12, pady=(12, 0))
+        ttk.Label(w, style="Muted.TLabel", wraplength=int(720 * k), justify="left", text=L(
+            "왼쪽 리플레이 목록에서 Ctrl·Shift 로 여러 판을 고르고 [고른 것 넣기] (계정 폴더를 고르면 그 계정 판 전부). "
+            "검색·필터로 거른 뒤 [거른 것 모두 넣기]도 됩니다. 목록은 저장돼서 다음에 열어도 남아 있습니다.",
+            "Pick several replays on the left with Ctrl / Shift and press [Add picked] (an account folder adds all its "
+            "replays), or filter the list and press [Add all filtered]. The list is kept for next time.")).pack(anchor="w", padx=12, pady=(4, 8))
+        pc = self.auto_panel = ttk.Frame(w, style="Card.TFrame", padding=(14, 10))
+        self.auto_pv = {k: tk.StringVar() for k in ("big", "now", "phase", "time", "counts")}
+        ph = ttk.Frame(pc, style="Card.TFrame", borderwidth=0)
+        ph.pack(fill="x")
+        ttk.Label(ph, textvariable=self.auto_pv["big"], style="CardBig.TLabel").pack(side="left")
+        self.auto_stop_btn = ttk.Button(ph, text=L("■ 멈추기", "■ Stop"), command=self.cancel)
+        self.auto_stop_btn.pack(side="right")
+        ttk.Label(pc, textvariable=self.auto_pv["now"], style="Card.TLabel").pack(anchor="w", pady=(6, 0))
+        ttk.Label(pc, textvariable=self.auto_pv["phase"], style="CardMuted.TLabel").pack(anchor="w")
+        self.auto_pbar = ttk.Progressbar(pc, maximum=100)
+        self.auto_pbar.pack(fill="x", pady=(8, 4))
+        ttk.Label(pc, textvariable=self.auto_pv["time"], style="Card.TLabel").pack(anchor="w")
+        ttk.Label(pc, textvariable=self.auto_pv["counts"], style="Card.TLabel").pack(anchor="w", pady=(2, 0))
+        bar = self.auto_addbar = ttk.Frame(w)
+        bar.pack(fill="x", padx=12)
+        ttk.Button(bar, text=L("＋ 고른 것 넣기", "＋ Add picked"), style="Big.TButton", command=lambda: self.auto_win_add(self.picked_rows())).pack(side="left")
+        ttk.Button(bar, text=L("＋ 거른 것 모두 넣기", "＋ Add all filtered"), style="Big.TButton", command=self.auto_win_add_filtered).pack(side="left", padx=(6, 0))
+        ttk.Button(bar, text=L("＋ 파일에서 넣기…", "＋ Add files…"), style="Big.TButton", command=self.auto_win_add_files).pack(side="left", padx=(6, 0))
+        mid = ttk.Frame(w)
+        mid.pack(fill="both", expand=True, padx=12, pady=8)
+        lt = self.auto_tree = ttk.Treeview(mid, columns=("info",), selectmode="extended")
+        lt.heading("#0", text=L("순서 · 리플레이", "Order · replay"), anchor="w")
+        lt.heading("info", text=L("결과", "Result"), anchor="w")
+        lt.column("#0", width=500, stretch=True)
+        lt.column("info", width=170, stretch=False)
+        lt.tag_configure("full", foreground=OK_FG)
+        lt.tag_configure("quick", foreground=QUICK_FG)
+        lt.tag_configure("done", foreground=MUTED)
+        lt.tag_configure("odd", background=ODD_BG)
+        lt.tag_configure("cur", foreground=PAL["title"], font=(UI_FONT, 10, "bold"))
+        lt.tag_configure("bad", foreground=BAD_FG)
+        sb = ttk.Scrollbar(mid, orient="vertical", command=lt.yview)
+        lt.configure(yscrollcommand=sb.set)
+        side = ttk.Frame(mid)
+        side.pack(side="right", fill="y", padx=(8, 0))
+        sb.pack(side="right", fill="y")
+        lt.pack(side="left", fill="both", expand=True)
+        for text, cmd in ((L("▲ 위로", "▲ Up"), lambda: self.auto_win_move(-1)),
+                          (L("▼ 아래로", "▼ Down"), lambda: self.auto_win_move(1)),
+                          (L("빼기", "Remove"), self.auto_win_remove),
+                          (L("된 판 빼기", "Remove done"), self.auto_win_remove_done),
+                          (L("모두 비우기", "Clear"), self.auto_win_clear)):
+            ttk.Button(side, text=text, width=12, command=cmd).pack(pady=(0, 6))
+        lt.bind("<Delete>", lambda e: self.auto_win_remove())
+        lt.bind("<Double-Button-1>", lambda e: self.auto_win_show())
+        foot = ttk.Frame(w)
+        foot.pack(fill="x", padx=12, pady=(0, 12))
+        self.auto_count = tk.StringVar()
+        ttk.Label(foot, textvariable=self.auto_count, style="Status.TLabel").pack(side="left")
+        self.auto_go_btn = ttk.Button(foot, text=L("▶ 연속 재생 시작", "▶ Start auto play"), style="Accent.TButton", command=self.auto_win_start)
+        self.auto_go_btn.pack(side="right")
+        if getattr(self, "auto_stop", None):
+            self.auto_go_btn.configure(state="disabled")
+        self.auto_list = self.auto_files()
+        self.auto_win_fill()
+        if getattr(self, "auto_prog", None):
+            self.auto_render()
+        if add:
+            self.auto_win_add(self.picked_rows())
+
+    def auto_done(self, p):
+        """already made and matching the real game: auto play skips it"""
+        import auto_play
+        r = OUT_DIR / f"{p.stem}.hsd"
+        try:
+            return r.exists() and bool(auto_play.check_of(r)[0])
+        except Exception:
+            return False
+
+    def auto_win_fill(self, keep=()):
+        lt = self.auto_tree
+        lt.delete(*lt.get_children())
+        done = 0
+        for i, p in enumerate(self.auto_list):
+            m, tg = self.mark(p)
+            if self.auto_done(p):
+                done += 1
+                m, tg = L("✔ 됨 (건너뜀)", "✔ done (skipped)"), ("done",)
+            md = self.idx.get(str(p)) or {}
+            me = md.get("hero") or ""
+            lt.insert("", "end", iid=str(i), text=f"{i + 1:>3}.  {('[' + me + ']  ') if me else ''}{p.stem}", values=(m,), tags=tg)
+        stripe(lt)
+        sel = [str(i) for i, p in enumerate(self.auto_list) if p in keep]
+        if sel:
+            lt.selection_set(sel)
+            lt.see(sel[0])
+        n = len(self.auto_list)
+        eta = sum(self.auto_est(p) for p in self.auto_list if not self.auto_done(p))
+        self.auto_count.set(L(f"{n}판 · 돌릴 것 {n - done}판" + (f" (된 판 {done}판은 건너뜀)" if done else "") + (f" · 예상 약 {mins(eta)}" if eta else ""),
+                              f"{n} replays · {n - done} to play" + (f" ({done} done, skipped)" if done else "") + (f" · about {mins(eta, True)}" if eta else "")))
+        if getattr(self, "auto_prog", None):
+            self.auto_rows()
+        self.auto_save(self.auto_list)
+
+    def auto_win_add(self, ps):
+        ps = [p for p in ps if not any(x in p.stem for x in SKIP)]
+        new = [p for p in dict.fromkeys(ps) if p not in self.auto_list]
+        if not ps:
+            self.status.set(L("왼쪽에서 리플레이를 먼저 고르세요 (Ctrl·Shift 로 여러 개)", "Pick replays on the left first (Ctrl / Shift for several)"))
+            return
+        self.auto_list += new
+        self.auto_win_fill(new)
+        self.status.set(L(f"연속 재생 목록에 {len(new)}판 넣음", f"Added {len(new)} to the auto-play list")
+                        + (L(f" (이미 있던 {len(ps) - len(new)}판 제외)", f" ({len(ps) - len(new)} already there)") if len(ps) > len(new) else ""))
+
+    def auto_win_add_filtered(self):
+        ps = self.filtered_rows()
+        if not self.filtering() and not messagebox.askyesno(L("연속 재생 목록", "Auto-play list"), L(
+                f"검색·필터가 없어서 리플레이 {len(ps)}판 전부가 들어갑니다. 넣을까요?",
+                f"No search or filter is set, so all {len(ps)} replays go in. Add them?"), parent=self.auto_win):
+            return
+        self.auto_win_add(ps)
+
+    def auto_win_add_files(self):
         acc = documents() / "Heroes of the Storm" / "Accounts"
         k = self.account_of_selection() or self.acc
         start = acc / k / "Replays" / "Multiplayer" if k else acc
-        fs = filedialog.askopenfilenames(title=L("연속 재생할 리플레이 고르기 (Ctrl·Shift 로 여러 개)",
-                                                 "Replays to auto play (Ctrl / Shift for several)"),
+        fs = filedialog.askopenfilenames(parent=self.auto_win, title=L("넣을 리플레이 (Ctrl·Shift 로 여러 개)", "Replays to add (Ctrl / Shift for several)"),
                                          initialdir=str(start if start.exists() else acc),
                                          filetypes=[("Heroes replay", "*.StormReplay")])
-        fs = [pathlib.Path(f) for f in fs if not any(s in pathlib.Path(f).stem for s in SKIP)]
-        if not fs:
+        if fs:
+            self.auto_win_add([pathlib.Path(f) for f in fs])
+
+    def auto_win_sel(self):
+        return sorted(int(i) for i in self.auto_tree.selection())
+
+    def auto_win_move(self, d):
+        sel = self.auto_win_sel()
+        if not sel:
             return
+        lst = self.auto_list
+        keep = [lst[i] for i in sel]
+        for i in (sel if d < 0 else reversed(sel)):
+            j = i + d
+            if 0 <= j < len(lst) and lst[j] not in keep:
+                lst[i], lst[j] = lst[j], lst[i]
+        self.auto_win_fill(keep)
+
+    def auto_win_remove(self):
+        sel = set(self.auto_win_sel())
+        self.auto_list = [p for i, p in enumerate(self.auto_list) if i not in sel]
+        self.auto_win_fill()
+
+    def auto_win_remove_done(self):
+        self.auto_list = [p for p in self.auto_list if not self.auto_done(p)]
+        self.auto_win_fill()
+
+    def auto_win_clear(self):
+        if self.auto_list and messagebox.askyesno(L("연속 재생 목록", "Auto-play list"),
+                                                  L("목록을 모두 비울까요? (리플레이 파일은 그대로)", "Clear the list? (the replay files stay)"),
+                                                  parent=self.auto_win):
+            self.auto_list = []
+            self.auto_win_fill()
+
+    def auto_win_show(self):
+        """double-click: that replay picked in the main list too"""
+        sel = self.auto_win_sel()
+        if not sel:
+            return
+        p = self.auto_list[sel[0]]
+        iid = next((i for i, q in self.paths.items() if q == p), None)
+        if iid and self.tree.exists(iid):
+            self.tree.selection_set(iid)
+            self.tree.see(iid)
+
+    def auto_win_start(self):
+        fs = [p for p in self.auto_list if p.exists()]
+        if not fs:
+            messagebox.showinfo(L("연속 재생", "Auto play"), L("목록이 비어 있습니다.", "The list is empty."), parent=self.auto_win)
+            return
+        todo = [p for p in fs if not self.auto_done(p)]
+        if not todo:
+            messagebox.showinfo(L("연속 재생", "Auto play"), L("목록의 판이 모두 이미 됐습니다.", "Every replay in the list is done already."), parent=self.auto_win)
+            return
+        if self.auto_go(todo):
+            self.auto_tree.selection_remove(self.auto_tree.selection())    # each row's state colour in sight
+            self.auto_go_btn.configure(state="disabled")
+
+    def auto_go(self, fs):
+        """several replays, one after another, with no one at the keyboard (auto_play.py)"""
+        if self.job or getattr(self, "auto_stop", None):
+            return False
+        eta = sum(self.auto_est(p) for p in fs)
         if not messagebox.askyesno(L("연속 재생", "Auto play"), L(
-                f"{len(fs)}개를 하나씩 자동으로 재생합니다.\n\n"
-                "· 게임이 꺼져 있으면 배틀넷 앱으로 켭니다 (배틀넷 앱이 켜져 있고 로그인돼 있어야 함).\n"
+                f"{len(fs)}개를 하나씩 자동으로 재생합니다. 예상 시간: 약 {mins(eta)} (끝: {time.strftime('%H:%M', time.localtime(time.time() + eta))} 쯤)\n\n"
+                "· 게임이 꺼져 있으면 배틀넷 앱으로 켭니다 (로그인된 계정으로 바로 들어감). 배틀넷 앱이 로그인돼 있지 않으면 "
+                "리플레이로 켜서 판마다 히오스 로그인 화면이 뜹니다 — 그때는 로그인해 주세요.\n"
                 "· 판마다 게임 창이 앞에 뜨고 배속 키(숫자패드 +)가 눌리며, 한 판이 끝나면 게임을 끄고 다음 판에서 다시 켭니다.\n"
                 "· 도는 동안에는 컴퓨터를 쓰지 마세요. 멈추려면 [그만두기].\n"
                 "· 이미 '실제 경기와 같음' 결과가 있는 판은 건너뜁니다.\n\n계속할까요?",
-                f"Plays {len(fs)} replays one after another.\n\n"
-                "· If the game is not running it is started through the Battle.net app (which must be running and signed in).\n"
+                f"Plays {len(fs)} replays one after another. Estimated time: about {mins(eta, True)} (done around {time.strftime('%H:%M', time.localtime(time.time() + eta))})\n\n"
+                "· If the game is not running it is started through the Battle.net app (signed in at once). If the Battle.net app "
+                "is not signed in, the replay starts the game and its login screen comes up for each replay: sign in there.\n"
                 "· Each time the game window comes to the front and the speed key (numpad +) is pressed; after each replay "
                 "the game is closed and started again for the next.\n"
                 "· Don't use the computer meanwhile. [Stop] ends it.\n"
-                "· Replays that already have a result that matches the real game are skipped.\n\nGo on?")):
-            return
+                "· Replays that already have a result that matches the real game are skipped.\n\nGo on?"),
+                parent=getattr(self, "auto_win", None) or self.root):
+            return False
         import auto_play
         self.auto_stop = threading.Event()
+        self.auto_prog = {"total": len(fs), "todo": [str(f) for f in fs], "lens": {str(f): self.auto_secs(f) for f in fs},
+                          "i": 0, "cur": None, "phase": L("시작하는 중", "Starting"), "loop": 0, "end": 0, "t0": time.time(),
+                          "item_t0": None, "results": {}, "durs": [], "done": False, "skipped": 0}
         self.busy(True)
-        self.auto_btn.configure(state="disabled")
         self.bar.configure(value=0)
+        self.auto_tick()
 
         def go():
             try:
-                auto_play.run(fs, sys.modules[__name__], self.say, self.auto_stop, self.progress)
+                auto_play.run(fs, sys.modules[__name__], self.say, self.auto_stop, self.progress, self.auto_prog)
             except Exception:
                 traceback.print_exc()
                 self.say(L("연속 재생 실패: ", "Auto play failed: ") + traceback.format_exc(limit=2).splitlines()[-1])
             self.auto_stop = None
             self.root.after(0, self.busy, False)
-            self.root.after(0, lambda: self.auto_btn.configure(state="normal"))
+            self.auto_prog["done"] = True
             self.root.after(0, self.refresh)
+            self.root.after(0, self.auto_win_after)
         threading.Thread(target=go, daemon=True).start()
+        return True
+
+    def auto_win_after(self):
+        w = getattr(self, "auto_win", None)
+        if w is not None and w.winfo_exists():
+            self.auto_go_btn.configure(state="normal")
+            self.auto_win_fill()
+        self.auto_render()
+
+    # --- auto play: how far, how long
+    def auto_secs(self, p):
+        """the game's length (s), read once per replay"""
+        c = self.__dict__.setdefault("_secs", {})
+        if str(p) not in c:
+            import auto_play
+            c[str(p)] = auto_play.game_secs(p)
+        return c[str(p)]
+
+    def auto_est(self, p, factor=1.0):
+        import auto_play
+        return (auto_play.OVERHEAD + self.auto_secs(p) / auto_play.PLAY_SPEED) * factor
+
+    def auto_left(self, pr):
+        """seconds still to go: the replays after this one + what is left of this one, scaled by how long the finished
+        ones really took against the estimate"""
+        import auto_play
+        est = lambda f: auto_play.OVERHEAD + pr["lens"].get(f, 0) / auto_play.PLAY_SPEED
+        d = pr.get("durs") or []
+        factor = 1.0
+        if d:
+            factor = min(3.0, max(0.5, sum(t for _, t in d) / max(1, sum(auto_play.OVERHEAD + n / auto_play.PLAY_SPEED for n, _ in d))))
+        i = pr.get("i") or 0
+        rest = sum(est(f) for f in pr["todo"][i:]) * factor
+        cur = pr.get("cur")
+        if cur:
+            spent = time.time() - (pr.get("item_t0") or time.time())
+            left = est(cur) * factor - spent
+            if pr.get("end") and pr.get("loop"):            # playing: what is left of the game itself
+                left = max(left, (pr["end"] - pr["loop"]) / 16 / auto_play.PLAY_SPEED * factor + 15)
+            rest += max(15, left)
+        elif not i:
+            rest = sum(est(f) for f in pr["todo"]) * factor
+        return rest
+
+    def auto_tick(self):
+        pr = getattr(self, "auto_prog", None)
+        if not pr:
+            return
+        try:
+            self.auto_render()
+        except RuntimeError:            # the run's thread changed a dict meanwhile: next second
+            pass
+        if not pr.get("done"):
+            self.root.after(1000, self.auto_tick)
+
+    def auto_counts(self, pr):
+        r = list(pr["results"].values())
+        same = sum(1 for st, _ in r if st == "완료")
+        diff = sum(1 for st, _ in r if st == "다르게 재생됨")
+        fail = len(r) - same - diff
+        return same, diff, fail
+
+    def auto_render(self):
+        """the progress card in the list window and the main window's title"""
+        pr = getattr(self, "auto_prog", None)
+        if not pr:
+            return
+        same, diff, fail = self.auto_counts(pr)
+        n, i, done = pr["total"], pr.get("i") or 0, pr.get("done")
+        el = (pr.get("t_end") or time.time()) - pr["t0"]
+        frac = 0.0
+        if pr.get("end") and pr.get("cur"):
+            frac = min(1.0, (pr.get("loop") or 0) / pr["end"])
+        fin = len(pr["results"])
+        whole = 100 * (fin + (frac if pr.get("cur") else 0)) / max(1, n)
+        if done:
+            self.root.title(title())
+        else:
+            left = self.auto_left(pr)
+            self.root.title(f"{title()}  —  " + L(f"연속 재생 {max(i, 1)}/{n} · 남은 약 {mins(left)}",
+                                                    f"Auto play {max(i, 1)}/{n} · about {mins(left, True)} left"))
+        w = getattr(self, "auto_win", None)
+        if w is None or not w.winfo_exists():
+            return
+        if not self.auto_panel.winfo_ismapped():
+            self.auto_panel.pack(fill="x", padx=12, pady=(0, 10), before=self.auto_addbar)
+        v = self.auto_pv
+        cur = pr.get("cur")
+        if done:
+            v["big"].set(L(f"끝: {fin}판 돌림", f"Done: {fin} played") + (L(f" (전체 {n}판 중)", f" (of {n})") if fin < n else ""))
+            v["now"].set(L(f"걸린 시간 {mins(el)}", f"Took {mins(el, True)}"))
+            v["phase"].set(L("자세한 기록: 통계 결과 폴더의 연속재생.log", "Details: 연속재생.log in the results folder"))
+            v["time"].set("")
+            self.auto_pbar.configure(value=100 if fin >= n else whole)
+            self.auto_stop_btn.pack_forget()
+        else:
+            v["big"].set(L(f"진행 {max(i, 1)} / {n}판", f"Replay {max(i, 1)} of {n}"))
+            if cur:
+                md = self.idx.get(cur) or {}
+                v["now"].set(L("지금: ", "Now: ") + (f"[{md['hero']}]  " if md.get("hero") else "") + pathlib.Path(cur).stem)
+            else:
+                v["now"].set(L("지금: 준비 중", "Now: getting ready"))
+            ph = pr.get("phase") or ""
+            if pr.get("end") and (pr.get("loop") or 0) > 0:
+                lp, e = pr["loop"] // 16, pr["end"] // 16
+                ph += f"  {lp // 60}:{lp % 60:02d} / {e // 60}:{e % 60:02d}"
+            v["phase"].set(L("단계: ", "Step: ") + ph)
+            left = self.auto_left(pr)
+            v["time"].set(L(f"지난 시간 {mins(el)}  ·  남은 예상 약 {mins(left)}  (끝: {time.strftime('%H:%M', time.localtime(time.time() + left))} 쯤)",
+                            f"Elapsed {mins(el, True)}  ·  about {mins(left, True)} left  (done around {time.strftime('%H:%M', time.localtime(time.time() + left))})"))
+            self.auto_pbar.configure(value=whole)
+            if not self.auto_stop_btn.winfo_ismapped():
+                self.auto_stop_btn.pack(side="right")
+        v["counts"].set(L(f"✔ 같음 {same}   ⚠ 다르게 재생 {diff}   ✖ 실패 {fail}   ·   남음 {max(0, n - fin)}",
+                          f"✔ matched {same}   ⚠ differed {diff}   ✖ failed {fail}   ·   left {max(0, n - fin)}"))
+        self.auto_rows()
+
+    def auto_rows(self):
+        """each row's state in the list while / after a run"""
+        pr = getattr(self, "auto_prog", None)
+        w = getattr(self, "auto_win", None)
+        if not pr or w is None or not w.winfo_exists():
+            return
+        lt = self.auto_tree
+        for k, p in enumerate(self.auto_list):
+            iid, f = str(k), str(p)
+            if not lt.exists(iid):
+                continue
+            tg = tuple(x for x in lt.item(iid, "tags") if x == "odd")
+            if f == pr.get("cur") and not pr.get("done"):
+                lt.item(iid, values=(L("▶ 지금 재생 중", "▶ playing now"),), tags=tg + ("cur",))
+            elif f in pr["results"]:
+                st = pr["results"][f][0]
+                m, t = ((L("✔ 같음", "✔ matched"), "full") if st == "완료" else
+                        (L("⚠ 다르게 재생", "⚠ differed"), "quick") if st == "다르게 재생됨" else
+                        ("✖ " + st, "bad"))
+                lt.item(iid, values=(m,), tags=tg + (t,))
+            elif f in pr["todo"] and not pr.get("done"):
+                lt.item(iid, values=(L("대기", "waiting"),), tags=tg + ("done",))
 
     def busy(self, on):
         self.go.configure(state="disabled" if on else "normal")
@@ -1171,15 +1702,20 @@ class App:
             self.status.set(L("연속 재생을 멈추는 중… (지금 판을 정리하고 끝냄)", "Stopping auto play… (tidying up the current replay)"))
             return
         if self.job:
-            self.job["collector"].stop.set()
+            job = self.job
+            job["collector"].stop.set()
             self.job = None
+            drop_run(job["collector"].session, job.get("meta"))
+            if job.get("aram"):
+                threading.Thread(target=self.cache_back, args=(True,), daemon=True).start()
+            threading.Thread(target=self.copy_back, daemon=True).start()
         self.busy(False)
-        self.status.set(L("그만뒀습니다", "Stopped"))
+        self.status.set(L("그만뒀습니다 (만든 사본은 게임이 놓아주면 지워집니다)", "Stopped (the copy it made goes once the game lets go of it)"))
 
     # --- stats run
     def start(self):
         f = self.selected()
-        if not f or self.job:
+        if not f or self.job or str(self.go.cget("state")) == "disabled":
             return
         self.busy(True)
         self.bar.configure(value=0)
@@ -1257,6 +1793,18 @@ class App:
             job["collector"] = Collector(lambda loop: self.on_loop(job, loop))
             self.job = job
             made_add(copy)
+            import auto_play as AP
+            if not AP.game_running() and AP.bnet_ready():     # signed-in Battle.net app: the game starts signed in
+                self.say(L("배틀넷 앱으로 게임을 켜는 중… (로그인된 계정으로 바로 들어갑니다, 1~2분)",
+                           "Starting the game through the Battle.net app… (signed in already, 1–2 min)"))
+                if not AP.launch_game(self.say, L, job["collector"].stop) and not job["collector"].stop.is_set():
+                    self.say(L("배틀넷으로 못 켜서 리플레이로 바로 켭니다 (히오스 로그인 화면이 뜨면 로그인)",
+                               "Could not start through Battle.net: opening the replay directly (sign in if the game asks)"))
+                if job["collector"].stop.is_set():
+                    return
+            elif not AP.game_running():
+                self.say(L("배틀넷 앱이 로그인돼 있지 않아 리플레이로 게임을 켭니다 — 히오스 로그인 화면이 뜨면 로그인해 주세요",
+                           "The Battle.net app is not signed in: the replay starts the game — sign in on its login screen"))
             os.startfile(str(copy))
             self.say(L(f"게임에서 사본을 여는 중: {copy.name}", f"Opening the copy in the game: {copy.name}") + chr(10)
                      + ("1분 10초쯤까지 재생해 주세요" if variant == "allfx" else L("배속을 올리고 끝까지 재생해 주세요", "Speed it up and play it to the end"))
@@ -1308,9 +1856,14 @@ class App:
             time.sleep(5)
 
     def copy_back(self):
-        """the stats copy is no use once its stats are kept: removed when the game lets go of it (every 5 s, 1 h)"""
+        """the stats copy and its map are no use once the stats are kept: removed when the game lets go of them
+        (every 5 s, 1 h; what is still held then goes at the next start)"""
         for _ in range(720):
-            if not made_clean(keep=[str(self.job["copy"])] if self.job else ()):
+            busy = bool(self.job or getattr(self, "auto_stop", None))
+            left = made_clean(keep=[str(self.job["copy"])] if self.job else ())
+            if not busy:
+                left += game_maps_clean()
+            if not left:
                 return
             time.sleep(5)
 
@@ -1329,6 +1882,7 @@ class App:
                 import hsd
                 self.say(L("결과를 계산하는 중…", "Computing the result…"))
                 f = hsd.save(session, job["meta"], OUT_DIR)
+                drop_run(session, job["meta"], kept=f.stem)
                 note = job.get("nopos")
                 if note is None and job["variant"] == "fullpos" and not job["collector"].loops:
                     note = PS.NoPos("게임에서 위치 기록이 나오지 않음", "the game gave no position records")
@@ -1381,6 +1935,77 @@ def made_add(path):
     lst = [x for x in made_list() if x != str(path)] + [str(path)]
     MADE.parent.mkdir(parents=True, exist_ok=True)
     MADE.write_text(json.dumps(lst, ensure_ascii=False), encoding="utf-8")
+
+
+def drop_run(session, meta=None, kept=None):
+    """one playback's leftovers once its result is made: the raw keyframe records (kf/<time>), the copy's meta
+    (stats/<id>.json) and the built map (work/*_stats.StormMap). kept = the game's name when a result was made: then
+    only if its makings are safe in <results>/원본/<game> (hsd.keep), so the result can still be made again."""
+    import shutil
+    if kept and not (OUT_DIR / "원본" / kept / "records.json.gz").exists():
+        return False
+    if session:
+        shutil.rmtree(session, ignore_errors=True)
+    if meta:
+        try:
+            pathlib.Path(meta).unlink(missing_ok=True)
+        except OSError:
+            pass
+    try:
+        import stats_replay; C = stats_replay.C      # via stats_replay: it puts the viewer's convert_replay first on the path
+        for q in C.WORK.glob("*_stats.StormMap"):
+            q.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return True
+
+
+def game_maps_clean():
+    """the stats maps put in the game folder (Maps\\Heroes\\SinonisReplayMaps\\*_stats_*); one the game holds stays
+    -> how many are left. (Only ours: the replay-view program's maps there are left alone.)"""
+    left = 0
+    try:
+        import stats_replay; C = stats_replay.C      # via stats_replay: it puts the viewer's convert_replay first on the path
+        for q in (C.GAME / "Maps" / C.MAP_DIR_REL).glob("*_stats_*.StormMap"):
+            try:
+                q.unlink()
+            except OSError:
+                left += 1
+    except Exception:
+        pass
+    return left
+
+
+def leftovers_clean():
+    """at start, with nothing playing: every playback's leftovers from before (closed mid-game, crashed, older
+    versions): keyframe records, copy metas, built maps -> what was removed"""
+    import shutil
+    n = 0
+    for d in KF.glob("*") if KF.exists() else []:
+        if d.is_dir():
+            shutil.rmtree(d, ignore_errors=True)
+            n += not d.exists()
+    try:
+        import stats_replay
+        for q in stats_replay.META_DIR.glob("*.json"):
+            q.unlink(missing_ok=True)
+            n += 1
+    except Exception:
+        pass
+    drop_run(None)
+    try:          # stats copies an older version (or a run cut off before it listed them) left next to the replays
+        import re
+        acc = documents() / "Heroes of the Storm" / "Accounts"
+        for q in acc.glob("*/*/Replays/Multiplayer/*.StormReplay") if acc.exists() else []:
+            if re.search(r" \(통계(-[^)]*)?\)\.StormReplay$", q.name):
+                try:
+                    q.unlink()
+                    n += 1
+                except OSError:
+                    pass
+    except Exception:
+        pass
+    return n
 
 
 def made_clean(keep=()):
@@ -1458,7 +2083,9 @@ def main():
             log.write_text(traceback.format_exc(), encoding="utf-8")
         return
     global LANG
+    dpi_aware()
     root = tk.Tk()
+    style_ui(root)
     try:
         root.iconbitmap(default=str(HERE / "donut.ico"))     # the HotS Scrap icon, on every window
     except Exception:

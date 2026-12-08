@@ -4,6 +4,8 @@
 (숫자패드 + 4번) -> 끝까지 재생 -> 결과 저장 -> 게임 끄기 -> 임시 파일(사본·맵 사본) 지우기 -> 다음.
 - 게임을 리플 파일로 직접 켜면 히오스 자체 로그인 화면이 뜬다. 배틀넷 앱(--exec="launch Hero")으로 켜면 배틀넷에
   로그인된 계정으로 바로 들어간다 (어느 계정이든 리플 재생엔 상관없음). 2026-12-08 확인.
+- 배틀넷 앱이 꺼져 있거나 로그인 창이 떠 있으면(bnet_ready 거짓) 리플 파일로 바로 켜고(히오스 로그인 화면) 사용자가
+  로그인할 때까지 LOGIN_WAIT 기다린다 — 판마다 게임을 끄므로 판마다 로그인해야 한다.
 - 리플이 끝난 화면(MVP)에서는 게임이 새 리플 파일을 받지 않아서 판마다 게임을 끈다.
 - 실제 경기가 끝나면(코어 파괴) 마지막 키프레임 뒤로는 키프레임이 안 온다: 끝 50초 안에서 40초 조용하면 끝으로 본다.
 진행 기록: 통계 결과/연속재생.log (판마다 한 줄). 이미 '실제 경기와 같음' 결과가 있는 판은 건너뛴다.
@@ -20,6 +22,7 @@ MENU_WAIT = 60                 # 배틀넷으로 켠 뒤 메인 화면까지 (�
 REOPEN_AT = 150                # 리플을 열었는데 이만큼 첫 키프레임이 없으면 게임을 다시 켜고 한 번 더 연다 (초)
 FIRST_KF_WAIT = 6 * 60         # 그래도 첫 키프레임이 없으면 실패 (초)
 STALL = 4 * 60                 # 재생 중 키프레임이 이만큼 안 오면 멈춘 것 (초)
+LOGIN_WAIT = 10 * 60           # 히오스 로그인 화면으로 켰을 때 사용자가 로그인하고 재생이 시작되기까지 (초)
 NO_GAME = "게임을 못 켬 (배틀넷 앱이 켜져 있고 로그인돼 있는지 확인)"
 NO_PLAY = "재생이 시작되지 않음 (게임이 로그인 화면에 있거나 리플레이를 안 받음)"
 NO_START = (NO_GAME, NO_PLAY)
@@ -129,13 +132,52 @@ def running(exe):
     return exe.lower() in out.lower()
 
 
-def launch_game(say, L, stop=None):
+def bnet_login_window():
+    """a visible Battle.net window asking to sign in ("Battle.net 로그인" / "Battle.net Login")"""
+    found = []
+    PROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(hwnd, _):
+        if user32.IsWindowVisible(hwnd) and exe_of(hwnd).endswith("battle.net.exe"):
+            t = ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW(hwnd, t, 256)
+            if any(x in t.value.lower() for x in ("로그인", "login", "log in", "sign in")):
+                found.append(t.value)
+        return True
+    user32.EnumWindows(PROC(cb), 0)
+    return bool(found)
+
+
+def bnet_ready():
+    """the Battle.net app is here, running and signed in (no sign-in window): the game can be started through it"""
+    try:
+        return BNET.exists() and running("Battle.net.exe") and not bnet_login_window()
+    except Exception:
+        return False
+
+
+def launch_direct(path, say, L, stop=None):
+    """no signed-in Battle.net: the replay file starts the game itself (its own login screen) -> "direct" / False"""
+    os.startfile(str(path))
+    say(L("배틀넷 앱이 로그인돼 있지 않아 리플레이로 게임을 켭니다 — 히오스 로그인 화면이 뜨면 로그인해 주세요",
+          "The Battle.net app is not signed in: the replay starts the game — sign in on the game's login screen"))
+    for _ in range(60):
+        if game_running() or (stop is not None and stop.is_set()):
+            break
+        time.sleep(2)
+    return "direct" if game_running() else False
+
+
+def launch_game(say, L, stop=None, direct=None):
     """게임을 배틀넷 앱으로 켠다. 프로세스가 안 뜨면 실행기를 정리하고 한 번 더, 뜨면 창이 보일 때까지 + MENU_WAIT.
+    배틀넷이 로그인돼 있지 않고 direct(리플 파일)가 있으면 그 파일로 바로 켠다 -> "direct".
     게임이 히오스 자체 로그인 화면에 머무는 경우는 여기서 알 수 없다: 리플 첫 키프레임이 안 오는 것으로 잡힌다."""
     if game_running():
         return True
-    if not BNET.exists():
-        say(L(f"배틀넷 앱을 못 찾음: {BNET}", f"Battle.net app not found: {BNET}"))
+    if not bnet_ready():
+        if direct is not None:
+            return launch_direct(direct, say, L, stop)
+        say(L(f"배틀넷 앱이 꺼져 있거나 로그인돼 있지 않음: {BNET}", f"The Battle.net app is not running or not signed in: {BNET}"))
         return False
     for attempt in (1, 2):
         subprocess.Popen([str(BNET), "--exec=launch Hero"], creationflags=0x08000000)
@@ -161,24 +203,21 @@ def launch_game(say, L, stop=None):
 
 
 def preflight(say, L):
-    """시작 전 확인: 배틀넷 앱이 있고 켜져 있어야 한다 (로그인된 채로). 안 켜져 있으면 켜 주고 로그인을 부탁한다."""
-    if game_running():
+    """시작 전 확인: 배틀넷 앱이 로그인돼 있으면 그걸로 켜고, 아니면 판마다 히오스 로그인 화면으로 켠다고 알린다"""
+    if game_running() or bnet_ready():
         return True
-    if not BNET.exists():
-        say(L(f"배틀넷 앱을 못 찾아 연속 재생을 할 수 없습니다: {BNET}", f"Auto play needs the Battle.net app, not found: {BNET}"))
-        return False
-    if not running("Battle.net.exe"):
-        subprocess.Popen([str(BNET)], creationflags=0x08000000)
-        say(L("배틀넷 앱이 꺼져 있어 켰습니다. 배틀넷에 로그인한 다음 [연속 재생…]을 다시 눌러 주세요",
-              "The Battle.net app was not running: it is starting now. Sign in to Battle.net, then press [Auto play…] again"))
-        return False
+    say(L("배틀넷 앱이 로그인돼 있지 않아 히오스 로그인으로 진행합니다: 판마다 게임이 로그인 화면으로 켜지니 로그인해 주세요 "
+          "(배틀넷 앱에 로그인해 두면 자동으로 넘어갑니다)",
+          "The Battle.net app is not signed in, so each replay starts at the game's own login screen: sign in each time "
+          "(sign in to the Battle.net app to make it hands-free)"))
+    time.sleep(4)
     return True
 
 
 def clean_maps():
     """Maps\\Heroes\\SinonisReplayMaps 의 맵 사본 (게임이 꺼진 뒤라야 지워짐)"""
     try:
-        import convert_replay as C
+        import stats_replay; C = stats_replay.C      # via stats_replay: it puts the viewer's convert_replay first on the path
         for q in (C.GAME / "Maps" / C.MAP_DIR_REL).glob("*_stats_*.StormMap"):
             try:
                 q.unlink()
@@ -197,9 +236,26 @@ def check_of(path):
         return None, ""
 
 
-def run(files, A, say, stop, on_progress=None):
-    """files: replay paths; A: the donut_app module; say(text); stop: threading.Event -> [(name, state, note)]"""
+def game_secs(f):
+    """the game's length in seconds (replay header), 0 when unreadable"""
+    try:
+        import timeline as T
+        arc = T.mpyq.MPQArchive(str(f))
+        return T.protocol.decode_replay_header(arc.header["user_data_header"]["content"])["m_elapsedGameLoops"] / 16
+    except Exception:
+        return 0
+
+
+# a replay's wall time ~ OVERHEAD + its length / PLAY_SPEED (2026-12-08 runs: a 12-min game took ~3 min at x8);
+# the window then scales it by how long the finished ones really took
+OVERHEAD, PLAY_SPEED = 95, 8
+
+
+def run(files, A, say, stop, on_progress=None, prog=None):
+    """files: replay paths; A: the donut_app module; say(text); stop: threading.Event; prog: a dict the window reads
+    (total / todo / lens / i / cur / phase / loop / end / t0 / item_t0 / results / durs / done) -> [(name, state, note)]"""
     L = A.L
+    prog = {} if prog is None else prog
     log_file = A.OUT_DIR / "연속재생.log"
 
     def log(*cols):
@@ -215,7 +271,10 @@ def run(files, A, say, stop, on_progress=None):
             if not ((r := A.OUT_DIR / f"{pathlib.Path(f).stem}.hsd").exists() and check_of(r)[0])]
     skipped = len(files) - len(todo)
     out = []
+    prog.update(total=len(todo), todo=[str(f) for f in todo], skipped=skipped, i=0, cur=None, phase="", loop=0, end=0,
+                lens={str(f): game_secs(f) for f in todo}, t0=time.time(), item_t0=None, results={}, durs=[], done=False)
     if todo and not preflight(say, L):
+        prog["done"] = True
         return out
     no_start = 0              # 게임/리플이 연달아 안 켜진 판 수: 2판이면 로그인 문제로 보고 멈춘다
     kernel32.SetThreadExecutionState(0x80000000 | 0x1)      # 돌리는 동안 절전 막기
@@ -233,8 +292,9 @@ def run(files, A, say, stop, on_progress=None):
                 kill_game()
                 break
             head = L(f"[{i}/{len(todo)}] {f.stem}", f"[{i}/{len(todo)}] {f.stem}")
+            prog.update(i=i, cur=str(f), item_t0=time.time(), phase=L("준비", "Preparing"), loop=0, end=0)
             try:
-                st, note = one(f, A, lambda t: say(head + "\n" + t), stop, on_progress)
+                st, note = one(f, A, lambda t: say(head + "\n" + t), stop, on_progress, prog)
             except Exception as e:
                 traceback.print_exc()
                 kill_game()
@@ -243,9 +303,13 @@ def run(files, A, say, stop, on_progress=None):
             clean_maps()
             log(st, f.name, note)
             out.append((f.name, st, note))
+            prog["results"][str(f)] = (st, note)
+            if st != "그만둠":
+                prog["durs"].append((prog["lens"].get(str(f), 0), time.time() - prog["item_t0"]))
             no_start = no_start + 1 if note in NO_START else 0
     finally:
         kernel32.SetThreadExecutionState(0x80000000)
+        prog.update(done=True, cur=None, t_end=time.time())
     ok = sum(1 for _, s, _ in out if s == "완료")
     say(L(f"연속 재생 끝: {len(out)}판 중 실제 경기와 같음 {ok}판", f"Auto play done: {ok} of {len(out)} played as the real game")
         + (L(f" (이미 결과가 있어 건너뜀 {skipped}판)", f" ({skipped} skipped: already done)") if skipped else "")
@@ -254,9 +318,11 @@ def run(files, A, say, stop, on_progress=None):
     return out
 
 
-def one(f, A, say, stop, on_progress):
+def one(f, A, say, stop, on_progress, prog=None):
     import stats_replay, hsd
     L = A.L
+    prog = {} if prog is None else prog
+    run = {"session": None, "meta": None, "kept": None}      # what to tidy away after this replay
     build = A.build_of(f)
     if A.GD.mode() == "pack" and not A.GD.has(build):
         say(L(f"새 패치(빌드 {build}) 자료를 받는 중…", f"Downloading the data for build {build}…"))
@@ -265,6 +331,7 @@ def one(f, A, say, stop, on_progress):
     if missing or not ok:
         return "자료없음", f"빌드 {build} 자료 없음"
     variant = "fullpos" if A.PS.ready(build) is None else "full"
+    prog["phase"] = L("통계용 사본 만드는 중", "Making the stats copy")
     say(L("통계용 사본을 만드는 중…", "Making the stats copy…"))
     sys.argv = ["donut_app"]
     try:
@@ -272,21 +339,34 @@ def one(f, A, say, stop, on_progress):
     except SystemExit as e:
         return "건너뜀", f"사본 못 만듦: {e}"
     A.made_add(copy)
+    run["meta"] = meta
     end = int(json.loads(pathlib.Path(meta).read_text(encoding="utf-8")).get("total_loops") or 1)
     aram = stats_replay.is_aram(f)
     st = {"loop": -1, "at": time.time()}
+    prog["end"] = end
 
     def on_loop(loop):
         if loop > st["loop"]:
             st["loop"], st["at"] = loop, time.time()
+            prog["loop"], prog["phase"] = loop, L("재생 중", "Playing")
 
     try:
-        if not launch_game(say, L, stop):
-            return "실패", NO_GAME
         col = A.Collector(on_loop)
-        os.startfile(str(copy))
+        run["session"] = col.session
+        bnet = game_running() or bnet_ready()
+        prog["phase"] = L("게임 켜는 중 (배틀넷)", "Starting the game (Battle.net)") if bnet else \
+            L("게임 켜는 중 — 히오스 로그인 화면에서 로그인해 주세요", "Starting the game — sign in on its login screen")
+        mode = launch_game(say, L, stop, direct=copy)
+        if not mode:
+            col.stop.set()
+            return "실패", NO_GAME
+        if mode != "direct":
+            prog["phase"] = L("게임에서 리플레이 여는 중", "Opening the replay in the game")
+            os.startfile(str(copy))
         say(L("게임에서 사본을 여는 중…", "Opening the copy in the game…"))
-        t0, sped, result, reopened = time.time(), False, None, False
+        # signed in by hand on the game's login screen: no restarting it meanwhile, and longer to wait
+        t0, sped, result, reopened = time.time(), False, None, mode == "direct"
+        first_wait = LOGIN_WAIT if mode == "direct" else FIRST_KF_WAIT + REOPEN_AT + MENU_WAIT
         try:
             while True:
                 time.sleep(3)
@@ -303,7 +383,7 @@ def one(f, A, say, stop, on_progress):
                         if launch_game(say, L, stop):
                             os.startfile(str(copy))
                         continue
-                    if time.time() - t0 > FIRST_KF_WAIT + REOPEN_AT + MENU_WAIT:
+                    if time.time() - t0 > first_wait:
                         result = ("실패", NO_PLAY)
                         break
                     continue
@@ -322,12 +402,18 @@ def one(f, A, say, stop, on_progress):
         if result:
             return result
         col.save()
+        prog["phase"] = L("결과 계산 중", "Computing the result")
         say(L("결과를 계산하는 중…", "Computing the result…"))
         out = hsd.save(col.session, meta, A.OUT_DIR)
+        run["kept"] = out.stem
         same, text = check_of(out)
         return ("완료" if same else "다르게 재생됨"), f"{out.name} | {str(text)[:160]}"
     finally:
         kill_game()
+        try:
+            A.drop_run(run["session"], run["meta"], kept=run["kept"])    # records / meta / built map of this replay
+        except Exception:
+            pass
         if aram:
             try:
                 stats_replay.cleanup_cache()

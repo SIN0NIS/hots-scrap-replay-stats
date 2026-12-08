@@ -246,6 +246,67 @@ body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6
 #why .box{margin:12px;max-height:85vh;overflow:auto}
 .note{margin-top:12px}
 }
+/* ===== UI 개편 층 (2026-12-08): 디자인 규칙 — 4/8px 간격, 글꼴 단계 12/13/14/16/20/28, 한글 줄바꿈 keep-all,
+   숫자 tabular, 초점 테두리, 상태는 색+아이콘+글, 팀 색은 어디서나 같은 파랑/빨강 ===== */
+.viz-root{--ui-font:"Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+ --good:#4fd18b;--warn:#ffb547;--bad:#ff6b6b;--card:var(--surface-2);--r:8px;font-family:var(--ui-font);line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+.viz-root.light{--good:#1a7a43;--warn:#a85f00;--bad:#c62828;--blueline:#1a69b0;--redline:#c62551;--bsub:#185f9f;--rsub:#a82a52;--hi:#b07c00;--hi2:#b07c0088;--hi3:#b07c0022}   /* WCAG: text 4.5:1, marks 3:1 on the light rows */
+body{font-family:"Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+.viz-root :is(td,th,.v,.n,b,.chip,.tp1g){font-variant-numeric:tabular-nums}
+button{min-height:28px;line-height:1.2;transition:border-color .12s,background-color .12s}
+button:hover:not(:disabled){border-color:var(--text-secondary)}
+button.on:hover{border-color:var(--text-primary)}
+:is(button,select,input,a,[tabindex]):focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+select{min-height:28px}
+/* 제목: 지도·날짜가 첫눈에, 패치 번호는 작게 */
+h1#title{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0 0 8px;line-height:1.3}
+#title .ver{font-size:12px;font-weight:500}
+/* 경기 검산: 상태를 색 띠 + 아이콘 + 글로 (색만으로 뜻 전하지 않기) */
+.check{border-left:4px solid var(--grid);padding:6px 12px;border-radius:6px;line-height:1.5}
+.check.ok{border-left-color:var(--good)}.check.ok>b{color:var(--good)}
+.check.bad{border-left-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface-2))}.check.bad>b{color:var(--bad)}
+.check.unk{border-left-color:var(--warn)}.check.unk>b{color:var(--warn)}
+.rely{line-height:1.6;max-width:72em}
+.note{line-height:1.7;max-width:72em;font-size:12.5px}
+/* 팀 점수 카드 */
+.teams span{display:inline-flex;align-items:baseline;gap:6px;padding:6px 14px 6px 12px;border-radius:var(--r);background:var(--surface-2);border:1px solid var(--grid);border-left:4px solid currentColor;white-space:nowrap;font-weight:600}
+.teams span b{line-height:1}
+.teams .win{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.02em;padding:2px 7px;border-radius:999px;background:currentColor;align-self:center}
+.teams .win i{font-style:normal;color:var(--surface-1)}
+/* 탭: 글자가 세로로 쪼개지지 않게, 고른 탭은 색으로 + 굵게 */
+.tabs{flex-wrap:wrap;align-items:center;row-gap:6px}
+.tabs>button{white-space:nowrap;min-height:34px;padding:6px 16px;font-weight:600;border-radius:8px}
+.tabs>button.on{box-shadow:inset 0 -3px 0 var(--tabonb)}
+.panes{white-space:nowrap;flex-wrap:nowrap}.panes button{white-space:nowrap;min-height:30px}
+/* 표: 머리 줄 고정, 값 600 굵기, 최고값은 밑줄 띠까지 (밝은 테마에서도 보이게) */
+.board th{font-weight:600;letter-spacing:-.01em;vertical-align:bottom;line-height:1.25}
+.board td{font-weight:600}
+.board td.who{font-weight:700;font-size:15px;line-height:1.25}
+.board td.top{font-weight:800;box-shadow:inset 0 -3px 0 var(--hi)}
+.board td.dash{opacity:.7}
+.board tr.hr td.db{background-image:linear-gradient(to left,color-mix(in srgb,var(--text-secondary) 55%,transparent) var(--p),transparent var(--p))!important;background-size:calc(100% - 10px) 3px!important;background-position:right 5px bottom 2px!important;background-repeat:no-repeat!important}   /* in-cell bar: this value against the best of the ten */
+.board tr.hr td:last-child{white-space:nowrap}
+.board .tog{min-height:30px}
+.board .pick{min-width:30px;min-height:30px}
+.legend div{min-height:26px}
+#panel .phead b{font-size:17px}
+.fold{min-height:44px}
+@media (min-width:1024px){
+ .toprow{flex-wrap:wrap;align-items:center;gap:10px 20px;margin:4px 0 12px}
+ .toprow .teams{gap:10px;flex:none}
+ .toprow .tabs{flex:1 1 auto}
+ #tl{flex:1 1 100%;min-width:0;order:3;margin-top:2px;background:var(--surface-2);border:1px solid var(--grid);border-radius:var(--r);padding:18px 8px 6px;box-sizing:content-box}
+ .board thead th,.board tr:first-child>th{position:sticky;top:0;z-index:2;background:var(--stick);box-shadow:0 1px 0 var(--grid)}
+}
+@media (max-width:1023px),(max-height:500px) and (max-width:1100px){
+ .tabs>button{min-height:40px;padding:6px 12px}
+ .board .tog,.board .pick,.bstrip button{min-height:36px}
+ h1#title{font-size:16px}
+ .teams span{padding:4px 10px}
+ #zoom{position:static!important;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;margin:0 0 8px;order:0}
+ #zoom button{min-height:34px}
+ .teams{display:flex;flex-wrap:wrap;gap:6px}.teams span{flex:1 1 auto}
+}
 </style></head>
 <body><div class="viz-root">
 <div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button><button id="themeb" title="다크/라이트 · Dark/Light">☀</button><button id="snapb">그림 저장</button><button id="covb">집계 범위</button></div>
@@ -397,7 +458,7 @@ function relShow(){const el=document.getElementById("cov");el.style.display="blo
  const meas=`<table class="rlt"><tr><th></th>${MS.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}</tr>`+D.heroes.map(h=>`<tr class="t${h.team}"><td class="cvh">${hn(h)}</td>`+MS.map((m,i)=>{const x=cap(h,m[0]),mm=h.m[m[0]];if(x!=null){const T=mm.raw.reduce((s,r)=>s+r[2],0);tot[i][0]+=x*T;tot[i][1]+=T}return cell(x)}).join("")+"</tr>").join("")+
   `<tr class="tot"><td class="cvh">${tr("전체","All")}</td>${tot.map(([a,b])=>cell(b>0?a/b:null)).join("")}</tr></table>`;
  el.innerHTML=`<div class="cvbox"><div class="cvtop"><b>${tr("오차율 — 어떻게 매기나","Error rate — how it is scored")}</b><button id="covx">${tr("닫기 ✕","Close ✕")}</button></div>
- <div class="check" style="cursor:default"><b>${c[0]===true?"✔":c[0]===false?"⚠":"?"}</b>${(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/^신뢰도 (\d+)%/,(m,n)=>"오차율 "+(100-n)+"%").replace(/^Reliability (\d+)%/,(m,n)=>"Error rate "+(100-n)+"%").replace(/</g,"&lt;")}</div>
+ <div class="check ${c[0]===true?"ok":c[0]===false?"bad":"unk"}" style="cursor:default"><b>${c[0]===true?"✔":c[0]===false?"⚠":"?"}</b>${(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/^신뢰도 (\d+)%/,(m,n)=>"오차율 "+(100-n)+"%").replace(/^Reliability (\d+)%/,(m,n)=>"Error rate "+(100-n)+"%").replace(/</g,"&lt;")}</div>
  <ul class="rlx">${[
   tr("<b>정답</b> = 리플레이 파일에 저장된 게임의 경기 끝 점수(영웅 피해·받은 피해). 우리 값 = 재생하면서 모은 효과 기록의 합.","<b>Truth</b> = the game's end-of-game scores saved in the replay (hero damage, damage taken). Ours = the sum of the effect records collected during playback."),
   tr("<b>값 하나의 오차</b> = |기록 ÷ 점수 − 1| (최대 100%). 기록이 점수와 같으면 0%, 10% 모자라거나 넘치면 10%.","<b>Each value's error</b> = |records ÷ score − 1| (at most 100%): equal = 0%, 10% short or over = 10%."),
@@ -684,8 +745,9 @@ function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
   K=TWO?Math.max(1,Math.min(size>=260?1.6:1.35,(H-20)/(nside*30),(SIDE-16)/95)):1,NK=Math.min(K,1.2),SP=(TWO?30:23)*K;
  [true,false].forEach(side=>{const L=labels.filter(l=>l.right===side).sort((p,q)=>p.y-q.y);
   for(let i=1;i<L.length;i++)L[i].y=Math.max(L[i].y,L[i-1].y+SP);
-  const over=L.length?L[L.length-1].y-(H/2-10):0;if(over>0)L.forEach(l=>l.y-=over);
+  const over=L.length?L[L.length-1].y-(H/2-10-(TWO?17*K:0)):0;if(over>0)L.forEach(l=>l.y-=over);
   for(let i=L.length-2;i>=0;i--)L[i].y=Math.min(L[i].y,L[i+1].y-SP);
+  const under=L.length?(-H/2+4+(TWO?13*K:11))-L[0].y:0;if(under>0)L.forEach(l=>l.y+=under);   // nor above the top
   L.forEach(l=>{const sx=Math.sin(l.m)*(R-6),sy=-Math.cos(l.m)*(R-6),ex=(side?1:-1)*(R+10),tx=(side?1:-1)*(R+16);
    svg.appendChild(svgEl("polyline",{points:`${sx},${sy} ${Math.sin(l.m)*(R+2)},${-Math.cos(l.m)*(R+2)} ${ex},${l.y}`,fill:"none",stroke:l.c,"stroke-width":1.5}));
    const g=svgEl("g",{class:"lab",transform:`translate(${tx},${l.y})`});let x0=0;
@@ -694,6 +756,7 @@ function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
    const nm=name(dim,l.x.k),t=svgEl("text",{x:side?x0:-x0,y:TWO?-2*K:4,"text-anchor":side?"start":"end",fill:css("--text-primary"),"font-size":12*NK});
    const cut=Math.max(5,Math.floor((SIDE-(TWO?30:66)*K)/(12*NK)));t.textContent=(nm.length>cut?nm.slice(0,cut-1)+"…":nm)+" ";const ts=svgEl("tspan",TWO?{x:side?x0:-x0,dy:15*K,fill:css("--text-primary"),"font-size":14*K,"font-weight":700}:{fill:css("--text-primary"),"font-weight":700});ts.textContent=(l.f*100).toFixed(0)+"%";t.appendChild(ts);
    g.appendChild(t);svg.appendChild(g);const room=SIDE-16-x0-4;for(let n=Math.min(nm.length,cut)-1;n>=1&&(TWO?t.getSubStringLength(0,t.firstChild.textContent.length):t.getComputedTextLength())>room;n--)t.firstChild.textContent=nm.slice(0,n)+"… ";   // a label never runs past the edge
+   if(t.firstChild.textContent.trim()!==nm){const ti=svgEl("title",{});ti.textContent=nm+" "+(l.f*100).toFixed(1)+"%";g.appendChild(ti)}   // cut name: the whole name on hover
    g.style.cursor="pointer";g.onclick=()=>onpick(l.x.k);g.onmouseenter=()=>lit(l.x.k);g.onmouseleave=()=>lit(null);svg.appendChild(g)})});
  lg.innerHTML="";
  items.forEach((x,i)=>{const d=document.createElement("div");if(sel===x.k)d.className="sel";d._k=x.k;
@@ -725,7 +788,7 @@ function folds(){const root=document.querySelector(".viz-root");
 function board(){
  LAY=layKey();folds();
  const t=document.getElementById("teams");
- t.innerHTML=D.teams.map((x,i)=>`<span class="t${i}">${TN(i)} <b>${x.kills}</b> ${tr("킬","kills")} · ${tr(x.level+" 레벨","level "+x.level)}${x.win?" · "+tr("승리","Victory"):""}</span>`).join("");
+ t.innerHTML=D.teams.map((x,i)=>`<span class="t${i}">${TN(i)} <b>${x.kills}</b> ${tr("킬","kills")} · ${tr(x.level+" 레벨","level "+x.level)}${x.win?`<em class="win"><i>${tr("승리","Victory")}</i></em>`:""}</span>`).join("");
  const tg=document.getElementById("tabs");tg.innerHTML="";
  [["stat",tr("통계","Stats")],["cmp",tr("비교","Compare")],["tal",tr("특성","Talents")],["death",tr("죽은 원인","Deaths")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k==="cmp"?CMPT():k==="stat"?cur.tab==="stat"&&!CMPT():k===cur.tab)b.className="on";
   if(k==="cmp")b.title=tr("왼쪽·오른쪽에 아무 영웅이나 넣어 도넛을 나란히 비교 (같은 팀끼리도 됨)","Put any heroes on the left / right and compare their donuts side by side (teammates too)");
@@ -752,7 +815,7 @@ function scores(tb,idx){
   const r=tb.insertRow();r.className="hr t"+h.team;
   r.innerHTML=`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`+
    val[i].map((v,c)=>{const ex=c===NB?" ex1":"";if(v===null)return `<td class="dash${ex}" title="${c===7?tr("경험치 기여는 경기 끝 점수만 있어 범위로 나눌 수 없음","XP is only an end-of-game score: no range split"):tr("전체 0","0 in the whole game")}">-</td>`;if(c>=3&&!v||R&&!v&&!cellv(h,c,ALL))return `<td class="dash${ex}">-</td>`;
-    const hi=c>=3&&c!==11&&v===best[c]?"top":"";return `<td class="${hi}${ex}">${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):fmt(Math.round(v))}</td>`}).join("")+
+    const hi=c>=3&&c!==11&&v===best[c]?"top":"",bar=c>=3&&c<10&&!R&&best[c]>0?` style="--p:${(100*v/best[c]).toFixed(1)}%"`:"";return `<td class="${hi}${ex}${bar?" db":""}"${bar}>${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):fmt(Math.round(v))}</td>`}).join("")+
    `<td><button class="tog" title="${tr("Shift/Ctrl 누르고 누르면 지금 도넛 아래에 같이 띄움","Shift/Ctrl-click: show below the open donuts")}">${!CMP()&&(cur.h===i||inMore(i))?tr("세부 닫기 ◀","Close ◀"):tr("세부 열기 ▶","Detail ▶")}</button><button class="pick${cur.sel.has(i)?" on s"+SD(i):""}" title="${tr("비교에 넣기: 누를 때마다 제 팀 쪽 → 반대쪽 → 빼기","Compare: each click puts it on its team's side → the other side → off")}">${PK(i)}</button></td>`;
   r.querySelector(".tog").onclick=e=>openH(i,e);
   r.querySelector(".pick").onclick=()=>pickH(i);
@@ -1025,7 +1088,7 @@ function drawMore(on,z){const box=document.getElementById("more");if(!on){box.in
   styleMain(mn,z);drawOne(mn,s,z)})}
 // donut sizes from the first panel's room (the others get the same)
 function dsize(mn){const mh=mn.clientHeight,mw=mn.clientWidth,cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
- const one=mw<640;styleMain(mn,{one});
+ const one=mw<860;styleMain(mn,{one});   // side by side only when each donut still has room for its labels (pw-240>=170 below); 640 lost them at 640-860 px (2026-12-09)
  const s1=one?cl(Math.min(mh*0.6,mw/2.1),160,340):cl(Math.min(mh-150,mw*0.5/2.1),160,380),sd1=cl(s1*0.55,110,170),s2=one?cl(mw/2.4,130,260):cl(Math.min(mh*0.45-30,mw*0.45/2.3),130,260),sd2=cl(s2*0.7,105,150);
  let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(!MOB()){const pw=one?mw:mw/2-16,fit=(S,Dd,hf)=>S+2*Dd<=pw?(S=Math.max(Math.min(S,pw-300),Math.min(S,280)),[S,Math.min(220,Math.max(Dd,Math.floor((pw-S)/2)-2))]):pw-240>=170?[pw-240,120]:[cl(Math.min(pw-12,mh*hf),140,300),4];[S1,D1]=fit(S1,D1,0.42);[S2,D2]=fit(S2,D2,0.36)}   // labels beside a donut only when they fit; else the list next to it names the slices
  if(MOB()){const w=document.getElementById("panel").clientWidth-28,p=PORT();S1=p?cl(w*0.4,120,200):cl(Math.min(w*0.66,innerHeight*0.5),150,250);S2=p?cl(w*0.36,110,180):cl(Math.min(w*0.58,innerHeight*0.5),140,220);D1=D2=4}   // portrait: donut left, its list right: the board and the donut on one screen
@@ -1120,7 +1183,7 @@ async function openBytes(buf){
  start()}
 function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");if(D.ver)document.getElementById("title").insertAdjacentHTML("beforeend",`<small class="ver">${tr("히오스","HotS")} ${D.ver}</small>`);
  const c=D.check||[null,""],mark=c[0]===true?"✔":c[0]===false?"⚠":"?",txt=(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/^신뢰도 (\d+)%/,(m,n)=>"오차율 "+(100-n)+"%").replace(/^Reliability (\d+)%/,(m,n)=>"Error rate "+(100-n)+"%");
- document.getElementById("checkbox").innerHTML=txt?`<div class="check"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt);if(txt&&!D.quick){const r=document.createElement("div");r.className="rely";r.textContent=c[0]===false?tr("⚠ 이 경기는 다르게 재생되어, 아래 값은 실제 경기가 아니라 재생된 경기 기준입니다. 실제와 크게 다를 수 있습니다.","⚠ This game played differently: the numbers below are from the replayed game, not the real one, and can differ a lot."):tr("오차율 = 영웅마다 영웅 피해·받은 피해를 리플레이에 저장된 점수와 비교한 차이의 평균(0% = 똑같음). 통계에는 오차가 있을 수 있습니다: 기술 이름 일부는 빗나갈 수 있고, [보정 켬]의 나눔은 추정치입니다.","Error rate = how far each hero's hero damage and damage taken are, on average, from the scores saved in the replay (0% = identical). The stats can be off a little: some skill names may be wrong and the [Adjust on] split is an estimate.");document.getElementById("checkbox").append(r);const b=document.createElement("button");b.id="relb";b.textContent=tr("오차율 자세히 ▸","Error rate details ▸");b.onclick=relShow;r.append(" ",b)}}
+ document.getElementById("checkbox").innerHTML=txt?`<div class="check ${c[0]===true?"ok":c[0]===false?"bad":"unk"}"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt);if(txt&&!D.quick){const r=document.createElement("div");r.className="rely";r.textContent=c[0]===false?tr("⚠ 이 경기는 다르게 재생되어, 아래 값은 실제 경기가 아니라 재생된 경기 기준입니다. 실제와 크게 다를 수 있습니다.","⚠ This game played differently: the numbers below are from the replayed game, not the real one, and can differ a lot."):tr("오차율 = 영웅마다 영웅 피해·받은 피해를 리플레이에 저장된 점수와 비교한 차이의 평균(0% = 똑같음). 통계에는 오차가 있을 수 있습니다: 기술 이름 일부는 빗나갈 수 있고, [보정 켬]의 나눔은 추정치입니다.","Error rate = how far each hero's hero damage and damage taken are, on average, from the scores saved in the replay (0% = identical). The stats can be off a little: some skill names may be wrong and the [Adjust on] split is an estimate.");document.getElementById("checkbox").append(r);const b=document.createElement("button");b.id="relb";b.textContent=tr("오차율 자세히 ▸","Error rate details ▸");b.onclick=relShow;r.append(" ",b)}}
 // the empty page: how to open a file, where the program comes from (its release page, never a direct exe link), and
 // the other way to view (the downloaded page <-> the site)
 function emptyText(){const R="https://github.com/SIN0NIS/hots-scrap-replay-stats",S="https://hotscrap.com/donut/",
