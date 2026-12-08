@@ -76,7 +76,7 @@ ARAM_AMM = 50101
 # units whose history limit may make a playback leave the real game: born in both drifting Industrial District ARAM
 # games with every unit limited, and in none of eight that played right with the same limit. Not narrowed down yet;
 # a normal-map result that shows them gets a warning (donut_app), to learn more.
-SUSPECTS = ("TownWallRadial8L2", "TownWallRadial20L2", "TownGateL2HorizontalBotVisionBlocked", "TassadarForceWallArtEndUnitLeft")
+SUSPECTS = ()     # were walls / gates / force-wall art: no longer limited anywhere (ARAM_SKIP), 2026-12-08
 OTHERS_LIMIT = ("full", "fullpos")      # copies that limit non-hero units too (normal maps)
 ARAM_SKIP = ("TownWall", "TownGate", "TassadarForceWall")     # unit ids (prefixes) random-hero copies don't limit
 
@@ -242,8 +242,10 @@ def main(replay, minimal=False, variant=None):
         heroes = ["StormHero", "StormHeroMounted"] + sorted({v["hero"] for v in info["players"].values() if v["hero"]})
         import gamedata
         others = [u for u in gamedata.unit_ids(int(str(info["build"]).rsplit(".", 1)[-1]), mods) if u not in heroes]
-        if aram:
-            others = [u for u in others if not u.startswith(ARAM_SKIP)]
+        # walls, gates and Tassadar's force-wall art keep the game's own limit on every map: limiting them made
+        # random-hero Industrial District (2026-12-06) and normal Hanamura (2026-12-08, bisected to TownWallRadial*)
+        # play a different game
+        others = [u for u in others if not u.startswith(ARAM_SKIP)]
         hist = lambda u, both: (f'  <CUnit id="{u}">' + NL + f'    <EffectHistoryLimit index="Damage" value="{HIST_LIMIT}"/>' + NL
                                 + (f'    <EffectHistoryLimit index="Healing" value="{HIST_LIMIT}"/>' + NL if both else "")
                                 + "  </CUnit>" + NL)
@@ -258,9 +260,10 @@ def main(replay, minimal=False, variant=None):
                 put[pos_script.LIB_PATH] = pos_script.patch_gamelib(pos_script.gamelib_source(info["build"]), replay_id, mode)
                 print("pos    ", pos_script.LIB_PATH, "(recorder id", replay_id, ")")
                 try:    # + the effect history of every dying unit (heroes, minions, summons) read at its death
-                    # OFF by default (2026-12-08): Cursed Mines 15.32.49 played as another game from ~3:47 with it on
-                    if os.environ.get("SINONIS_DTH") != "1":
-                        raise SystemExit("off (set SINONIS_DTH=1 to try it)")
+                    # (turned off for a few hours on 2026-12-08 over Haunted Mines drifting; the cause was the
+                    # UnitData.xml replace below, not this reader. SINONIS_DTH=0 still turns it off.)
+                    if os.environ.get("SINONIS_DTH") == "0":
+                        raise SystemExit("off (SINONIS_DTH=0)")
                     import dth_script
                     put[pos_script.LIB_PATH] = dth_script.patch_bytes(put[pos_script.LIB_PATH])
                     print("dth    ", pos_script.LIB_PATH, "(death history reader)")
@@ -314,7 +317,8 @@ def main(replay, minimal=False, variant=None):
         put["MapScript.galaxy"] = (BOM if raw.startswith(BOM) else b"") + script.encode("utf-8")
         put["Base.StormData\\" + stats.SCRIPT_NAME + ".galaxy"] = stats.galaxy(replay, replay_id, info, minimal).encode("utf-8")
     ud = "Base.StormData" + BS + "GameData" + BS + "UnitData.xml"
-    if aram and ud in put:     # keep the map's own unit edits (a normal copy replaces the file)
+    if ud in put:     # keep the map's own unit edits (2026-12-08: replacing the file broke Haunted Mines, whose
+        #               own UnitData.xml sets the mine holes and ladders: the playback left the real game at ~3:15)
         empty = ('<?xml version="1.0" encoding="utf-8"?>' + NL + "<Catalog>" + NL + "</Catalog>" + NL).encode()
         put[ud] = merge_unitdata(map_arc.read_file(ud) or empty, put[ud])
     C.WORK.mkdir(parents=True, exist_ok=True)

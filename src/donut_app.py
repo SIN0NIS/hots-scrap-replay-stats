@@ -825,6 +825,8 @@ class App:
         ttk.Button(row, text=L("간이 통계 (재생 없이)", "Quick stats (no playback)"), command=self.quick).pack(side="left", padx=6)
         ttk.Button(row, text=L("결과 보기", "View result"), command=self.view).pack(side="left", padx=6)
         ttk.Button(row, text=L("파일 고르기…", "Pick a file…"), command=self.pick).pack(side="left")
+        self.auto_btn = ttk.Button(row, text=L("연속 재생…", "Auto play…"), command=self.auto)
+        self.auto_btn.pack(side="left", padx=6)
         self.cancel_btn = ttk.Button(row, text=L("그만두기", "Stop"), command=self.cancel, state="normal" if self.job else "disabled")
         self.cancel_btn.pack(side="left")
         if self.job:
@@ -1114,11 +1116,60 @@ class App:
             self.tree.focus(iid)
             self.tree.see(iid)
 
+    def auto(self):
+        """several replays, one after another, with no one at the keyboard (auto_play.py)"""
+        if self.job or getattr(self, "auto_stop", None):
+            return
+        acc = documents() / "Heroes of the Storm" / "Accounts"
+        k = self.account_of_selection() or self.acc
+        start = acc / k / "Replays" / "Multiplayer" if k else acc
+        fs = filedialog.askopenfilenames(title=L("연속 재생할 리플레이 고르기 (Ctrl·Shift 로 여러 개)",
+                                                 "Replays to auto play (Ctrl / Shift for several)"),
+                                         initialdir=str(start if start.exists() else acc),
+                                         filetypes=[("Heroes replay", "*.StormReplay")])
+        fs = [pathlib.Path(f) for f in fs if not any(s in pathlib.Path(f).stem for s in SKIP)]
+        if not fs:
+            return
+        if not messagebox.askyesno(L("연속 재생", "Auto play"), L(
+                f"{len(fs)}개를 하나씩 자동으로 재생합니다.\n\n"
+                "· 게임이 꺼져 있으면 배틀넷 앱으로 켭니다 (배틀넷 앱이 켜져 있고 로그인돼 있어야 함).\n"
+                "· 판마다 게임 창이 앞에 뜨고 배속 키(숫자패드 +)가 눌리며, 한 판이 끝나면 게임을 끄고 다음 판에서 다시 켭니다.\n"
+                "· 도는 동안에는 컴퓨터를 쓰지 마세요. 멈추려면 [그만두기].\n"
+                "· 이미 '실제 경기와 같음' 결과가 있는 판은 건너뜁니다.\n\n계속할까요?",
+                f"Plays {len(fs)} replays one after another.\n\n"
+                "· If the game is not running it is started through the Battle.net app (which must be running and signed in).\n"
+                "· Each time the game window comes to the front and the speed key (numpad +) is pressed; after each replay "
+                "the game is closed and started again for the next.\n"
+                "· Don't use the computer meanwhile. [Stop] ends it.\n"
+                "· Replays that already have a result that matches the real game are skipped.\n\nGo on?")):
+            return
+        import auto_play
+        self.auto_stop = threading.Event()
+        self.busy(True)
+        self.auto_btn.configure(state="disabled")
+        self.bar.configure(value=0)
+
+        def go():
+            try:
+                auto_play.run(fs, sys.modules[__name__], self.say, self.auto_stop, self.progress)
+            except Exception:
+                traceback.print_exc()
+                self.say(L("연속 재생 실패: ", "Auto play failed: ") + traceback.format_exc(limit=2).splitlines()[-1])
+            self.auto_stop = None
+            self.root.after(0, self.busy, False)
+            self.root.after(0, lambda: self.auto_btn.configure(state="normal"))
+            self.root.after(0, self.refresh)
+        threading.Thread(target=go, daemon=True).start()
+
     def busy(self, on):
         self.go.configure(state="disabled" if on else "normal")
         self.cancel_btn.configure(state="normal" if on else "disabled")
 
     def cancel(self):
+        if getattr(self, "auto_stop", None):
+            self.auto_stop.set()
+            self.status.set(L("연속 재생을 멈추는 중… (지금 판을 정리하고 끝냄)", "Stopping auto play… (tidying up the current replay)"))
+            return
         if self.job:
             self.job["collector"].stop.set()
             self.job = None
@@ -1216,9 +1267,24 @@ class App:
             self.say(L("실패: ", "Failed: ") + traceback.format_exc(limit=2).splitlines()[-1])
             self.root.after(0, self.busy, False)
 
+    def end_watch(self, job):
+        """the real game ended (core down) after its last keyframe: no more come before job["end"]. 40 s of quiet in
+        the last 50 s of the game = the end (2026-12-08: a Haunted Mines copy stopped at 23:50 of 24:28)"""
+        while job is self.job:
+            time.sleep(5)
+            last = job.get("last")
+            if job is self.job and last and last[0] >= job["end"] - 800 and time.time() - last[1] > 40:
+                job["collector"].stop.set()
+                self.job = None
+                threading.Thread(target=self.finish, args=(job,), daemon=True).start()
+                return
+
     def on_loop(self, job, loop):
         if job is not self.job:
             return
+        if job.get("last") is None and job["variant"] != "allfx":
+            threading.Thread(target=self.end_watch, args=(job,), daemon=True).start()
+        job["last"] = (loop, time.time())
         self.progress(min(100, 100 * loop / max(1, job["end"])))
         self.say(L("재생 중… ", "Playing… ") + f"{loop // 16 // 60}:{loop // 16 % 60:02d} / {job['end'] // 16 // 60}:{job['end'] // 16 % 60:02d}"
                  + L(f"   기록 {sum(n for _, n in job['collector'].seen.values())}개", f"   {sum(n for _, n in job['collector'].seen.values())} records"))
