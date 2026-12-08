@@ -18,6 +18,8 @@ def herodata(build):
     out = {}
     for k, h in GD.herodata(build).items():
         x = {"unitId": h.get("unitId"), "portraits": {"heroSelect": (h.get("portraits") or {}).get("heroSelect")}}
+        if h.get("life"):       # heal_cands: max life for the regeneration globe estimate
+            x["life"] = h["life"]
         w = (h.get("weapons") or [{}])[0]
         x["weapons"] = [{"damage": w.get("damage"), "damageScale": w.get("damageScale")}] if w else []
         cut = lambda lst: [{f: e.get(f) for f in KEEP_ITEM if e.get(f) is not None} for e in lst if isinstance(e, dict)]

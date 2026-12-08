@@ -143,24 +143,32 @@ class Names:
         return best[1] if best else f"#{num}"
 
 
-def hero_units(recs, players, taken=None):
+def hero_units(recs, players, taken=None, not_heroes=()):
     """taken: {player: the replay's DamageTaken score}. Hero-like units of a player (Abathur's Monstrosity and his
     Ultimate Evolution clone, an ally hit under Abathur's number while his Symbiote rides it) pass the healing test too
     but are not his hero: of a player's candidates the set whose damage taken comes closest to his score is kept
     (one unit for most heroes, two for D.Va, three for the Vikings). Checked: Abathur 23,307 -> about his 123; hero
     damage of the other team then matches the score for more heroes."""
     hu = _hero_units(recs, players)
+    # units seen dying as a non-hero type (every-unit death reader) can't be the hero
+    lost = {p for p in players if any(u[1] == p for u in hu & set(not_heroes))}
+    hu -= set(not_heroes)
     if not taken:
         return hu
     import itertools
     dv = collections.Counter()
     for r in recs:
-        if r["kind"] == 0 and r["tgt"] in hu:
+        if r["kind"] == 0 and (r["tgt"] in hu or r["tgt"][1] in lost):
             dv[r["tgt"]] += r["amt"].get(96, 0)
     out = set()
     for p in players:
         mine = sorted((u for u in hu if u[1] == p), key=lambda u: -dv[u])
         s = taken.get(p)
+        if p in lost and s:     # its candidates were summons: the unit number whose damage taken is nearest (a
+            # number is reused after a unit dies, so a hero hit rarely - Abathur - can share one with later Locusts)
+            rest = [u for u in dv if u[1] == p]
+            if rest and not any(abs(dv[u] - s) <= 0.2 * s for u in mine):
+                mine = [min(rest, key=lambda u: abs(dv[u] - s))]
         if not s or len(mine) <= 1 or len(mine) > 10:
             out.update(mine)
             continue

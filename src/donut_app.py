@@ -15,6 +15,7 @@ HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import effect_history as EH       # noqa: E402
 import kf_pos as KP               # noqa: E402  (hero positions from the same keyframes)
+import dth_script as DS           # noqa: E402  (death history)
 import pos_script as PS           # noqa: E402  (hero positions every 2 game loops, "fullpos" copies)
 import kf_score as KS             # noqa: E402  (per-player game scores every keyframe: the 10 s check)
 import gamedata as GD             # noqa: E402
@@ -214,12 +215,12 @@ def replay_meta(key, replay):
 README_FIX = {
     "읽어보기.txt": ("- 칼바람 나락·난투 리플레이는 간이 통계만 됩니다.",
                    "- [통계 만들기]는 일반 전장과 무작위 경기를 지원합니다. 난투 리플레이는 간이 통계만 됩니다.\n"
-                   "- 통계에는 오차가 있을 수 있습니다. 결과 페이지 맨 위에 경기마다 신뢰도(영웅 피해·받은 피해를 리플레이에 저장된\n"
-                   "  점수와 비교한 일치도)가 나옵니다. ⚠(다르게 재생됨) 경기는 재생된 경기 기준 값이라 실제와 다를 수 있습니다.\n"
+                   "- 통계에는 오차가 있을 수 있습니다. 결과 페이지 맨 위에 경기마다 오차율(영웅 피해·받은 피해를 리플레이에 저장된\n"
+                   "  점수와 비교한 차이)가 나옵니다. ⚠(다르게 재생됨) 경기는 재생된 경기 기준 값이라 실제와 다를 수 있습니다.\n"
                    "- 무작위 경기는 고친 맵을 Battle.net 캐시 폴더에 새 파일로 잠깐 넣었다가 결과가 나오면 지웁니다(원래 파일은 그대로)."),
     "README (English).txt": ("- ARAM / brawl replays: quick stats only.",
                              "- [Make stats] supports normal maps and random-hero (ARAM) games; brawl replays get quick stats only.\n"
-                             "- The stats can be off a little. The top of each result shows its reliability (hero damage and damage\n"
+                             "- The stats can be off a little. The top of each result shows its error rate (hero damage and damage\n"
                              "  taken vs the scores saved in the replay). A ⚠ (played differently) game shows the replayed game,\n"
                              "  which may differ from the real one.\n"
                              "- For a random-hero game the edited map goes into the Battle.net cache folder as a new file for a while\n"
@@ -286,6 +287,7 @@ class Collector:
         self.seen, self.done, self.last = {}, {}, -1
         self.pos = {}                                   # keyframe loop -> player units (kf_pos)
         self.loops = {}                                 # per-loop position blocks (pos_script, "fullpos")
+        self.dth = {}                                   # death history entries (dth_script)
         self.scores = {}                                # keyframe loop -> per-player game scores (kf_score)
         self.started = time.time()
         threading.Thread(target=self.run, daemon=True).start()
@@ -308,6 +310,7 @@ class Collector:
                         try:                         # positions: never in the way of the stats
                             KP.add(self.pos, f.name[:10], data)
                             PS.add(self.loops, data)
+                            DS.add(self.dth, data)
                         except Exception:
                             traceback.print_exc()
                         try:
@@ -331,6 +334,8 @@ class Collector:
             KP.save(self.pos, self.session)
             if self.loops:
                 PS.save(self.loops, self.session)
+            if self.dth:
+                DS.save(self.dth, self.session)
             if self.scores:
                 KS.save(self.scores, self.session)
         except Exception:
@@ -360,6 +365,7 @@ class App:
         threading.Thread(target=self.renew, daemon=True).start()
         threading.Thread(target=self.index_all, daemon=True).start()
         threading.Thread(target=self.cache_back, args=(False,), daemon=True).start()   # a random-hero map left in the cache
+        threading.Thread(target=self.copy_back, daemon=True).start()   # stats copies left from before
 
     def renew(self):
         """after the program's code was renewed (launcher.py): the kept games' stats made again with it, and the
@@ -1199,6 +1205,7 @@ class App:
                    "aram": stats_replay.is_aram(f)}
             job["collector"] = Collector(lambda loop: self.on_loop(job, loop))
             self.job = job
+            made_add(copy)
             os.startfile(str(copy))
             self.say(L(f"게임에서 사본을 여는 중: {copy.name}", f"Opening the copy in the game: {copy.name}") + chr(10)
                      + ("1분 10초쯤까지 재생해 주세요" if variant == "allfx" else L("배속을 올리고 끝까지 재생해 주세요", "Speed it up and play it to the end"))
@@ -1232,6 +1239,13 @@ class App:
                 return
             if n == 0 and not after_game:
                 print("cache map still held by the game, retrying", flush=True)
+            time.sleep(5)
+
+    def copy_back(self):
+        """the stats copy is no use once its stats are kept: removed when the game lets go of it (every 5 s, 1 h)"""
+        for _ in range(720):
+            if not made_clean(keep=[str(self.job["copy"])] if self.job else ()):
+                return
             time.sleep(5)
 
     def finish(self, job):
@@ -1280,10 +1294,47 @@ class App:
                 self.root.after(0, self.refresh)
                 self.root.after(0, self.reveal, f)
             self.progress(100)
+            threading.Thread(target=self.copy_back, daemon=True).start()
         except Exception:
             traceback.print_exc()
             self.say(L("마무리 실패: ", "Finishing failed: ") + traceback.format_exc(limit=2).splitlines()[-1])
         self.root.after(0, self.busy, False)
+
+
+MADE = pathlib.Path(os.environ["LOCALAPPDATA"]) / "SinonisReplay" / "made_copies.json"   # stats copies to remove
+
+
+def made_list():
+    try:
+        return json.loads(MADE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def made_add(path):
+    lst = [x for x in made_list() if x != str(path)] + [str(path)]
+    MADE.parent.mkdir(parents=True, exist_ok=True)
+    MADE.write_text(json.dumps(lst, ensure_ascii=False), encoding="utf-8")
+
+
+def made_clean(keep=()):
+    """remove the stats copies (\"... (통계-*).StormReplay\" next to the user's replays) this program made; one the
+    game still holds open stays listed for the next try -> how many are left"""
+    left = []
+    for x in made_list():
+        q = pathlib.Path(x)
+        if x in keep:
+            left.append(x)
+            continue
+        try:
+            q.unlink(missing_ok=True)
+        except OSError:
+            left.append(x)
+    try:
+        MADE.write_text(json.dumps(left, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+    return len(left)
 
 
 def selftest(replay, session, meta, ref=None):

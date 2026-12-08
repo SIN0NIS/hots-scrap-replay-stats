@@ -257,6 +257,12 @@ def main(replay, minimal=False, variant=None):
             try:
                 put[pos_script.LIB_PATH] = pos_script.patch_gamelib(pos_script.gamelib_source(info["build"]), replay_id, mode)
                 print("pos    ", pos_script.LIB_PATH, "(recorder id", replay_id, ")")
+                try:    # + the effect history of every dying unit (heroes, minions, summons) read at its death
+                    import dth_script
+                    put[pos_script.LIB_PATH] = dth_script.patch_bytes(put[pos_script.LIB_PATH])
+                    print("dth    ", pos_script.LIB_PATH, "(death history reader)")
+                except (Exception, SystemExit) as e:    # its hooks not found in this build: positions only
+                    print("dth     skipped:", e)
             except SystemExit as e:
                 if variant != "fullpos":
                     raise

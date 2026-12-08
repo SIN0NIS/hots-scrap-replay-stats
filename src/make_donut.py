@@ -144,6 +144,81 @@ def term_en(s):
     return f"{term_en(m.group(1))} ({TERM_EN[m.group(2)]})" if m else s
 
 
+def _dmg(a):
+    """damage a hit really did: life lost (+32 Damaged) + shield eaten (+92); +96 (attempted) also holds a kill blow's
+    overkill. Records without either (old/odd) keep +96"""
+    return a.get(32, 0) + a.get(92, 0) if (32 in a or 92 in a) else a.get(96, 0)
+
+
+def _rag_core(recs, HU, heroes, team):
+    """Ragnaros's Molten Core is a hero (hits on it count as hero damage dealt): the other unit of a
+    Ragnaros player that enemy players damage"""
+    out = set()
+    for p, h in heroes.items():
+        if h != "HeroRagnaros":
+            continue
+        for r in recs:
+            u = r["tgt"]
+            if r["kind"] == 0 and u[1] == p and u not in HU and r["src"][1] in team and team[r["src"][1]] != team[p]:
+                out.add(u)
+    return out
+
+
+def _with_dth(recs, sync, build):
+    """the keyframe records + the death history entries no keyframe caught (dth_script)"""
+    import dth_script as DS
+    DS.UTYPE.clear()
+    DS.HEROIC.clear()
+    DS.LIFE.clear()
+    try:
+        d = pathlib.Path(sync)
+        store = DS.load(d if d.is_dir() else d.parent)
+        if not store:   # a result kept before the death reader: only the leech copies (they are in the keyframes)
+            return _leech_copies(recs)[0], None
+        out, rep = DS.merge(recs, store, build)
+        out, n = _leech_copies(out)
+        rep["leech_copies"] = n
+        print("death history:", rep)
+        return out, rep
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        return recs, None
+
+
+def _leech_copies(recs):
+    """a hit that leeches (Kerrigan's basic attack: shields) is also kept as a healing entry (kind 2, the
+    damage amounts in it) in the attacker's own history. When the target was a non-player unit that died, its own
+    damage entry is gone but that copy lives on: a kind 0 record is made from each copy with no kind 0 twin.
+    (2026-12-08 brax 14.08.38: 53 copies, Kerrigan's siege records 51% -> 91%, all 97% -> 99%.)"""
+    have = {(r["loop"], r["src"][1], r["tgt"], r["effect"]) for r in recs if r["kind"] == 0}
+    add, seen = [], set()
+    for r in recs:
+        k = (r["loop"], r["src"][1], r["tgt"], r["effect"])
+        if (r["kind"] == 2 and r["amt"].get(96, 0) > 0 and not 1 <= r["tgt"][1] <= 10 and 1 <= r["src"][1] <= 10
+                and k not in have and k not in seen):
+            seen.add(k)
+            add.append(dict(r, kind=0, amt={f: v for f, v in r["amt"].items() if f not in (44, 68)}))
+    return (sorted(recs + add, key=lambda r: r["loop"]) if add else recs), len(add)
+
+
+def _not_heroes():
+    """units the last _with_dth saw die as a non-hero type (dth_script.not_heroes)"""
+    import dth_script as DS
+    return DS.not_heroes()
+
+
+NO_SIEGE = ("Zerg",)    # team-owned unit types whose damage the game's siege score leaves out (Braxis Holdout's
+                        # Zerg wave: 2026-12-08 brax 14.08.38, siege records 103% -> about 100% without them)
+
+
+def _no_siege(r):
+    """a record on a team-owned unit the every-unit reader saw die as a NO_SIEGE type"""
+    import dth_script as DS
+    t = DS.type_at(r["tgt"], r["loop"])
+    return bool(t) and t.startswith(NO_SIEGE)
+
+
 def skill_label(eff, face, N, talents):
     """(label, is_talent, icon face) for one effect id."""
     if eff is None:
@@ -412,8 +487,12 @@ def build(sync, meta_path):
         ids[lab].add(eff)
 
     recs = [] if quick else EH.records(sync)
+    if not quick:   # hits lost when a hero died between keyframes, read at the death
+        recs, DTH_REP = _with_dth(recs, sync, build_no)
     _dt = score.get("DamageTaken") or []
-    HU = EH.hero_units(recs, players, {p: _dt[p - 1] for p in players if p - 1 < len(_dt) and _dt[p - 1]})
+    HU = EH.hero_units(recs, players, {p: _dt[p - 1] for p in players if p - 1 < len(_dt) and _dt[p - 1]},
+                       _not_heroes() if not quick else ())
+    HD = HU | _rag_core(recs, HU, {p: v["hero"] for p, v in players.items()}, {p: v["team"] for p, v in players.items()})   # hero damage dealt: + Ragnaros's Molten Core
     # estimated breakdown (base x level / talents / attacker / target / rest) of each hero-vs-hero hit and hero heal:
     # rows carry it as an extra item the viewer shows when "보정" is on (none: an old pack without the table)
     try:
@@ -439,7 +518,7 @@ def build(sync, meta_path):
             U.get(players[r["tgt"][1]]["hero"]))
         for r, c in zip(dm, AJ.damage(dm, eff_id, ATB, lv_of, lambda r, t: tal_at[r["src"][1]].get(t, 1e12) <= r["loop"], hp)):
             a = r["amt"]
-            comp[id(r)] = [c["b"], c["t"], c["a"], c["d"], c["o"], a.get(92, 0), max(0, a.get(32, 0) - a.get(56, 0))]   # overkill: life damage past the life left
+            comp[id(r)] = [c["b"], c["t"], c["a"], c["d"], c["o"], a.get(92, 0), max(0, a.get(96, 0) - _dmg(a))]   # overkill: attempted past what the hit really did
         hl_ = [r for r in recs if r["kind"] == 2 and r["amt"].get(44, 0) > 0 and r["src"][1] in players]
         for r, c in zip(hl_, AJ.healing(hl_, eff_id, ATB, lv_of)):
             comp[id(r)] = [c["b"], c["c"], c["o"]]
@@ -447,7 +526,8 @@ def build(sync, meta_path):
     CCT = None if quick else GD.cc(build_no)
     for r in recs:
         s, t = r["src"][1], r["tgt"][1]
-        if r["kind"] == 0 and (v := r["amt"].get(96, 0)) > 0:
+        if r["kind"] == 0 and r["amt"].get(96, 0) > 0:
+            v = _dmg(r["amt"])
             lab, eff = skill(r["effect"], s, r["kind"])
             note(lab, r["effect"], s, r["kind"], v)
             if t in agg and s != t and r["tgt"] in HU:
@@ -459,7 +539,9 @@ def build(sync, meta_path):
                 dmg, sc = weapon[players[s]["hero"]]
                 base = dmg * (1 + sc) ** (level(players[s]["team"], r["loop"]) - 1)
                 parts = [(lab, min(v, base)), ((AA_PLUS, False, "@AA"), v - min(v, base))]
-            m = ("hero" if r["tgt"] in HU else "summ") if t in players else "merc" if t == 15 else "bs"
+            m = ("hero" if r["tgt"] in HD else "summ") if t in players else "merc" if t == 15 else "bs"
+            if m == "bs" and not quick and _no_siege(r):
+                continue        # a battleground's own attack wave (Braxis Zerg), not in the siege score
             if m == "hero":
                 u = players[s]["hero"] or ""
                 hits[s].append((r["loop"], name_of(r["root"], u[4:] if u.startswith("Hero") else None, None),
@@ -784,7 +866,7 @@ def build(sync, meta_path):
                     continue
                 if skill(r["effect"], a_, 0)[0][2] != "@AA":
                     continue
-                est[a_, bk(r["loop"])] += share * r["amt"].get(96, 0)
+                est[a_, bk(r["loop"])] += share * _dmg(r["amt"])
             room = max(0, sc("Healing", p) - sum(hl.values()))
             f = min(1.0, room / sum(est.values())) if est else 0
             lab = (N["strings"].get(f"Button/Name/{btn}", btn) + " (추정)", True, btn)
@@ -925,7 +1007,7 @@ def build(sync, meta_path):
             hit, hitn = collections.Counter(), collections.Counter()
             for r in recs:
                 if (r["kind"] == 0 and r["tgt"][1] == p and r["tgt"] in HU and dd["loop"] - RECAP <= r["loop"] <= dd["loop"] + 2
-                        and (v := r["amt"].get(96, 0)) > 0 and r["src"][1] != p):
+                        and r["amt"].get(96, 0) > 0 and r["src"][1] != p and (v := _dmg(r["amt"])) >= 0):
                     lab, _ = skill(r["effect"], r["src"][1], 0)
                     hit[lab, who(r["src"][1], p)] += v
                     hitn[lab, who(r["src"][1], p)] += 1
@@ -1205,7 +1287,7 @@ button.on{border-color:var(--text-primary);font-weight:700}
 .rng input,.rng select{font:inherit;font-size:12px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--grid);border-radius:4px;padding:2px 4px;width:52px}
 .rng .lbl{font-size:12px;color:var(--text-secondary)}.rng .now{font-size:12px;color:var(--hi);margin-left:6px}
 #tl{flex:1;min-width:300px;height:66px;user-select:none}#tl svg{display:block;cursor:crosshair}
-#tl text{font-size:11px;fill:var(--text-secondary)}#tl{position:relative}#tl .tlev{position:absolute;left:0;top:0;font-size:10px;font-weight:700;letter-spacing:.5px;padding:0 5px;line-height:15px;border-radius:3px;z-index:1;background:linear-gradient(#2c2468,#141036);border:1px solid #8c7438;color:#d9c48a}#tl .tlev:hover{border-color:#e8c766;color:#ffe9a8}#tl .tlev b{color:#8a85b0;font-weight:800}#tl .tlev.on b{color:#ffd56a}#tl .tlev.on{border-color:#ffd56a;color:#fff3c4;box-shadow:0 0 6px #ffcf5a99,inset 0 0 6px #ffcf5a55}#tl .ev{cursor:help;filter:drop-shadow(0 1px 1.5px #000c)}#tl .ev:hover{filter:drop-shadow(0 0 4px #ffd56a)}#tl text.evn{font-size:8px;font-weight:800;fill:#1a1300}#tl text.evr{font-size:10px;font-weight:700}#tl text.evr tspan{fill:var(--text-primary)}#tl text.evr tspan.evw{fill:#ffd56a}#tl .evrow{cursor:help}#tl text.evl{font-size:8.5px;font-weight:700;fill:#ffe9a8;stroke:#0d0b22;stroke-width:2.4px;paint-order:stroke;pointer-events:none}#tl .lv{font-size:11px;font-weight:700;fill:var(--text-primary)}
+.tlx text{font-size:11px;fill:var(--text-secondary)}#tl{position:relative}.tlx .tlev{position:absolute;left:0;top:0;font-size:10px;font-weight:700;letter-spacing:.5px;padding:0 5px;line-height:15px;border-radius:3px;z-index:1;background:linear-gradient(#2c2468,#141036);border:1px solid #8c7438;color:#d9c48a}.tlx .tlev:hover{border-color:#e8c766;color:#ffe9a8}.tlx .tlev b{color:#8a85b0;font-weight:800}.tlx .tlev.on b{color:#ffd56a}.tlx .tlev.on{border-color:#ffd56a;color:#fff3c4;box-shadow:0 0 6px #ffcf5a99,inset 0 0 6px #ffcf5a55}.tlx .ev{cursor:help;filter:drop-shadow(0 1px 1.5px #000c)}.tlx .ev:hover{filter:drop-shadow(0 0 4px #ffd56a)}.tlx text.evn{font-size:8px;font-weight:800;fill:#1a1300}.tlx text.evr{font-size:11.5px;font-weight:700}.tlx text.evr tspan{fill:var(--text-primary)}.tlx text.evr tspan.evw{fill:#ffd56a}.tlx .evrow{cursor:help}.tlx text.evl{font-size:9.5px;font-weight:700;fill:#ffe9a8;stroke:#0d0b22;stroke-width:2.4px;paint-order:stroke;pointer-events:none}.tlx .lv{font-size:11px;font-weight:700;fill:var(--text-primary)}#tl .tlbig{position:absolute;left:76px;top:0;font-size:10px;font-weight:700;padding:0 5px;line-height:15px;border-radius:3px;z-index:1;background:#1c1846;border:1px solid #4d4790;color:#c9c4f0;cursor:pointer}#tl .tlbig:hover{border-color:#e8c766;color:#ffe9a8}#tlbig{position:fixed;inset:0;z-index:60;background:#05041099;display:flex;align-items:center;justify-content:center;padding:18px}#tlbig[hidden]{display:none}#tlbig .bx{background:var(--surface-1);border:1px solid var(--grid);border-radius:10px;box-shadow:0 10px 40px #000a;max-width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden}#tlbig .hd{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid var(--grid)}#tlbig .hd b{font-size:14px;color:var(--text-primary);white-space:nowrap}#tlbig .lg{flex:1;font-size:11.5px;line-height:1.5;color:var(--text-secondary)}#tlbig .x{background:none;border:1px solid var(--grid);color:var(--text-primary);border-radius:5px;width:28px;height:26px;cursor:pointer;font-size:14px}#tlbig .x:hover{border-color:#e8c766}#tlbig .sc{overflow:auto;padding:8px 6px 12px}#tlbig .in{position:relative}#tlbig svg{display:block}#tlbig .evrow>rect{fill:var(--surface-1)}#tlbig .tnm{paint-order:stroke;stroke:var(--surface-1);stroke-width:3px}#tlbig .gd{position:absolute;top:0;bottom:0;width:0;pointer-events:none}#tlbig .gd i{position:absolute;top:0;bottom:0;left:0;border-left:1px dashed #ffd56acc}#tlbig .gd span{position:absolute;top:0;left:4px;font-size:11px;font-weight:700;color:#1a1300;background:#ffd56a;border-radius:3px;padding:0 4px}@media (max-width:760px){#tlbig{padding:6px}#tlbig .lg{display:none}#tlbig .hd{align-items:center;justify-content:space-between}}
 .toprow{display:flex;align-items:center;gap:30px;margin:0 0 8px}.toprow .teams,.toprow .tabs{margin:0}
 .wrap{display:flex;flex-wrap:nowrap;gap:18px;align-items:flex-start}
 .left{flex:none}
@@ -1378,7 +1460,7 @@ body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6
 <div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button><button id="themeb" title="다크/라이트 · Dark/Light">☀</button><button id="snapb">그림 저장</button><button id="covb">집계 범위</button></div>
 <h1 id="title">__TITLE__</h1>
 <div id="checkbox">__CHECK__</div>
-<div id="cov"></div><div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl"></div></div>
+<div id="cov"></div><div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl" class="tlx"></div></div>
 <div class="row sub rng" id="range"></div>
 <div class="wrap"><div class="left"><div class="row sub" id="cmpbar"></div><div id="bmbar"></div><div id="heropick"></div><table class="board" id="tstat"></table><table class="board" id="board"></table></div><div id="stairbox" hidden></div>
 <div id="panel" style="display:none"><div class="phead" id="phead"></div>
@@ -1506,16 +1588,16 @@ function covShow(){const el=document.getElementById("cov");el.style.display="blo
  const ad=document.getElementById("covadd");if(ad)ad.onchange=()=>{if(ad.value){COVX.push(ad.value);covShow()}};
  const cl=document.getElementById("covclr");if(cl)cl.onclick=()=>{COVX=[];covShow()}}
 document.getElementById("covb").onclick=covShow;
-// "신뢰도 자세히": how the reliability is computed, per hero (check()'s detail in the .hsd) and per measure (records caught)
+// "오차율 자세히": how the error rate is computed, per hero (check()'s detail in the .hsd) and per measure (records caught)
 function relShow(){const el=document.getElementById("cov");el.style.display="block";const c=D.check||[],det=c[3]||{},H=det.h||{},K=det.k||{},f=v=>fmt(Math.round(v));
  const pc=x=>x==null?"—":Math.round(100*x)+"%",cls=x=>x==null?"":x>=0.95?"rg":x>=0.85?"ry":"rr",sc=(o,s)=>s?Math.max(0,1-Math.abs(o/s-1)):null;
- const cell=x=>`<td class="${cls(x)}">${pc(x)}</td>`;
+ const cell=x=>`<td class="${cls(x)}">${pc(x)}</td>`,ecell=x=>`<td class="${cls(x)}">${x==null?"—":Math.round(100*(1-x))+"%"}</td>`;
  let hero="";
- if(det.h){let all=[];hero=`<table class="rlt"><tr><th></th><th>${tr("영웅 피해 기록","Hero dmg records")}</th><th>${tr("점수","score")}</th><th>${tr("일치","match")}</th><th>${tr("받은 피해 기록","Taken records")}</th><th>${tr("점수","score")}</th><th>${tr("일치","match")}</th><th>${tr("영웅 신뢰도","Hero reliability")}</th>${det.kn?`<th>${tr("10초 검산: 10% 안","10 s check: within 10%")}</th><th>${tr("평균 차이","mean gap")}</th>`:""}</tr>`+
+ if(det.h){let all=[];hero=`<table class="rlt"><tr><th></th><th>${tr("영웅 피해 기록","Hero dmg records")}</th><th>${tr("점수","score")}</th><th>${tr("오차","error")}</th><th>${tr("받은 피해 기록","Taken records")}</th><th>${tr("점수","score")}</th><th>${tr("오차","error")}</th><th>${tr("영웅 오차율","Hero error rate")}</th>${det.kn?`<th>${tr("10초 검산: 10% 안","10 s check: within 10%")}</th><th>${tr("평균 차이","mean gap")}</th>`:""}</tr>`+
   D.heroes.map(h=>{const v=H[h.p];if(!v)return "";const a=sc(v[0],v[1]),b=sc(v[2],v[3]),k=K[h.p];[a,b].forEach(x=>{if(x!=null)all.push(x)});const hr=[a,b].filter(x=>x!=null);
-   return `<tr class="t${h.team}"><td class="cvh">${hn(h)}</td><td>${f(v[0])}</td><td>${f(v[1])}</td>${cell(a)}<td>${f(v[2])}</td><td>${f(v[3])}</td>${cell(b)}${cell(hr.length?hr.reduce((s,x)=>s+x,0)/hr.length:null)}`+
+   return `<tr class="t${h.team}"><td class="cvh">${hn(h)}</td><td>${f(v[0])}</td><td>${f(v[1])}</td>${ecell(a)}<td>${f(v[2])}</td><td>${f(v[3])}</td>${ecell(b)}${ecell(hr.length?hr.reduce((s,x)=>s+x,0)/hr.length:null)}`+
     (det.kn?(k?`${cell(k[0]/k[1])}<td>${(100*k[2]/k[1]).toFixed(1)}%</td>`:`<td>—</td><td>—</td>`):"")+"</tr>"}).join("")+
-  `<tr class="tot"><td class="cvh">${tr("전체 (신뢰도)","All (reliability)")}</td><td colspan="6"></td>${cell(all.length?all.reduce((s,x)=>s+x,0)/all.length:null)}${det.kn?"<td colspan=2></td>":""}</tr></table>`}
+  `<tr class="tot"><td class="cvh">${tr("전체 (오차율)","All (error rate)")}</td><td colspan="6"></td>${ecell(all.length?all.reduce((s,x)=>s+x,0)/all.length:null)}${det.kn?"<td colspan=2></td>":""}</tr></table>`}
  else hero=`<p class="rlx">${tr("이 결과 파일은 영웅별 값이 들어가기 전 판입니다 — 같은 경기를 다시 만들면 보입니다.","This result file is from before per-hero values were kept — make it again to see them.")}</p>`;
  // per measure: how much of each score the records caught (the rest is the "(no record)" slice / the adjust estimate)
  const MS=MET.filter(m=>["hero","siege","merc","healed","self"].includes(m[0])),nr=r=>D.sk[r[0]]&&/^\((기록 없음|점수 합계)\)/.test(D.sk[r[0]].n);
@@ -1523,15 +1605,15 @@ function relShow(){const el=document.getElementById("cov");el.style.display="blo
  const tot=MS.map(()=>[0,0]);
  const meas=`<table class="rlt"><tr><th></th>${MS.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}</tr>`+D.heroes.map(h=>`<tr class="t${h.team}"><td class="cvh">${hn(h)}</td>`+MS.map((m,i)=>{const x=cap(h,m[0]),mm=h.m[m[0]];if(x!=null){const T=mm.raw.reduce((s,r)=>s+r[2],0);tot[i][0]+=x*T;tot[i][1]+=T}return cell(x)}).join("")+"</tr>").join("")+
   `<tr class="tot"><td class="cvh">${tr("전체","All")}</td>${tot.map(([a,b])=>cell(b>0?a/b:null)).join("")}</tr></table>`;
- el.innerHTML=`<div class="cvbox"><div class="cvtop"><b>${tr("신뢰도 — 어떻게 매기나","Reliability — how it is scored")}</b><button id="covx">${tr("닫기 ✕","Close ✕")}</button></div>
- <div class="check" style="cursor:default"><b>${c[0]===true?"✔":c[0]===false?"⚠":"?"}</b>${(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/</g,"&lt;")}</div>
+ el.innerHTML=`<div class="cvbox"><div class="cvtop"><b>${tr("오차율 — 어떻게 매기나","Error rate — how it is scored")}</b><button id="covx">${tr("닫기 ✕","Close ✕")}</button></div>
+ <div class="check" style="cursor:default"><b>${c[0]===true?"✔":c[0]===false?"⚠":"?"}</b>${(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/^신뢰도 (\d+)%/,(m,n)=>"오차율 "+(100-n)+"%").replace(/^Reliability (\d+)%/,(m,n)=>"Error rate "+(100-n)+"%").replace(/</g,"&lt;")}</div>
  <ul class="rlx">${[
   tr("<b>정답</b> = 리플레이 파일에 저장된 게임의 경기 끝 점수(영웅 피해·받은 피해). 우리 값 = 재생하면서 모은 효과 기록의 합.","<b>Truth</b> = the game's end-of-game scores saved in the replay (hero damage, damage taken). Ours = the sum of the effect records collected during playback."),
-  tr("<b>값 하나의 점수</b> = 1 − |기록 ÷ 점수 − 1| (0 아래면 0). 기록이 점수와 같으면 100%, 10% 모자라거나 넘치면 90%.","<b>Each value scores</b> 1 − |records ÷ score − 1| (at least 0): equal = 100%, 10% short or over = 90%."),
-  tr("<b>신뢰도</b> = 영웅 10명 × (영웅 피해, 받은 피해) = 값 20개 점수의 평균. 정상 경기는 보통 95~99%, 92% 아래면 의심.","<b>Reliability</b> = the mean over 10 heroes × (hero damage, damage taken) = 20 values. Normal games: 95–99%; under 92% is suspect."),
+  tr("<b>값 하나의 오차</b> = |기록 ÷ 점수 − 1| (최대 100%). 기록이 점수와 같으면 0%, 10% 모자라거나 넘치면 10%.","<b>Each value's error</b> = |records ÷ score − 1| (at most 100%): equal = 0%, 10% short or over = 10%."),
+  tr("<b>오차율</b> = 영웅 10명 × (영웅 피해, 받은 피해) = 값 20개 오차의 평균. 정상 경기는 보통 1~5%, 8% 넘으면 의심.","<b>Error rate</b> = the mean error over 10 heroes × (hero damage, damage taken) = 20 values. Normal games: 1–5%; over 8% is suspect."),
   tr("<b>판정</b> ✔ 실제 경기와 같음 = 영웅 피해가 점수와 10% 안인 영웅이 70% 이상. 아니면 ⚠ 다르게 재생됨(원본 리플레이도 지금 게임에서 다른 경기로 재생되는 경우).","<b>Verdict</b> ✔ same as the real game = hero damage within 10% of the score for at least 70% of heroes; otherwise ⚠ played back differently (the replay itself plays a different game in today's client)."),
   tr("<b>10초 검산</b> = 재생 중 10초마다 게임이 들고 있는 영웅 피해 점수와 그때까지의 기록 합을 비교(점수 500 미만 구간은 뺌). 끝 점수만이 아니라 경기 내내 맞았는지 봅니다.","<b>10 s check</b> = every 10 s of playback, the game's own hero damage score vs the records up to then (stretches under 500 left out): right all game long, not only at the end."),
-  tr("<b>100%가 안 되는 까닭</b>: 사라진 유닛의 기록, 기록 개수 상한, 보호막·방어력 처리 차이, 일부 기술은 기록이 없음(집계 범위 표의 ✕).","<b>Why not 100%</b>: records of removed units, the record cap, shield / armor handling, some skills leave no record (✕ in the What-is-counted table).")].map(x=>"<li>"+x+"</li>").join("")}</ul>
+  tr("<b>0%가 안 되는 까닭</b>: 사라진 유닛의 기록, 기록 개수 상한, 보호막·방어력 처리 차이, 일부 기술은 기록이 없음(집계 범위 표의 ✕).","<b>Why not 0%</b>: records of removed units, the record cap, shield / armor handling, some skills leave no record (✕ in the What-is-counted table).")].map(x=>"<li>"+x+"</li>").join("")}</ul>
  <div class="rlh"><b>${tr("영웅별","Per hero")}</b></div>${hero}
  <div class="rlh"><b>${tr("항목별 — 기록이 잡은 몫","Per measure — share the records caught")}</b></div>
  <ul class="rlx"><li>${tr("항목 점수 중 효과 기록으로 잡힌 몫. 나머지는 '(기록 없음)' 조각이나 [보정 켬]의 추정으로 채웁니다 — 낮을수록 기술별 나눔에 추정이 많이 섞임. 합계 자체는 언제나 게임 점수.","The share of each score that effect records caught. The rest is the '(no record)' slice or the [Adjust on] estimate — the lower, the more of the per-skill split is estimated. The totals are always the game's scores.")}</li>
@@ -1638,60 +1720,69 @@ function restore(){let s=null;try{s=JSON.parse(localStorage.getItem("donut.view"
 const TIERS=[1,4,7,10,13,16,20];
 // timeline events: each team's above / below its bar (kills from the heroes' deaths, the rest from D.events)
 let TLEV=(()=>{try{return localStorage.getItem("donut.tlev2")!=="0"}catch(e){return true}})();   // on unless turned off
-function tlEvents(X,HH,BY,BH,L,R){
- // a row per kind and team, kills next to the team's bar, then structures, then objectives (and camps) outside
- const tc=["--blueline","--redline"],KY=[BY[0]-22,BY[1]+BH+22],SY=[BY[0]-38,BY[1]+BH+38],OY=[BY[0]-54,BY[1]+BH+54],G="#f2c14e",DK="#0d0b22";let g=`<defs><clipPath id="evc" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath><filter id="evgr"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="1.15"/><feFuncG type="linear" slope="1.15"/><feFuncB type="linear" slope="1.15"/></feComponentTransfer></filter></defs>`;
+function tlEvents(X,HH,BY,BH,L,R,E){
+ // a row per kind and team, outward from the team's bar: kills, structures, camps, objectives
+ const P=21,off=k=>25+k*P,tc=["--blueline","--redline"],RY=[0,1,2,3].map(k=>[BY[0]-off(k),BY[1]+BH+off(k)]),[KY,SY,CY,OY]=RY,G="#f2c14e",DK="#0d0b22";
+ let g=`<defs><clipPath id="evc" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath><filter id="evdim"><feColorMatrix type="saturate" values=".7"/></filter></defs>`;
  const GL={fort:"M-3.5,4V-1H-4.5V-4.2H-2.6V-2.6H-.9V-4.2H.9V-2.6H2.6V-4.2H4.5V-1H3.5V4Z",
   tower:"M-1.9,4.2V-1.6H-2.9V-4.6H-1.6V-3.4H-.55V-4.6H.55V-3.4H1.6V-4.6H2.9V-1.6H1.9V4.2Z",
   keep:"M-4.9,4.2V-1.4H-3.8V-.4H-2.7V-1.4H-1.8V-3.6H-2.3V-5.2H-1.3V-4.4H-.45V-5.2H.45V-4.4H1.3V-5.2H2.3V-3.6H1.8V-1.4H2.7V-.4H3.8V-1.4H4.9V4.2H1V2.2A1,1 0 0 0 -1,2.2V4.2Z",
   c:"M-4,-4L4,4M4,-4L-4,4M-4.4,1.6L-1.6,4.4M4.4,1.6L1.6,4.4",siege:"M-.8,-2.4A3.2,3.2 0 1 1 -.81,-2.4ZM2.8,-5.2L3.4,-3.4L5.2,-2.8L3.4,-2.2L2.8,-.4L2.2,-2.2L.4,-2.8L2.2,-3.4Z",
   boss:"M-4.6,3.4V-2.6L-2.3,0L0,-4.4L2.3,0L4.6,-2.6V3.4Z",coin:"M0,-4.4A4.4,4.4 0 1 1 -.01,-4.4ZM0,-2.6A2.6,2.6 0 1 0 .01,-2.6Z",o:"M0,-4.6L1.3,-1.3L4.6,0L1.3,1.3L0,4.6L-1.3,1.3L-4.6,0L-1.3,-1.3Z"};
- const badge=(k,x,y,ring,gold)=>`<circle cx="${x}" cy="${y}" r="6.2" fill="${gold?G:DK}" stroke="${ring}" stroke-width="1.6"/>`+
-  (k==="c"?`<path d="${GL.c}" transform="translate(${x},${y}) scale(.85)" stroke="#e9e4ff" stroke-width="1.5" stroke-linecap="round" fill="none"/>`
-  :`<path d="${GL[k]||GL.fort}" transform="translate(${x},${y}) scale(.95)" fill="${gold?DK:k==="boss"||k==="coin"||k==="keep"?G:"#e9e4ff"}" fill-rule="evenodd"/>`);
+ const badge=(k,x,y,ring,gold)=>`<circle cx="${x}" cy="${y}" r="7.8" fill="${gold?G:DK}" stroke="${ring}" stroke-width="1.8"/>`+
+  (k==="c"?`<path d="${GL.c}" transform="translate(${x},${y})" stroke="#e9e4ff" stroke-width="1.6" stroke-linecap="round" fill="none"/>`
+  :`<path d="${GL[k]||GL.fort}" transform="translate(${x},${y}) scale(1.15)" fill="${gold?DK:k==="boss"||k==="coin"||k==="keep"?G:"#e9e4ff"}" fill-rule="evenodd"/>`);
  const dur=s=>{s=Math.round(s);return LANG==="en"?mmss(s):[s>=60?Math.floor(s/60)+"분":"",s%60?s%60+"초":""].filter(Boolean).join(" ")},
   what=(e,d)=>d.a?tr(...d.a):tr(e[3],e[4]),cnt=d=>d.n?` (${tr(...d.n)})`:"",
-  lab=(s,w)=>[...s].reduce((a,c)=>a+(c.charCodeAt(0)>255?8.6:5.2),0)<=w;
+  lab=(s,w)=>[...s].reduce((a,c)=>a+(c.charCodeAt(0)>255?9.6:5.8),0)<=w;
  const campK=en=>/Siege/.test(en)?"siege":/Boss/.test(en)?"boss":/Doubloon/.test(en)?"coin":"c";
+ // the rows: a faint band each (behind everything), minute lines through them, the name and count at the left
+ const EV=D.events||[],n=(k,t)=>D.events?EV.filter(e=>e[1]===k&&e[2]===t).length:"–",
+  none=tr("이 파일엔 건물·캠프·오브젝트 기록이 없음 — 프로그램(HotSDonut)을 켜면 리플레이에서 읽어 채웁니다","no structure / camp / objective records in this file: the program (HotSDonut) fills them in from the replay when it starts"),
+  vs=(t,a,b)=>`${TN(t)} ${a} ${b(t)} · ${tr("상대","the other team")} ${b(1-t)}`;
+ const ks=[[],[]];D.heroes.forEach(h=>(h.deaths||[]).forEach(d=>{const t=(d.loop-D.gates)/16;if(t>=0)ks[1-h.team].push({t,h})}));
+ const rows=[[KY,tr("킬","Kills"),t=>ks[t].length,t=>vs(t,tr("킬","kills"),u=>ks[u].length)],
+  [SY,tr("철거","Bldg."),t=>n("s",t),t=>D.events?vs(t,tr("철거한 건물","structures destroyed"),u=>n("s",u)):none],
+  [CY,tr("캠프","Camps"),t=>n("c",t),t=>D.events?vs(t,tr("점령한 용병 캠프","mercenary camps taken"),u=>n("c",u)):none],
+  [OY,tr("오브젝트","Obj."),t=>n("o",t),t=>D.events?vs(t,tr("오브젝트","objectives"),u=>n("o",u)):none]];
+ let bg="";
+ rows.forEach(([Y,nm,c,tip],ri)=>[0,1].forEach(t=>{const y=Y[t],col=css(tc[t]),win=c(t)>c(1-t);
+  bg+=`<rect x="${L}" y="${y-9.5}" width="${R-L}" height="19" rx="4" fill="${col}" opacity="${ri%2?.06:.12}"/><g class="evrow"><title>${tip(t)}</title><rect x="0" y="${y-9.5}" width="${L-2}" height="19" fill="transparent"/>`+
+   `<text class="evr" x="${L-6}" y="${y+4}" text-anchor="end" style="fill:${col}">${nm} <tspan class="${win?"evw":""}">${c(t)}</tspan></text></g>`}));
+ [[OY[0]-9.5,BY[0]-4],[BY[1]+BH+4,OY[1]+9.5]].forEach(([a,b])=>{for(let m=1;m*60<=E;m++){const x=X(m*60);bg+=`<line x1="${x}" x2="${x}" y1="${a}" y2="${b}" stroke="${css("--grid")}" stroke-width="${m%5?.5:1}" opacity="${m%5?.45:.8}" pointer-events="none"/>`}});
+ g=bg+g;
  // runs first (under the badges): a bar from the first to the last, a cap at each end
- (D.events||[]).filter(e=>e[5]).forEach(e=>{const [t,k,team,ko,en,t1]=e,d=e[6]||{},a=X(t),b=X(t1),y=team<0?OY[0]:OY[team],c=team<0?G:css(tc[team]),
+ EV.filter(e=>e[5]).forEach(e=>{const [t,k,team,ko,en,t1]=e,d=e[6]||{},a=X(t),b=X(t1),y=team<0?OY[0]:OY[team],c=team<0?G:css(tc[team]),
   tt=`${mmss(t)} ${team<0?"":TN(team)+" — "}${what(e,d)}${cnt(d)}
 ${mmss(t1)} ${d.z?tr(...d.z):tr("끝","ended")} · ${tr(dur(t1-t)+" 동안","lasted "+dur(t1-t))}`,
-  l1=`${tr(ko,en)} ${dur(t1-t)}`,l2=tr(ko,en),lb=lab(l1,b-a-12)?l1:lab(l2,b-a-12)?l2:"";
-  g+=`<g class="ev"><title>${tt}</title><rect x="${a}" y="${y-2.5}" width="${Math.max(2,b-a)}" height="5" rx="2.5" fill="${c}" opacity=".55"/><rect x="${a}" y="${y-1}" width="${Math.max(2,b-a)}" height="2" fill="${G}" opacity=".8"/><rect x="${b-1.5}" y="${y-5}" width="3" height="10" rx="1" fill="${G}" stroke="${DK}" stroke-width=".8"/>${lb?`<text class="evl" x="${a+9}" y="${y+3}">${lb}</text>`:""}${badge("o",a,y,c,true)}</g>`});
- // kills: the victim's portrait ringed in the killing team's colour (kills within 8 s grouped, with a count)
- const ks=[[],[]];D.heroes.forEach(h=>(h.deaths||[]).forEach(d=>{const t=(d.loop-D.gates)/16;if(t>=0)ks[1-h.team].push({t,h,k:(LANG==="en"?d.ke:d.killers)||[]})}));
- ks.forEach((L,team)=>{L.sort((a,b)=>a.t-b.t);let c=null;const cl=[];L.forEach(x=>{if(c&&x.t-c[0].t<=8)c.push(x);else cl.push(c=[x])});
-  cl.forEach(c=>{const x=X(c[0].t),y=KY[team],n=c.length,h=c[0].h,ring=css(tc[team]),tt=`${mmss(c[0].t)} ${tr("죽음","died")}${n>1?" "+n:""}: `+c.map(z=>`${hn(z.h)} (${TS(z.h.team)})`).join(", ");
-   const one=(x,h)=>`<circle cx="${x}" cy="${y}" r="7.6" fill="${DK}" stroke="${ring}" stroke-width="1.8"/>`+(h.icon?`<image href="${D.icons[h.icon]}" x="${x-6.4}" y="${y-6.4}" width="12.8" height="12.8" clip-path="url(#evc)" preserveAspectRatio="xMidYMid slice" filter="url(#evgr)"/>`:"")+
-    `<path d="M${x-4.2},${y-4.2}L${x+4.2},${y+4.2}M${x+4.2},${y-4.2}L${x-4.2},${y+4.2}" stroke="${DK}" stroke-width="3.2" stroke-linecap="round"/><path d="M${x-4.2},${y-4.2}L${x+4.2},${y+4.2}M${x+4.2},${y-4.2}L${x-4.2},${y+4.2}" stroke="#d8d8e0" stroke-width="1.6" stroke-linecap="round"/>`;
-   // every hero who died, side by side (later ones under earlier ones), so each face shows
-   g+=`<g class="ev"><title>${tt}</title>`+c.map((z,i)=>[x+i*10,z.h]).reverse().map(([xx,hh])=>one(xx,hh)).join("")+`</g>`})});
- // single events: structures, camps, objectives in the team's outer row; neutral ones as a gold dashed line
- (D.events||[]).filter(e=>!e[5]).forEach(e=>{const [t,k,team,ko,en]=e,d=e[6]||{},x=X(t),nm=tr(ko,en);
-  if(team<0){g+=`<g class="ev"><title>${mmss(t)} ${what(e,d)}${cnt(d)}</title><line x1="${x}" x2="${x}" y1="${OY[0]+6}" y2="${OY[1]-6}" stroke="${G}" stroke-dasharray="2 3" opacity=".55"/><line x1="${x}" x2="${x}" y1="0" y2="${HH}" stroke="transparent" stroke-width="7"/><path d="${GL.o}" transform="translate(${x},${OY[0]}) scale(.9)" fill="${G}" stroke="${DK}" stroke-width=".8"/></g>`;return}
+  l1=`${tr(ko,en)} ${dur(t1-t)}`,l2=tr(ko,en),lb=lab(l1,b-a-14)?l1:lab(l2,b-a-14)?l2:"";
+  g+=`<g class="ev"><title>${tt}</title><rect x="${a}" y="${y-3.5}" width="${Math.max(2,b-a)}" height="7" rx="3.5" fill="${c}" opacity=".55"/><rect x="${a}" y="${y-1}" width="${Math.max(2,b-a)}" height="2" fill="${G}" opacity=".85"/><rect x="${b-1.5}" y="${y-6}" width="3" height="12" rx="1" fill="${G}" stroke="${DK}" stroke-width=".8"/>${lb?`<text class="evl" x="${a+11}" y="${y+3.5}">${lb}</text>`:""}${badge("o",a,y,c,true)}</g>`});
+ // kills: the victim's portrait in colour, ringed in the killing team's colour, a small red ✕ at its corner;
+ // heroes dying within 8 s side by side
+ ks.forEach((K,team)=>{K.sort((a,b)=>a.t-b.t);let c=null;const cl=[];K.forEach(x=>{if(c&&x.t-c[0].t<=8)c.push(x);else cl.push(c=[x])});
+  cl.forEach(c=>{const x=X(c[0].t),y=KY[team],n=c.length,ring=css(tc[team]),tt=`${mmss(c[0].t)} ${tr("죽음","died")}${n>1?" "+n:""}: `+c.map(z=>`${hn(z.h)} (${TS(z.h.team)})`).join(", ");
+   const one=(x,h)=>`<circle cx="${x}" cy="${y}" r="9" fill="${DK}" stroke="${ring}" stroke-width="2"/>`+(h.icon?`<image href="${D.icons[h.icon]}" x="${x-7.6}" y="${y-7.6}" width="15.2" height="15.2" clip-path="url(#evc)" preserveAspectRatio="xMidYMid slice" filter="url(#evdim)"/>`:"")+
+    `<circle cx="${x+6.2}" cy="${y+6.2}" r="3.6" fill="#d63c46" stroke="${DK}" stroke-width="1"/><path d="M${x+4.8},${y+4.8}L${x+7.6},${y+7.6}M${x+7.6},${y+4.8}L${x+4.8},${y+7.6}" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`;
+   g+=`<g class="ev"><title>${tt}</title>`+c.map((z,i)=>[x+i*13,z.h]).reverse().map(([xx,hh])=>one(xx,hh)).join("")+`</g>`})});
+ // single events: structures, camps and objectives in their own rows; neutral ones (spawns) as a faint gold dashed line
+ EV.filter(e=>!e[5]).forEach(e=>{const [t,k,team,ko,en]=e,d=e[6]||{},x=X(t),nm=tr(ko,en);
+  if(team<0){g+=`<g class="ev"><title>${mmss(t)} ${what(e,d)}${cnt(d)}</title><line x1="${x}" x2="${x}" y1="${OY[0]+8}" y2="${OY[1]-8}" stroke="${G}" stroke-dasharray="2 3" opacity=".3"/><line x1="${x}" x2="${x}" y1="${OY[0]-8}" y2="${OY[1]+8}" stroke="transparent" stroke-width="7"/>`+
+   [0,1].map(i=>`<path d="${GL.o}" transform="translate(${x},${OY[i]}) scale(.8)" fill="${G}" stroke="${DK}" stroke-width=".8" opacity=".75"/>`).join("")+`</g>`;return}
   const tt=k==="s"?`${mmss(t)} ${TN(team)} — ${d.w?tr(...d.w)+" · ":""}${nm}${tr(" 파괴"," destroyed")}`:k==="c"?`${mmss(t)} ${TN(team)} — ${nm}${tr(" 점령"," taken")}`:`${mmss(t)} ${TN(team)} — ${what(e,d)}${cnt(d)}`;
-  g+=`<g class="ev"><title>${tt}</title>${badge(k==="c"?campK(en):k==="s"?d.g||"fort":k,x,k==="s"?SY[team]:OY[team],css(tc[team]),k==="o")}</g>`});
- // the rows: a faint band each, its name and how many at the left (the two teams side by side)
- const EV=D.events||[],n=(k,t)=>D.events?EV.filter(e=>e[1]===k&&e[2]===t).length:"–",
-  none=tr("이 파일엔 건물·오브젝트 기록이 없음 — 프로그램(HotSDonut)을 켜면 리플레이에서 읽어 채웁니다","no structure / objective records in this file: the program (HotSDonut) fills them in from the replay when it starts");
- const rows=[[KY,tr("킬","Kills"),t=>ks[t].length,t=>`${TN(t)} ${tr("킬","kills")} ${ks[t].length} · ${tr("상대","the other team")} ${ks[1-t].length}`],
-  [SY,tr("철거","Bldg."),t=>n("s",t),t=>D.events?`${TN(t)} ${tr("철거한 건물","structures destroyed")} ${n("s",t)} · ${tr("상대","the other team")} ${n("s",1-t)}`:none],
-  [OY,tr("오브젝트","Obj."),t=>n("o",t),t=>D.events?`${TN(t)} ${tr("오브젝트","objectives")} ${n("o",t)} · ${tr("용병 캠프","camps")} ${n("c",t)} — ${tr("상대","the other team")} ${n("o",1-t)} · ${n("c",1-t)}`:none]];
- let bg="";rows.forEach(([Y,nm,c,tip])=>[0,1].forEach(t=>{const y=Y[t],col=css(tc[t]),win=c(t)>c(1-t);
-  bg+=`<rect x="${L}" y="${y-8}" width="${R-L}" height="16" rx="3" fill="${col}" opacity=".08"/><g class="evrow"><title>${tip(t)}</title><rect x="0" y="${y-8}" width="${L-2}" height="16" fill="transparent"/>`+
-   `<text class="evr" x="${L-5}" y="${y+3.5}" text-anchor="end" style="fill:${col}">${nm} <tspan class="${win?"evw":""}">${c(t)}</tspan></text></g>`}));
- return bg+g}
-function timeline(){
- const el=document.getElementById("tl");el.style.visibility=cur.tab!=="death"?"":"hidden";if(cur.tab==="death")return;
- const EO=TLEV?65:0,W=Math.max(300,el.clientWidth),L=TLEV?78:40,Rp=12,E=Math.max(D.end,...D.teams.flatMap(t=>Object.values(t.at))),X=t=>L+(W-L-Rp)*Math.min(t,E)/E,T=x=>Math.max(0,Math.min(E,(x-L)/(W-L-Rp)*E));
- const BY=[13+EO,39+EO],BH=12,tc=["--blueline","--redline"],HH=TLEV?BY[1]+BH+63:66;el.style.height=HH+"px";
- let h=`<svg width="${W}" height="${HH}">`;
+  g+=`<g class="ev"><title>${tt}</title>${badge(k==="c"?campK(en):k==="s"?d.g||"fort":k,x,k==="s"?SY[team]:k==="c"?CY[team]:OY[team],css(tc[team]),k==="o")}</g>`});
+ return g}
+const TL_HELP=()=>tr("파랑팀 것은 막대 위, 빨강팀 것은 아래 — 막대에서 바깥으로 킬 · 철거 · 캠프 · 오브젝트 줄. 킬 = 죽은 영웅 초상화(빨간 ✕, 테두리는 잡은 팀, 8초 안에 함께 죽으면 나란히) · 철거 = 탑/성/금빛 큰 성(포탑/요새/성채, 마우스를 올리면 진영·길) · 캠프 = 칼/폭탄/왕관/동전(투사/공성/우두머리/해적) · 오브젝트 = 금색 별(막대 = 획득~끝, 마우스를 올리면 무엇·어떻게 끝났는지·얼마 동안), 흐린 점선 = 오브젝트 등장",
+ "Blue's above its bar, red's below — outward from the bar: kills · structures · camps · objectives. Kill = the dead hero's portrait (red ✕, ring = the killing team, deaths within 8 s side by side) · structure = turret / castle / gold keep (tower / fort / keep; hover for side and lane) · camp = swords / bomb / crown / coin (bruiser / siege / boss / doubloon) · objective = gold star (bar = taken to end; hover for what, how it ended, how long), faint dashes = objective spawns");
+// the bars, level marks and (when on) the event rows for a width W -> the svg and its scale
+function tlSvg(W,ev){
+ const on=ev??TLEV,EO=on?120:18,L=on?84:40,Rp=12,E=Math.max(D.end,...D.teams.flatMap(t=>Object.values(t.at))),X=t=>L+(W-L-Rp)*Math.min(t,E)/E,T=x=>Math.max(0,Math.min(E,(x-L)/(W-L-Rp)*E));
+ const BY=[13+EO,39+EO],BH=12,tc=["--blueline","--redline"],HH=on?BY[1]+BH+100:84;
+ let h=`<svg width="${W}" height="${HH}" viewBox="0 0 ${W} ${HH}">`;
  for(let m=0;m*60<=E;m++){const x=X(m*60);h+=`<line x1="${x}" x2="${x}" y1="${BY[0]}" y2="${BY[1]+BH}" stroke="${css("--grid")}" stroke-width="${m%5?0.5:1}"/>`;if(m%5===0)h+=`<text x="${x}" y="${BY[0]+BH+11}" text-anchor="middle">${m}${tr("분","m")}</text>`}
  // selection
  const g=cur.rg,wins=[null,null];
  D.teams.forEach((t,i)=>{const hero=D.heroes.find(x=>x.team===i),w=hero&&win(hero);
-  h+=`<text x="${L-6}" y="${BY[i]+10}" text-anchor="end" style="fill:${css(tc[i])}">${TS(i)}</text>`;
+  h+=`<text class="tnm" x="${L-6}" y="${BY[i]+10}" text-anchor="end" style="fill:${css(tc[i])}">${TS(i)}</text>`;
   h+=`<rect class="bar" data-t="${i}" x="${L}" y="${BY[i]}" width="${W-L-Rp}" height="${BH}" rx="3" fill="${css(i?"--red":"--blue")}"/>`;
   if(w&&w[0]<Infinity){const a=X(w[0]),b=X(Math.min(w[1],E));wins[i]=[w[0],Math.min(w[1],E)];
    h+=`<rect class="wsel" data-t="${i}" x="${a}" y="${BY[i]-2}" width="${Math.max(2,b-a)}" height="${BH+4}" rx="3" style="fill:var(--hi2);stroke:var(--hi)" stroke-width="1.5" pointer-events="none"/>`;
@@ -1701,10 +1792,15 @@ function timeline(){
   TIERS.forEach(lv=>{const at=t.at[lv];if(at===undefined)return;const x=X(at),up=i===0;
    h+=`<line x1="${x}" x2="${x}" y1="${BY[i]-(up?4:0)}" y2="${BY[i]+BH+(up?0:4)}" stroke="${css(tc[i])}" stroke-width="2" pointer-events="none"/>`;
    h+=`<text class="lv" x="${x}" y="${up?BY[i]-5:BY[i]+BH+13}" text-anchor="middle"><title>${TN(i)} ${tr(lv+"레벨","level "+lv)} ${mmss(at)}</title>${lv}</text>`})});
- if(TLEV)h+=tlEvents(X,HH,BY,BH,L,W-Rp);
+ if(on)h+=tlEvents(X,HH,BY,BH,L,W-Rp,E);
  h+=`<rect id="tlsel" y="${BY[0]-3}" height="${BY[1]+BH-BY[0]+6}" style="fill:var(--w13);stroke:var(--text-primary)" stroke-dasharray="3 2" display="none" pointer-events="none"/></svg>`;
+ return {h,X,T,E,BY,BH,HH,wins,g}}
+function timeline(){
+ const el=document.getElementById("tl");el.style.visibility=cur.tab!=="death"?"":"hidden";if(cur.tab==="death")return;
+ const W=Math.max(300,el.clientWidth),{h,X,T,E,BY,BH,HH,wins,g}=tlSvg(W);el.style.height=HH+"px";
  el.innerHTML=h;
- el.insertAdjacentHTML("afterbegin",`<button class="tlev${TLEV?" on":""}" title="${tr("이벤트 켜기/끄기 — 파랑팀 것은 위, 빨강팀 것은 아래. 회색 초상화 ✕ = 죽은 영웅(테두리는 잡은 팀, 8초 안에 함께 죽은 영웅은 나란히) · 탑/성/금빛 큰 성 = 포탑/요새/성채 파괴(샘은 그 마을 그림, 마우스를 올리면 진영·길) · 칼/폭탄/왕관/동전 = 투사/공성/우두머리/해적 캠프 · 금색 별 = 오브젝트(막대 = 획득~끝, 마우스를 올리면 무엇을 얻고 어떻게 끝났는지·얼마 동안), 회색 점선 = 오브젝트 등장","Events on / off — blue's above, red's below. grey portrait ✕ = hero who died (ring = the killing team, heroes dying within 8 s side by side) · turret / castle / gold keep = tower / fort / keep destroyed (a fountain shows its town; hover for side and lane) · swords / bomb / crown / coin = bruiser / siege / boss / doubloon camp · gold star = objective (bar = taken to end; hover for what, how it ended and how long), gray dashes = objective spawns")+(D.events?"":tr(" (이 파일엔 처치만 — 건물·용병·오브젝트는 새로 만든 파일부터)"," (kills only in this file: structures / camps / objectives come with newly made files)"))}">${tr("이벤트","Events")} <b>${TLEV?"ON":"OFF"}</b></button>`);
+ el.insertAdjacentHTML("afterbegin",`<button class="tlev${TLEV?" on":""}" title="${tr("이벤트 켜기/끄기 — ","Events on / off — ")+TL_HELP()+(D.events?"":tr(" (이 파일엔 킬만 — 철거·캠프·오브젝트는 프로그램이 리플레이에서 채움)"," (kills only in this file: the program fills in structures / camps / objectives from the replay)"))}">${tr("이벤트","Events")} <b>${TLEV?"ON":"OFF"}</b></button><button class="tlbig" title="${tr("타임라인을 화면 가득 크게 봅니다","Show the timeline full-window")}">⤢ ${tr("크게 보기","Large")}</button>`);
+ el.querySelector(".tlbig").onclick=e=>{e.stopPropagation();tlBig()};
  el.querySelector(".tlev").onclick=e=>{e.stopPropagation();TLEV=!TLEV;try{localStorage.setItem("donut.tlev2",TLEV?"1":"0")}catch(_){}timeline()};
  const svg=el.querySelector("svg"),sel=el.querySelector("#tlsel"),snaps=[0,E,...D.teams.flatMap(t=>TIERS.map(l=>t.at[l]).filter(v=>v!==undefined))];
  const snap=x=>{let best=null;snaps.forEach(t=>{const d=Math.abs(X(t)-x);if(d<=10&&(!best||d<best[0]))best=[d,t]});return best?best[1]:T(x)};
@@ -1729,6 +1825,23 @@ function timeline(){
   cur.a=cur.b=null;refresh()};
  svg.onpointerleave=()=>{if(x0!==null&&!hd){x0=null;sel.setAttribute("display","none")}};svg.style.touchAction="pan-y";
 }
+// the timeline large: a full-window overlay, more room per minute (scrolls sideways), bigger marks, a time guide
+function tlBig(){
+ const root=document.querySelector(".viz-root");let ov=document.getElementById("tlbig");
+ if(!ov){ov=document.createElement("div");ov.id="tlbig";root.appendChild(ov)}
+ const Z=MOB()?1.15:1.4,E=Math.max(D.end,...D.teams.flatMap(t=>Object.values(t.at))),W=Math.round(Math.max((innerWidth-48)/Z,84+12+E/60*(MOB()?44:62))),s=tlSvg(W,true);
+ ov.innerHTML=`<div class="bx"><div class="hd"><b>${tr("타임라인 크게 보기","Timeline, large")}</b><span class="lg">${TL_HELP()}</span><button class="x" title="${tr("닫기 (Esc)","Close (Esc)")}">✕</button></div>`+
+  `<div class="tlx sc"><div class="in" style="width:${W*Z}px;height:${s.HH*Z}px">${s.h.replace(/^<svg width="[^"]*" height="[^"]*"/,`<svg width="${W*Z}" height="${s.HH*Z}"`)}<div class="gd" hidden><i></i><span></span></div></div></div></div>`;
+ ov.hidden=false;document.body.style.overflow="hidden";
+ const close=()=>{ov.hidden=true;ov.innerHTML="";document.body.style.overflow="";removeEventListener("keydown",esc)},esc=e=>{if(e.key==="Escape")close()};
+ addEventListener("keydown",esc);ov.querySelector(".x").onclick=close;ov.onclick=e=>{if(e.target===ov)close()};
+ const inn=ov.querySelector(".in"),gd=ov.querySelector(".gd"),gl=gd.querySelector("span");
+ inn.onpointermove=e=>{const b=inn.getBoundingClientRect(),x=e.clientX-b.left,t=s.T(x/Z);if(x/Z<84){gd.hidden=true;return}gd.hidden=false;gd.style.left=x+"px";gl.textContent=mmss(t)};
+ inn.onpointerleave=()=>{gd.hidden=true};
+ // the row names stay at the left while it scrolls
+ const sc=ov.querySelector(".sc"),sv=inn.querySelector("svg");inn.querySelectorAll(".evrow,.tnm").forEach(n=>sv.appendChild(n));sc.onscroll=()=>{const d=sc.scrollLeft/Z;inn.querySelectorAll(".evrow,.tnm").forEach(n=>n.setAttribute("transform",`translate(${d},0)`))};
+ // start at the selected range, if any
+ const w=s.wins.find(Boolean);if(w)sc.scrollLeft=Math.max(0,s.X(w[0])*Z-120)}
 // whole-game value of each item (f) and of all of them (full), for the relative view
 function ann(items,all){const m=new Map(all.map(x=>[x.k,x.v]));items.forEach(x=>x.f=m.get(x.k)||0);items.full=all.reduce((s,x)=>s+x.v,0);return items}
 function group(dim,filt,all){const m=new Map(),J=new Map();RW(M()).forEach(r=>{if(!all&&cur.tab!=="death"&&!inR(r)||filt&&r[filt[0]]!==filt[1])return;m.set(r[dim],(m.get(r[dim])||0)+V(r));jadd(J,r[dim],r)});
@@ -1774,18 +1887,22 @@ function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
   if(u){const o=svgEl("path",{d:p.getAttribute("d"),fill:"url(#uncpat)","pointer-events":"none"});o._k=x.k;if(sel!==null&&sel!==x.k)o.setAttribute("opacity","0.35");svg.appendChild(o);paths.push(o)}
   if(f>=0.025&&SIDE>40){const m=(a+a1)/2;labels.push({x,c,m,f,right:Math.sin(m)>=0,y:-Math.cos(m)*(R+4)})}
   a=a1});
+ // label size: big when few and the donut is big, back to the small size as more pile up on one side
+ // two lines (name over a bold share) when there is room for them, else the old single line
+ const nside=Math.max(1,...[true,false].map(sd=>labels.filter(l=>l.right===sd).length)),TWO=SIDE>=110&&(H-20)/(nside*30)>=1,
+  K=TWO?Math.max(1,Math.min(size>=260?1.6:1.35,(H-20)/(nside*30),(SIDE-16)/95)):1,NK=Math.min(K,1.2),SP=(TWO?30:23)*K;
  [true,false].forEach(side=>{const L=labels.filter(l=>l.right===side).sort((p,q)=>p.y-q.y);
-  for(let i=1;i<L.length;i++)L[i].y=Math.max(L[i].y,L[i-1].y+23);
+  for(let i=1;i<L.length;i++)L[i].y=Math.max(L[i].y,L[i-1].y+SP);
   const over=L.length?L[L.length-1].y-(H/2-10):0;if(over>0)L.forEach(l=>l.y-=over);
-  for(let i=L.length-2;i>=0;i--)L[i].y=Math.min(L[i].y,L[i+1].y-23);
+  for(let i=L.length-2;i>=0;i--)L[i].y=Math.min(L[i].y,L[i+1].y-SP);
   L.forEach(l=>{const sx=Math.sin(l.m)*(R-6),sy=-Math.cos(l.m)*(R-6),ex=(side?1:-1)*(R+10),tx=(side?1:-1)*(R+16);
    svg.appendChild(svgEl("polyline",{points:`${sx},${sy} ${Math.sin(l.m)*(R+2)},${-Math.cos(l.m)*(R+2)} ${ex},${l.y}`,fill:"none",stroke:l.c,"stroke-width":1.5}));
    const g=svgEl("g",{class:"lab",transform:`translate(${tx},${l.y})`});let x0=0;
    const ic=icon(dim,l.x.k);
-   if(ic&&D.icons[ic]){const im=svgEl("image",{href:D.icons[ic],x:side?0:-22,y:-11,width:22,height:22});g.appendChild(im);x0=26}
-   const nm=name(dim,l.x.k),t=svgEl("text",{x:side?x0:-x0,y:4,"text-anchor":side?"start":"end",fill:css("--text-primary"),"font-size":12});
-   const cut=Math.max(5,Math.floor((SIDE-66)/12));t.textContent=(nm.length>cut?nm.slice(0,cut-1)+"…":nm)+" ";const ts=svgEl("tspan",{fill:css("--text-secondary")});ts.textContent=(l.f*100).toFixed(0)+"%";t.appendChild(ts);
-   g.appendChild(t);svg.appendChild(g);const room=SIDE-16-x0-4;for(let n=Math.min(nm.length,cut)-1;n>=1&&t.getComputedTextLength()>room;n--)t.firstChild.textContent=nm.slice(0,n)+"… ";   // a label never runs past the edge
+   if(ic&&D.icons[ic]){const IS=(TWO?26:22)*K;const im=svgEl("image",{href:D.icons[ic],x:side?0:-IS,y:-IS/2,width:IS,height:IS});g.appendChild(im);x0=IS+4*K}
+   const nm=name(dim,l.x.k),t=svgEl("text",{x:side?x0:-x0,y:TWO?-2*K:4,"text-anchor":side?"start":"end",fill:css("--text-primary"),"font-size":12*NK});
+   const cut=Math.max(5,Math.floor((SIDE-(TWO?30:66)*K)/(12*NK)));t.textContent=(nm.length>cut?nm.slice(0,cut-1)+"…":nm)+" ";const ts=svgEl("tspan",TWO?{x:side?x0:-x0,dy:15*K,fill:css("--text-primary"),"font-size":14*K,"font-weight":700}:{fill:css("--text-primary"),"font-weight":700});ts.textContent=(l.f*100).toFixed(0)+"%";t.appendChild(ts);
+   g.appendChild(t);svg.appendChild(g);const room=SIDE-16-x0-4;for(let n=Math.min(nm.length,cut)-1;n>=1&&(TWO?t.getSubStringLength(0,t.firstChild.textContent.length):t.getComputedTextLength())>room;n--)t.firstChild.textContent=nm.slice(0,n)+"… ";   // a label never runs past the edge
    g.style.cursor="pointer";g.onclick=()=>onpick(l.x.k);g.onmouseenter=()=>lit(l.x.k);g.onmouseleave=()=>lit(null);svg.appendChild(g)})});
  lg.innerHTML="";
  items.forEach((x,i)=>{const d=document.createElement("div");if(sel===x.k)d.className="sel";d._k=x.k;
@@ -2119,7 +2236,7 @@ function drawMore(on,z){const box=document.getElementById("more");if(!on){box.in
 function dsize(mn){const mh=mn.clientHeight,mw=mn.clientWidth,cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
  const one=mw<640;styleMain(mn,{one});
  const s1=one?cl(Math.min(mh*0.6,mw/2.1),160,340):cl(Math.min(mh-150,mw*0.5/2.1),160,380),sd1=cl(s1*0.55,110,170),s2=one?cl(mw/2.4,130,260):cl(Math.min(mh*0.45-30,mw*0.45/2.3),130,260),sd2=cl(s2*0.7,105,150);
- let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(!MOB()){const pw=one?mw:mw/2-16,fit=(S,Dd,hf)=>S+2*Dd<=pw?[S,Dd]:pw-240>=170?[pw-240,120]:[cl(Math.min(pw-12,mh*hf),140,300),4];[S1,D1]=fit(S1,D1,0.42);[S2,D2]=fit(S2,D2,0.36)}   // labels beside a donut only when they fit; else the list next to it names the slices
+ let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(!MOB()){const pw=one?mw:mw/2-16,fit=(S,Dd,hf)=>S+2*Dd<=pw?(S=Math.max(Math.min(S,pw-300),Math.min(S,280)),[S,Math.min(220,Math.max(Dd,Math.floor((pw-S)/2)-2))]):pw-240>=170?[pw-240,120]:[cl(Math.min(pw-12,mh*hf),140,300),4];[S1,D1]=fit(S1,D1,0.42);[S2,D2]=fit(S2,D2,0.36)}   // labels beside a donut only when they fit; else the list next to it names the slices
  if(MOB()){const w=document.getElementById("panel").clientWidth-28,p=PORT();S1=p?cl(w*0.4,120,200):cl(Math.min(w*0.66,innerHeight*0.5),150,250);S2=p?cl(w*0.36,110,180):cl(Math.min(w*0.58,innerHeight*0.5),140,220);D1=D2=4}   // portrait: donut left, its list right: the board and the donut on one screen
  return {one,S1,D1,S2,D2}}
 // one hero's two donuts and bars into a .main box; st = {h, a, b} (the first panel's is cur itself)
@@ -2228,13 +2345,14 @@ def check(sync, meta_path, detail=None):
         return None, "실제 점수를 읽지 못함", "Could not read the recorded score"
     team = {int(p): v["team"] for p, v in meta["players"].items()}
     ours = collections.Counter()
-    recs = EH.records(sync)
+    recs, _ = _with_dth(EH.records(sync), sync, int(str(meta["build"]).rsplit(".", 1)[-1]))
     _dt = allrec.get("DamageTaken") or []
-    hu = EH.hero_units(recs, team, {p: _dt[p - 1] for p in team if p - 1 < len(_dt) and _dt[p - 1]})
+    hu = EH.hero_units(recs, team, {p: _dt[p - 1] for p in team if p - 1 < len(_dt) and _dt[p - 1]}, _not_heroes())
+    hd = hu | _rag_core(recs, hu, {int(p): v.get("hero") for p, v in meta["players"].items()}, team)
     for r in recs:
         s, t = r["src"][1], r["tgt"][1]
-        if r["kind"] == 0 and s in team and t in team and team[s] != team[t] and r["tgt"] in hu:
-            ours[s] += r["amt"].get(96, 0)
+        if r["kind"] == 0 and s in team and t in team and team[s] != team[t] and r["tgt"] in hd:
+            ours[s] += _dmg(r["amt"])
     ratios = [ours[p] / rec[p - 1] for p in sorted(team) if p - 1 < len(rec) and rec[p - 1]]
     if not ratios:
         return None, "실제 점수가 없음", "No recorded score"
@@ -2245,7 +2363,7 @@ def check(sync, meta_path, detail=None):
     taken = collections.Counter()
     for r in recs:
         if r["kind"] == 0 and r["tgt"] in hu:
-            taken[r["tgt"][1]] += r["amt"].get(96, 0)
+            taken[r["tgt"][1]] += _dmg(r["amt"])
     vals = ratios + [taken[p] / _dt[p - 1] for p in sorted(team) if p - 1 < len(_dt) and _dt[p - 1]]
     rel = round(100 * sum(max(0.0, 1 - abs(x - 1)) for x in vals) / len(vals))
     # 10 s check: at every keyframe the game's own hero damage score vs the hero damage records up to it
@@ -2256,7 +2374,7 @@ def check(sync, meta_path, detail=None):
     except Exception:
         ksc = {}
     if ksc:
-        hits = sorted((r["loop"], r["src"][1], r["amt"].get(96, 0)) for r in recs
+        hits = sorted((r["loop"], r["src"][1], _dmg(r["amt"])) for r in recs
                       if r["kind"] == 0 and r["src"][1] in team and r["tgt"][1] in team
                       and team[r["src"][1]] != team[r["tgt"][1]] and r["tgt"] in hu)
         cum, j, errs, ok, perk = collections.Counter(), 0, [], 0, {}
@@ -2285,10 +2403,10 @@ def check(sync, meta_path, detail=None):
         if ksc:
             detail["kn"] = len(ksc)
             detail["k"] = {q: [a, b, round(c, 4)] for q, (a, b, c) in (perk if errs else {}).items()}
-    text = f"신뢰도 {rel}% · " + (f"실제 경기와 같음 — 영웅 {len(ratios)}명 중 {good}명의 영웅 피해가 리플레이 기록 점수와 10% 안" if same else
+    text = f"오차율 {100 - rel}% · " + (f"실제 경기와 같음 — 영웅 {len(ratios)}명 중 {good}명의 영웅 피해가 리플레이 기록 점수와 10% 안" if same else
             f"실제 경기와 다르게 재생됨 — 영웅 피해가 기록 점수와 맞는 영웅이 {len(ratios)}명 중 {good}명뿐. "
             "이 리플레이는 원본도 지금 게임에서 다른 경기로 재생됩니다. 아래 값은 재생된 경기 기준") + kcheck
-    en = f"Reliability {rel}% · " + (f"Same as the real game — hero damage of {good} of {len(ratios)} heroes within 10% of the replay's recorded score" if same else
+    en = f"Error rate {100 - rel}% · " + (f"Same as the real game — hero damage of {good} of {len(ratios)} heroes within 10% of the replay's recorded score" if same else
           f"Played back differently from the real game — hero damage matches the recorded score for only {good} of {len(ratios)} heroes. "
           "This replay plays a different game in the current client even untouched. Values below are of the game played back") + kcheck_en
     return same, text, en
