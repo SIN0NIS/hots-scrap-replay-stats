@@ -244,7 +244,7 @@ body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6
 .pane>h2,.cside>h2,.cside>h3{grid-column:1/-1}.pane>.legend,.pane>.detail,.cside>.legend{grid-column:2;margin-top:0}
 @media (orientation:portrait){.pane>.donut,.pane>.legend,.pane>.detail,.cside>.donut,.cside>.legend,.cside>.d2,.cside>.l2{grid-column:1/-1}.pane>.donut,.cside>.donut,.cside>.d2{justify-self:center;margin-bottom:6px}.pane,.cside{column-gap:8px}#panel .legend{font-size:12px}#panel .phead{padding:6px 10px}#panel h2{margin:4px 0 2px}#panel .legend div{gap:4px;padding:2px}#panel .legend .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;flex:1;min-width:0;overflow:hidden;white-space:normal;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}#panel .legend .v{font-size:11px}#board,#tstat{scroll-margin-top:12px}}
 .board.tal{width:100%}.board.tal td.tc small{display:none}.board.tal th.tc,.board.tal td.tc{width:auto;padding:3px 1px;font-size:10px;white-space:normal}
-.board.tal img.tal{width:30px;height:30px;margin:0 auto}.board.tal td.who{max-width:64px}
+.board.tal img.tal{width:30px;height:30px;margin:0 auto}.board.tal a.bgo{display:inline-block;white-space:nowrap;font-size:12px;padding:2px 8px;border:1px solid var(--border-secondary,rgba(128,128,128,.4));border-radius:999px;text-decoration:none;color:var(--text-info,#4a9eff)}.board.tal td.who{max-width:64px}
 #panel{z-index:100000;padding:0 12px 30px;width:auto;box-shadow:none}
 .phead{position:sticky;top:0;z-index:3;background:var(--surface-2);margin:0 -12px 8px;padding:10px 12px;border-bottom:1px solid var(--grid);flex-wrap:nowrap}
 .phead b{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}.phead .px{min-width:0;font-size:12px;line-height:1.3;color:var(--text-secondary)}.phead .x{font-size:14px;padding:7px 14px;flex:none}
@@ -1040,6 +1040,9 @@ function panel(extra){
 }
 const who=(h,i)=>`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`;
 // talents: one column per tier, like the game's talent tab
+// 특성 찍기로 — 이 경기에서 고른 특성 그대로(리플레이 뷰어와 같은 주소: ?hero=<한글 이름>&picks=이름|이름). 앱끼리는 주소로만 잇는다.
+// hotscrap.com 에서만(../builds/ 는 사이트에만 있음; 2026-12-09 사이트에 직접 넣었던 것을 여기로 옮김)
+const buildGo=h=>{if(!window.DONUT_SITE)return"";const ps=h.talents.map(TLN).filter(Boolean);return h.name&&ps.length?`<td class="tc go"><a class="bgo" href="../builds/?hero=${encodeURIComponent(h.name)}&picks=${encodeURIComponent(ps.join("|"))}" target="_blank" rel="noopener" title="${tr("이 경기에서 고른 특성 그대로 특성 찍기에서 열기","Open these picked talents in the talent builder")}">${tr("특성 찍기 ›","Build ›")}</a></td>`:'<td></td>'};
 // "레벨 구간": one column of the board by talent tier band (1-3, 4-6 ... 20+), each band = the hero's team's time
 // between reaching its first level and the next band's; "누적" adds the bands up (how a number grows, step by step)
 const BANDS=[[1,3],[4,6],[7,9],[10,12],[13,15],[16,19],[20,99]],bandW=(h,b)=>{const at=D.teams[h.team].at,nx=BANDS[b+1];const a=b===0?0:at[BANDS[b][0]];return a===undefined?null:[a,nx&&at[nx[0]]!==undefined?at[nx[0]]:Infinity]};
@@ -1136,13 +1139,13 @@ function stair(){if(typeof hideTip==="function")hideTip();
 }
 function talents(){
  const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20];tb.className="board tal";
- tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+"</tr>";
+ tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+(window.DONUT_SITE?"<th></th>":"")+"</tr>";
  const ix=IDX();if(!ix.length)tb.innerHTML+=HINT();
  D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const r=tb.insertRow();r.className="hr t"+h.team;
   r.innerHTML=who(h,i)+T.map(t=>{const x=h.talents.find(y=>y.lv===t);
-   return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small></td>`:'<td class="tc dash">-</td>'}).join("");
+   return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small></td>`:'<td class="tc dash">-</td>'}).join("")+buildGo(h);
   r.style.cursor="pointer";r.title=tr("눌러서 이 영웅의 세부 통계","Click for this hero's detail stats");if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk");
-  r.onclick=e=>{if(e.target.closest("button"))return;if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()}});
+  r.onclick=e=>{if(e.target.closest("button,a"))return;if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()}});
  const pick=CMP()?[...cur.sel].sort((a,b)=>a-b):cur.h!==null?[cur.h]:[],ts=document.getElementById("tstat");
  if(pick.length){scores(ts,pick);ts.insertRow(0).innerHTML=`<td colspan="${COLS.length+3}" class="tsh">${tr("통계","Stats")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""}</td>`}
  else ts.innerHTML=`<tr><td class="tsh" style="font-weight:400">${tr("영웅 줄을 누르면 그 영웅의 통계와 도넛이 나옵니다","Click a hero row for their stats and donuts")}</td></tr>`;
@@ -1305,7 +1308,10 @@ async function openBytes(buf){
  start()}
 function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");if(D.ver)document.getElementById("title").insertAdjacentHTML("beforeend",`<small class="ver">${tr("히오스","HotS")} ${D.ver}</small>`);
  const c=D.check||[null,""],mark=c[0]===true?"✔":c[0]===false?"⚠":"?",txt=(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/^신뢰도 (\d+)%/,(m,n)=>"오차율 "+(100-n)+"%").replace(/^Reliability (\d+)%/,(m,n)=>"Error rate "+(100-n)+"%");
- document.getElementById("checkbox").innerHTML=txt?`<div class="check ${c[0]===true?"ok":c[0]===false?"bad":"unk"}"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt);if(txt&&!D.quick){const r=document.createElement("div");r.className="rely";r.textContent=c[0]===false?tr("⚠ 이 경기는 다르게 재생되어, 아래 값은 실제 경기가 아니라 재생된 경기 기준입니다. 실제와 크게 다를 수 있습니다.","⚠ This game played differently: the numbers below are from the replayed game, not the real one, and can differ a lot."):tr("오차율 = 영웅마다 영웅 피해·받은 피해를 리플레이에 저장된 점수와 비교한 차이의 평균(0% = 똑같음). 통계에는 오차가 있을 수 있습니다: 기술 이름 일부는 빗나갈 수 있고, [보정 켬]의 나눔은 추정치입니다.","Error rate = how far each hero's hero damage and damage taken are, on average, from the scores saved in the replay (0% = identical). The stats can be off a little: some skill names may be wrong and the [Adjust on] split is an estimate.");document.getElementById("checkbox").append(r);const b=document.createElement("button");b.id="relb";b.textContent=tr("오차율 자세히 ▸","Error rate details ▸");b.onclick=relShow;r.append(" ",b)}}
+ document.getElementById("checkbox").innerHTML=txt?`<div class="check ${c[0]===true?"ok":c[0]===false?"bad":"unk"}"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt);if(txt&&!D.quick){const r=document.createElement("div");r.className="rely";if(c[0]===false){   // a rare playback bug: ask for a report (2026-12-09)
+  const I="https://github.com/SIN0NIS/hots-scrap-replay-stats/issues";r.style.cssText="border:2px solid #e0484f;background:#e0484f1f;color:var(--text-primary);border-radius:8px;padding:10px 14px;margin:6px 0 10px;font-size:14px;line-height:1.6";
+  r.innerHTML=tr(`<b style="color:#ff6b70;font-size:16px">🐞 버그 — 신고 부탁드립니다</b><br>이 경기는 실제 경기와 다르게 재생되었습니다. 매우 드문 경우로, 아래 값은 실제 경기가 아니라 재생된 경기 기준이라 크게 다를 수 있습니다.<br>원인을 찾을 수 있게 <b>이 리플레이 파일(.StormReplay)과 이 .hsd 파일</b>을 <a href="${I}" target="_blank" rel="noopener">버그 신고(GitHub Issues)</a>에 올려 주세요.`,
+   `<b style="color:#ff6b70;font-size:16px">🐞 Bug — please report it</b><br>This game played back differently from the real game. It is rare: the numbers below are from the game played back, not the real one, and can differ a lot.<br>Please attach <b>the replay file (.StormReplay) and this .hsd file</b> to a <a href="${I}" target="_blank" rel="noopener">bug report (GitHub Issues)</a> so the cause can be found.`)}else r.textContent=tr("오차율 = 영웅마다 영웅 피해·받은 피해를 리플레이에 저장된 점수와 비교한 차이의 평균(0% = 똑같음). 통계에는 오차가 있을 수 있습니다: 기술 이름 일부는 빗나갈 수 있고, [보정 켬]의 나눔은 추정치입니다.","Error rate = how far each hero's hero damage and damage taken are, on average, from the scores saved in the replay (0% = identical). The stats can be off a little: some skill names may be wrong and the [Adjust on] split is an estimate.");document.getElementById("checkbox").append(r);const b=document.createElement("button");b.id="relb";b.textContent=tr("오차율 자세히 ▸","Error rate details ▸");b.onclick=relShow;r.append(" ",b)}}
 // the empty page: how to open a file, where the program comes from (its release page, never a direct exe link), and
 // the other way to view (the downloaded page <-> the site)
 function emptyText(){const R="https://github.com/SIN0NIS/hots-scrap-replay-stats",S="https://hotscrap.com/donut/",

@@ -18,6 +18,12 @@ FIELDS = {"hero": 0, "struct": 1, "siege": 2, "minion": 3, "creep": 4, "summon":
 HEAL = -8                           # x4096
 FILE = "scores.json.gz"
 _last = [196]                       # the anchor found last (same map for a whole playback)
+_ok = [False]                       # _last read real scores in this playback (then a zeroed record = the game ended)
+
+
+def reset():
+    """a new playback (maybe another map): forget the anchor of the one before"""
+    _last[0], _ok[0] = 196, False
 
 
 def _chain(b, n):
@@ -32,20 +38,40 @@ def _chain(b, n):
     return None
 
 
-def locate(b):
-    """(offset of slot 0's record, bytes between slots) or None"""
-    for n in [_last[0]] + [196 + d * s for d in range(1, 60) for s in (1, -1)]:
+def locate(b, skip=()):
+    """(offset of slot 0's record, bytes between slots) or None. skip: anchors N already found wrong"""
+    for n in dict.fromkeys([_last[0]] + [196 + d * s for d in range(0, 60) for s in (1, -1)]):
+        if n in skip:
+            continue
         got = _chain(b, n)
         if got:
-            _last[0] = n
-            return got
+            return n, got
     return None
 
 
 def read(b, players=range(1, 11)):
-    """{player: {field: value}} or None (not found, or zeroed at the end of the game)"""
-    got = locate(b)
-    if got is None or got[0] + got[1] * SLOTS > len(b):
+    """{player: {field: value}} or None (not found, or zeroed at the end of the game).
+    A run of 32 anchors can also turn up elsewhere in the game state (found 2026-12-09: in a run of games played one
+    after another, the anchor kept from the map before matched such a run on the next map, every keyframe read as
+    "zeroed" and the 10 s check was lost for 13 games of 23), so a record that does not look like scores moves on to
+    the next anchor instead of giving up."""
+    skip = set()
+    while True:
+        hit = locate(b, skip)
+        if hit is None:
+            return None
+        n, got = hit
+        out = _read_at(b, got, players)
+        if out is not None:
+            _last[0], _ok[0] = n, True
+            return out
+        if n == _last[0] and _ok[0]:
+            return None                 # the scores of this playback, zeroed: the end of the game
+        skip.add(n)
+
+
+def _read_at(b, got, players):
+    if got[0] + got[1] * SLOTS > len(b):
         return None
     off, stride = got
     out = {}
@@ -55,6 +81,8 @@ def read(b, players=range(1, 11)):
         r["heal"] = round(struct.unpack_from("<i", b, base + 8 * HEAL)[0] / 4096, 1)
         out[p] = r
     if not any(r["xp"] for r in out.values()):
+        return None
+    if any(not 0 <= r[k] < 10 ** 8 for r in out.values() for k in ("hero", "siege", "xp", "taken")):
         return None
     return out
 

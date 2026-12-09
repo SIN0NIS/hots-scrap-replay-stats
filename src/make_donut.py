@@ -426,6 +426,19 @@ def build(sync, meta_path):
                 lab = (N["strings"].get(f"Button/Name/{own[0]}") or eff, own[1], own[0])   # a summon's attack
                 cache[num, p, kind] = (lab, eff)
                 return cache[num, p, kind]
+            if not own and eff and u and re.search(r"Weapon\w*Damage$", eff) and eff.startswith(u[4:])                     and not re.match(u[4:] + r"(Hero|Weapon)", eff):
+                # a summon's basic attack named after the hero (AbathurLocustWeaponDamage, JainaWaterElementalWeapon…,
+                # KerriganUltraliskWeapon…): the ability that makes it, not "basic attack" (2026-12-09: Abathur's
+                # locusts showed as 100% basic attack)
+                words = re.findall(r"[A-Z][a-z0-9]*", re.sub(r"Weapon\w*Damage$", "", eff[len(u[4:]):]))
+                for n in range(len(words), 0, -1):
+                    tok = "".join(words[:n])
+                    cand = [(k, bt) for k, bt, tl in tal_keys.get(u) or [] if not tl and tok in k]
+                    if cand:
+                        k, bt = min(cand, key=lambda c: (not c[0].startswith(("Summon", "Spawn")), len(c[0])))
+                        lab = (N["strings"].get(f"Button/Name/{bt}") or tok, False, bt)
+                        cache[num, p, kind] = (lab, eff)
+                        return cache[num, p, kind]
             face = own[0] if own else faces.get(eff)
             guess = None if face else face_by_name(eff)
             lab = skill_label(eff, face or guess, N, talents)
@@ -1459,7 +1472,7 @@ body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6
 .pane>h2,.cside>h2,.cside>h3{grid-column:1/-1}.pane>.legend,.pane>.detail,.cside>.legend{grid-column:2;margin-top:0}
 @media (orientation:portrait){.pane>.donut,.pane>.legend,.pane>.detail,.cside>.donut,.cside>.legend,.cside>.d2,.cside>.l2{grid-column:1/-1}.pane>.donut,.cside>.donut,.cside>.d2{justify-self:center;margin-bottom:6px}.pane,.cside{column-gap:8px}#panel .legend{font-size:12px}#panel .phead{padding:6px 10px}#panel h2{margin:4px 0 2px}#panel .legend div{gap:4px;padding:2px}#panel .legend .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;flex:1;min-width:0;overflow:hidden;white-space:normal;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}#panel .legend .v{font-size:11px}#board,#tstat{scroll-margin-top:12px}}
 .board.tal{width:100%}.board.tal td.tc small{display:none}.board.tal th.tc,.board.tal td.tc{width:auto;padding:3px 1px;font-size:10px;white-space:normal}
-.board.tal img.tal{width:30px;height:30px;margin:0 auto}.board.tal td.who{max-width:64px}
+.board.tal img.tal{width:30px;height:30px;margin:0 auto}.board.tal a.bgo{display:inline-block;white-space:nowrap;font-size:12px;padding:2px 8px;border:1px solid var(--border-secondary,rgba(128,128,128,.4));border-radius:999px;text-decoration:none;color:var(--text-info,#4a9eff)}.board.tal td.who{max-width:64px}
 #panel{z-index:100000;padding:0 12px 30px;width:auto;box-shadow:none}
 .phead{position:sticky;top:0;z-index:3;background:var(--surface-2);margin:0 -12px 8px;padding:10px 12px;border-bottom:1px solid var(--grid);flex-wrap:nowrap}
 .phead b{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}.phead .px{min-width:0;font-size:12px;line-height:1.3;color:var(--text-secondary)}.phead .x{font-size:14px;padding:7px 14px;flex:none}
@@ -2255,6 +2268,9 @@ function panel(extra){
 }
 const who=(h,i)=>`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`;
 // talents: one column per tier, like the game's talent tab
+// 특성 찍기로 — 이 경기에서 고른 특성 그대로(리플레이 뷰어와 같은 주소: ?hero=<한글 이름>&picks=이름|이름). 앱끼리는 주소로만 잇는다.
+// hotscrap.com 에서만(../builds/ 는 사이트에만 있음; 2026-12-09 사이트에 직접 넣었던 것을 여기로 옮김)
+const buildGo=h=>{if(!window.DONUT_SITE)return"";const ps=h.talents.map(TLN).filter(Boolean);return h.name&&ps.length?`<td class="tc go"><a class="bgo" href="../builds/?hero=${encodeURIComponent(h.name)}&picks=${encodeURIComponent(ps.join("|"))}" target="_blank" rel="noopener" title="${tr("이 경기에서 고른 특성 그대로 특성 찍기에서 열기","Open these picked talents in the talent builder")}">${tr("특성 찍기 ›","Build ›")}</a></td>`:'<td></td>'};
 // "레벨 구간": one column of the board by talent tier band (1-3, 4-6 ... 20+), each band = the hero's team's time
 // between reaching its first level and the next band's; "누적" adds the bands up (how a number grows, step by step)
 const BANDS=[[1,3],[4,6],[7,9],[10,12],[13,15],[16,19],[20,99]],bandW=(h,b)=>{const at=D.teams[h.team].at,nx=BANDS[b+1];const a=b===0?0:at[BANDS[b][0]];return a===undefined?null:[a,nx&&at[nx[0]]!==undefined?at[nx[0]]:Infinity]};
@@ -2351,13 +2367,13 @@ function stair(){if(typeof hideTip==="function")hideTip();
 }
 function talents(){
  const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20];tb.className="board tal";
- tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+"</tr>";
+ tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+(window.DONUT_SITE?"<th></th>":"")+"</tr>";
  const ix=IDX();if(!ix.length)tb.innerHTML+=HINT();
  D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const r=tb.insertRow();r.className="hr t"+h.team;
   r.innerHTML=who(h,i)+T.map(t=>{const x=h.talents.find(y=>y.lv===t);
-   return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small></td>`:'<td class="tc dash">-</td>'}).join("");
+   return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small></td>`:'<td class="tc dash">-</td>'}).join("")+buildGo(h);
   r.style.cursor="pointer";r.title=tr("눌러서 이 영웅의 세부 통계","Click for this hero's detail stats");if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk");
-  r.onclick=e=>{if(e.target.closest("button"))return;if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()}});
+  r.onclick=e=>{if(e.target.closest("button,a"))return;if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()}});
  const pick=CMP()?[...cur.sel].sort((a,b)=>a-b):cur.h!==null?[cur.h]:[],ts=document.getElementById("tstat");
  if(pick.length){scores(ts,pick);ts.insertRow(0).innerHTML=`<td colspan="${COLS.length+3}" class="tsh">${tr("통계","Stats")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""}</td>`}
  else ts.innerHTML=`<tr><td class="tsh" style="font-weight:400">${tr("영웅 줄을 누르면 그 영웅의 통계와 도넛이 나옵니다","Click a hero row for their stats and donuts")}</td></tr>`;
@@ -2553,7 +2569,7 @@ def check(sync, meta_path, detail=None):
     vals = ratios + [taken[p] / _dt[p - 1] for p in sorted(team) if p - 1 < len(_dt) and _dt[p - 1]]
     rel = round(100 * sum(max(0.0, 1 - abs(x - 1)) for x in vals) / len(vals))
     # 10 s check: at every keyframe the game's own hero damage score vs the hero damage records up to it
-    kcheck, kcheck_en = "", ""
+    kcheck, kcheck_en, errs, ok = "", "", [], 0
     try:
         _sf = pathlib.Path(sync)
         ksc = KS.load(_sf if _sf.is_dir() else _sf.parent)
@@ -2589,12 +2605,35 @@ def check(sync, meta_path, detail=None):
         if ksc:
             detail["kn"] = len(ksc)
             detail["k"] = {q: [a, b, round(c, 4)] for q, (a, b, c) in (perk if errs else {}).items()}
-    text = f"오차율 {100 - rel}% · " + (f"실제 경기와 같음 — 영웅 {len(ratios)}명 중 {good}명의 영웅 피해가 리플레이 기록 점수와 10% 안" if same else
+    # why it differs (2026-12-09): the game's own score in the last keyframes tells the playback from our sums.
+    #   game score far from the replay's AND our records match the game all along -> the playback itself went another
+    #   way (found on 2026-11-27 Infernal Shrines: the untouched replay played the same 40% too high, so nothing of the
+    #   copy did it); game score = the replay's but our sums are off -> the stats missed or misread records
+    why, why_en = "통계 사본이 실제 경기와 다르게 재생됐습니다(원인 확인 전)", "The stats copy played a different game (cause not confirmed)"
+    if not same and ksc and errs:
+        live = [L for L in sorted(ksc) if any(ksc[L].get(q, {}).get("hero", 0) for q in team)]
+        if live:
+            kl = live[-1]
+            gr = sorted(ksc[kl][q]["hero"] / rec[q - 1] for q in team if q in ksc[kl] and q - 1 < len(rec) and rec[q - 1] >= 2000)
+            g_off = gr and sum(abs(x - 1) > 0.1 for x in gr) >= len(gr) * 0.5
+            k_ok = ok / len(errs) >= 0.8
+            if g_off and k_ok:
+                # the copy or the game itself? only playing the untouched replay tells (리플 변환 규칙.md 4): not said here
+                why = ("재생된 경기 자체가 실제 경기와 갈라졌습니다 — 게임이 센 점수부터 리플레이 기록과 다르고, 통계는 재생된 경기와 맞습니다(10초 검산). "
+                       "통계 사본 탓인지 원본 리플레이도 그런지는 원본 재생으로 확인해야 합니다")
+                why_en = ("The game played back went another way: the game's own score already differs from the replay's record and "
+                          "the stats match the game played (10 s check). Whether the stats copy or the replay itself does it needs a "
+                          "playback of the untouched replay")
+            elif not g_off:
+                why = "게임은 실제 경기대로 재생했지만 통계가 기록을 덜 모았거나 잘못 읽었습니다(통계 쪽 문제)"
+                why_en = "The game played the real game but the stats missed or misread records (a stats-side problem)"
+    bug = "" if same else "🐞 버그(신고 바람) · "     # rare now: the viewer shows a report box, the program's list shows this
+    text = bug + f"오차율 {100 - rel}% · " + (f"실제 경기와 같음 — 영웅 {len(ratios)}명 중 {good}명의 영웅 피해가 리플레이 기록 점수와 10% 안" if same else
             f"실제 경기와 다르게 재생됨 — 영웅 피해가 기록 점수와 맞는 영웅이 {len(ratios)}명 중 {good}명뿐. "
-            "통계 사본이 실제 경기와 다르게 재생됐습니다(원인 확인 전). 아래 값은 재생된 경기 기준") + kcheck
-    en = f"Error rate {100 - rel}% · " + (f"Same as the real game — hero damage of {good} of {len(ratios)} heroes within 10% of the replay's recorded score" if same else
+            f"{why}. 아래 값은 재생된 경기 기준") + kcheck
+    en = ("" if same else "🐞 Bug (please report) · ") + f"Error rate {100 - rel}% · " + (f"Same as the real game — hero damage of {good} of {len(ratios)} heroes within 10% of the replay's recorded score" if same else
           f"Played back differently from the real game — hero damage matches the recorded score for only {good} of {len(ratios)} heroes. "
-          "The stats copy played a different game (cause not confirmed). Values below are of the game played back") + kcheck_en
+          f"{why_en}. Values below are of the game played back") + kcheck_en
     return same, text, en
 
 

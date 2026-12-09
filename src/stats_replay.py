@@ -77,6 +77,7 @@ ARAM_AMM = 50101
 # games with every unit limited, and in none of eight that played right with the same limit. Not narrowed down yet;
 # a normal-map result that shows them gets a warning (donut_app), to learn more.
 SUSPECTS = ()     # were walls / gates / force-wall art: no longer limited anywhere (ARAM_SKIP), 2026-12-08
+DTH_OFF = ("warheadjunction",)          # maps where the death-history reader (dth_script) changes the game
 OTHERS_LIMIT = ("full", "fullpos")      # copies that limit non-hero units too (normal maps)
 ARAM_SKIP = ("TownWall", "TownGate", "TassadarForceWall")     # unit ids (prefixes) random-hero copies don't limit
 
@@ -264,6 +265,11 @@ def main(replay, minimal=False, variant=None):
                     # UnitData.xml replace below, not this reader. SINONIS_DTH=0 still turns it off.)
                     if os.environ.get("SINONIS_DTH") == "0":
                         raise SystemExit("off (SINONIS_DTH=0)")
+                    # maps where reading the dying hero's history plays another game (drift tests 2026-12-09,
+                    # Warhead Junction 98858: dummy / histlimit / full / fullpos without it = the real game, with it
+                    # the copy left at 7:40; Warhead Junction 98348 the same way). Positions stay on there.
+                    if any(x in m.lower() for m in mods for x in DTH_OFF):
+                        raise SystemExit("off on this map (it changes the game here)")
                     import dth_script
                     put[pos_script.LIB_PATH] = dth_script.patch_bytes(put[pos_script.LIB_PATH])
                     print("dth    ", pos_script.LIB_PATH, "(death history reader)")

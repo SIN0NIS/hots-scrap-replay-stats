@@ -170,11 +170,13 @@ def keep(session, meta, out_dir, name):
     rp = pathlib.Path(m["replay"])
     if rp.exists() and not (d / rp.name).exists():
         shutil.copyfile(rp, d / rp.name)
-    if (pathlib.Path(session) / "positions.json.gz").exists():
-        shutil.copyfile(pathlib.Path(session) / "positions.json.gz", d / "positions.json.gz")
-    for extra in ("loops.json.gz", "scores.json.gz", "dth.json.gz"):
+    # a game made again (a newer playback) must not keep the older playback's files: a stale dth.json.gz of a playback
+    # that had drifted added another game's hits to the 2026-12-09 Warhead Junction rebuild (4% -> 13%)
+    for extra in ("positions.json.gz", "loops.json.gz", "scores.json.gz", "dth.json.gz"):
         if (pathlib.Path(session) / extra).exists():
             shutil.copyfile(pathlib.Path(session) / extra, d / extra)
+        elif (d / extra).exists():
+            (d / extra).unlink()
     (d / "meta.json").write_text(json.dumps(dict(m, replay=rp.name), ensure_ascii=False), encoding="utf-8")
     return d
 
@@ -293,7 +295,10 @@ async function openBytes(buf){
  start()}
 function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");if(D.ver)document.getElementById("title").insertAdjacentHTML("beforeend",`<small class="ver">${tr("히오스","HotS")} ${D.ver}</small>`);
  const c=D.check||[null,""],mark=c[0]===true?"✔":c[0]===false?"⚠":"?",txt=(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/^신뢰도 (\d+)%/,(m,n)=>"오차율 "+(100-n)+"%").replace(/^Reliability (\d+)%/,(m,n)=>"Error rate "+(100-n)+"%");
- document.getElementById("checkbox").innerHTML=txt?`<div class="check ${c[0]===true?"ok":c[0]===false?"bad":"unk"}"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt);if(txt&&!D.quick){const r=document.createElement("div");r.className="rely";r.textContent=c[0]===false?tr("⚠ 이 경기는 다르게 재생되어, 아래 값은 실제 경기가 아니라 재생된 경기 기준입니다. 실제와 크게 다를 수 있습니다.","⚠ This game played differently: the numbers below are from the replayed game, not the real one, and can differ a lot."):tr("오차율 = 영웅마다 영웅 피해·받은 피해를 리플레이에 저장된 점수와 비교한 차이의 평균(0% = 똑같음). 통계에는 오차가 있을 수 있습니다: 기술 이름 일부는 빗나갈 수 있고, [보정 켬]의 나눔은 추정치입니다.","Error rate = how far each hero's hero damage and damage taken are, on average, from the scores saved in the replay (0% = identical). The stats can be off a little: some skill names may be wrong and the [Adjust on] split is an estimate.");document.getElementById("checkbox").append(r);const b=document.createElement("button");b.id="relb";b.textContent=tr("오차율 자세히 ▸","Error rate details ▸");b.onclick=relShow;r.append(" ",b)}}
+ document.getElementById("checkbox").innerHTML=txt?`<div class="check ${c[0]===true?"ok":c[0]===false?"bad":"unk"}"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt);if(txt&&!D.quick){const r=document.createElement("div");r.className="rely";if(c[0]===false){   // a rare playback bug: ask for a report (2026-12-09)
+  const I="https://github.com/SIN0NIS/hots-scrap-replay-stats/issues";r.style.cssText="border:2px solid #e0484f;background:#e0484f1f;color:var(--text-primary);border-radius:8px;padding:10px 14px;margin:6px 0 10px;font-size:14px;line-height:1.6";
+  r.innerHTML=tr(`<b style="color:#ff6b70;font-size:16px">🐞 버그 — 신고 부탁드립니다</b><br>이 경기는 실제 경기와 다르게 재생되었습니다. 매우 드문 경우로, 아래 값은 실제 경기가 아니라 재생된 경기 기준이라 크게 다를 수 있습니다.<br>원인을 찾을 수 있게 <b>이 리플레이 파일(.StormReplay)과 이 .hsd 파일</b>을 <a href="${I}" target="_blank" rel="noopener">버그 신고(GitHub Issues)</a>에 올려 주세요.`,
+   `<b style="color:#ff6b70;font-size:16px">🐞 Bug — please report it</b><br>This game played back differently from the real game. It is rare: the numbers below are from the game played back, not the real one, and can differ a lot.<br>Please attach <b>the replay file (.StormReplay) and this .hsd file</b> to a <a href="${I}" target="_blank" rel="noopener">bug report (GitHub Issues)</a> so the cause can be found.`)}else r.textContent=tr("오차율 = 영웅마다 영웅 피해·받은 피해를 리플레이에 저장된 점수와 비교한 차이의 평균(0% = 똑같음). 통계에는 오차가 있을 수 있습니다: 기술 이름 일부는 빗나갈 수 있고, [보정 켬]의 나눔은 추정치입니다.","Error rate = how far each hero's hero damage and damage taken are, on average, from the scores saved in the replay (0% = identical). The stats can be off a little: some skill names may be wrong and the [Adjust on] split is an estimate.");document.getElementById("checkbox").append(r);const b=document.createElement("button");b.id="relb";b.textContent=tr("오차율 자세히 ▸","Error rate details ▸");b.onclick=relShow;r.append(" ",b)}}
 // the empty page: how to open a file, where the program comes from (its release page, never a direct exe link), and
 // the other way to view (the downloaded page <-> the site)
 function emptyText(){const R="https://github.com/SIN0NIS/hots-scrap-replay-stats",S="https://hotscrap.com/donut/",
