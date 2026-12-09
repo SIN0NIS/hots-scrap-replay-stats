@@ -225,7 +225,9 @@ def skill_label(eff, face, N, talents):
         return "(알 수 없음)", False, None
     if eff.startswith("#"):          # past the end of the effect list: the battleground's own (Volskaya's Triglav)
         return OBJ, False, None
-    if face == "@AA" or (re.search(r"Weapon\w*Damage$", eff) or eff.startswith("RangedAttack")) and "Talent" not in eff:
+    # TracerHeroWeaponDamageHero = Tracer's basic attack on heroes; the button table ties it to her W (Melee), which
+    # put 61% of her damage under Melee (2026-12-09)
+    if face == "@AA" or (re.search(r"Weapon\w*Damage(Hero)?$", eff) or eff.startswith("RangedAttack")) and "Talent" not in eff:
         return AA_BASE, False, "@AA"
     if face:
         name = N["strings"].get(f"Button/Name/{face}")
@@ -369,7 +371,7 @@ def build(sync, meta_path):
     trk = RA.from_tracker(meta["replay"])
     score = trk["scores"]
     levels = {t: sorted((loop, lv) for lv, loop in d.items()) for t, d in trk["team_level"].items()}
-    weapon, tal_keys, tal_by_id = {}, {}, {}
+    weapon, tal_keys, tal_by_id, own_w = {}, {}, {}, {}
     for h in GD.herodata(build_no).values():
         for lv, lst in (h.get("talents") or {}).items():
             for t in lst if isinstance(lst, list) else []:
@@ -380,6 +382,10 @@ def build(sync, meta_path):
             weapon[h["unitId"]] = (w["damage"], w.get("damageScale") or 0)
         if h.get("unitId") in {v["hero"] for v in players.values()}:
             tal_keys[h["unitId"]] = hero_keys(h)
+            hn = h["unitId"][4:]
+            own_w[h["unitId"]] = ({re.sub(r"^(Hero)?(%s)?(Hero)?|Weapon$" % hn, "", w.get("nameId") or "")
+                                   for w in h.get("weapons") or []} - {""},
+                                  [x[4:] for x in h.get("heroUnits") or {}], h.get("hyperlinkId") or hn)
 
     def level(team, loop):
         lv = 1
@@ -410,6 +416,52 @@ def build(sync, meta_path):
 
     ucode = {}
 
+    SUMMON_HIT = re.compile(r"(Weapon\w*|Attack)Damage\d?$")
+    SUMMON_HINT = {"AnubarakCarrionBeetle": "ScarabHostTrait", "AnubarakPassiveCarrionBeetle": "ScarabHostTrait"}
+
+    def summon_label(eff, u):
+        """a summon's (or a form's) attack the effect list calls a weapon (AbathurLocustWeaponDamage,
+        JainaWaterElementalWeaponDamage, TychusOdinWeaponDamage, LaserDrillWeaponDamage, ZagaraRoachAttackDamage):
+        the ability or talent that makes it, not "basic attack" (2026-12-09: Abathur's locusts were 100% basic
+        attack). Only for effects that would be basic attack or a raw id; the hero's own weapons and its other hero
+        units (Lost Vikings, D.Va's pilot) stay basic attack. Named by: the words of the effect id in the hero's
+        ability/talent ids (abilities first, Summon/Spawn first), else the button most effects of that summon
+        belong to, else SUMMON_HINT. None when nothing fits."""
+        if not SUMMON_HIT.search(eff):
+            return None
+        hn = u[4:]
+        weps, units, folder = own_w.get(u, (set(), [], hn))
+        base = SUMMON_HIT.sub("", eff)
+        rest = base[len(hn):] if base.startswith(hn) else base
+        if not base.startswith(hn) and ((getattr(name_of, "owner", None) or {}).get(eff) or "").lower() not in (hn.lower(), folder.lower()):
+            return None                                   # not this hero's effect
+        if re.match(r"(Hero)?(%s)?(Hero)?Weapon" % hn, eff) or eff.startswith("RangedAttack") or not rest or \
+                any(eff.startswith(x) for x in units) or any(w.startswith(rest) or rest.startswith(w) for w in weps):
+            return None                                   # the hero's own attack
+        keys = tal_keys.get(u) or []
+        nm = lambda b: N["strings"].get(f"Button/Name/{b}")
+        words = re.findall(r"[A-Z][a-z0-9]*", rest)
+        for n in range(len(words), 0, -1):
+            tok = "".join(words[:n])
+            if len(tok) < 4:
+                continue
+            if nm(hn + tok):                              # a button of that very name (ChromieSandEcho = 모래 환영)
+                return nm(hn + tok), hn + tok in talents, hn + tok
+            cand = [c for c in keys if tok in c[0] and nm(c[1])]
+            if cand:
+                k, bt, tl = min(cand, key=lambda c: (c[2], not c[0].startswith(("Summon", "Spawn")), len(c[0])))
+                return nm(bt), tl, bt
+        got = collections.Counter(f for e2, f in faces.items() if e2.startswith(base) and e2 != eff and f != "@AA" and nm(f))
+        if got:
+            f = got.most_common(1)[0][0]
+            return nm(f), f in talents, f
+        for pre, key in SUMMON_HINT.items():
+            if eff.startswith(pre):
+                c = next((c for c in keys if c[0] == key), None)
+                if c and nm(c[1]):
+                    return nm(c[1]), c[2], c[1]
+        return None
+
     def skill(num, p, kind):
         if (num, p, kind) not in cache:
             ucode[num, p, kind] = None if num in name_of.exact else "nm"
@@ -426,19 +478,11 @@ def build(sync, meta_path):
                 lab = (N["strings"].get(f"Button/Name/{own[0]}") or eff, own[1], own[0])   # a summon's attack
                 cache[num, p, kind] = (lab, eff)
                 return cache[num, p, kind]
-            if not own and eff and u and re.search(r"Weapon\w*Damage$", eff) and eff.startswith(u[4:])                     and not re.match(u[4:] + r"(Hero|Weapon)", eff):
-                # a summon's basic attack named after the hero (AbathurLocustWeaponDamage, JainaWaterElementalWeapon…,
-                # KerriganUltraliskWeapon…): the ability that makes it, not "basic attack" (2026-12-09: Abathur's
-                # locusts showed as 100% basic attack)
-                words = re.findall(r"[A-Z][a-z0-9]*", re.sub(r"Weapon\w*Damage$", "", eff[len(u[4:]):]))
-                for n in range(len(words), 0, -1):
-                    tok = "".join(words[:n])
-                    cand = [(k, bt) for k, bt, tl in tal_keys.get(u) or [] if not tl and tok in k]
-                    if cand:
-                        k, bt = min(cand, key=lambda c: (not c[0].startswith(("Summon", "Spawn")), len(c[0])))
-                        lab = (N["strings"].get(f"Button/Name/{bt}") or tok, False, bt)
-                        cache[num, p, kind] = (lab, eff)
-                        return cache[num, p, kind]
+            if not own and eff and u and (faces.get(eff) in (None, "@AA")):
+                lab = summon_label(eff, u)
+                if lab:
+                    cache[num, p, kind] = (lab, eff)
+                    return cache[num, p, kind]
             face = own[0] if own else faces.get(eff)
             guess = None if face else face_by_name(eff)
             lab = skill_label(eff, face or guess, N, talents)
