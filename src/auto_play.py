@@ -214,6 +214,28 @@ def preflight(say, L):
     return True
 
 
+def clean_game_temp():
+    """the game's own playback files in %TEMP%/Heroes of the Storm (TempKeyFrameP1 = a ~15 MB snapshot every 10 s,
+    1.5 GB for a 12 min game): the game clears them when it quits by itself, not after taskkill -> bytes removed.
+    Only with the game closed: it writes there while playing"""
+    if game_running():
+        return 0
+    n = 0
+    base = pathlib.Path(os.environ.get("TEMP", "")) / "Heroes of the Storm"
+    if not os.environ.get("TEMP") or not base.is_dir():
+        return 0
+    for d in list(base.glob("TempKeyFrame*")) + list(base.glob("TempReadReplay*")):
+        for q in d.glob("*") if d.is_dir() else []:
+            try:
+                if q.is_file():
+                    s = q.stat().st_size
+                    q.unlink()
+                    n += s
+            except OSError:
+                pass
+    return n
+
+
 def clean_maps():
     """Maps\\Heroes\\SinonisReplayMaps 의 맵 사본 (게임이 꺼진 뒤라야 지워짐)"""
     try:
@@ -251,9 +273,10 @@ def game_secs(f):
 OVERHEAD, PLAY_SPEED = 95, 8
 
 
-def run(files, A, say, stop, on_progress=None, prog=None):
+def run(files, A, say, stop, on_progress=None, prog=None, force=False, single=False):
     """files: replay paths; A: the donut_app module; say(text); stop: threading.Event; prog: a dict the window reads
-    (total / todo / lens / i / cur / phase / loop / end / t0 / item_t0 / results / durs / done) -> [(name, state, note)]"""
+    (total / todo / lens / i / cur / phase / loop / end / t0 / item_t0 / results / durs / done) -> [(name, state, note)]
+    force: also replays that already have a matching result; single: one replay from [통계 만들기] (no summary here)"""
     L = A.L
     prog = {} if prog is None else prog
     log_file = A.OUT_DIR / "연속재생.log"
@@ -268,7 +291,7 @@ def run(files, A, say, stop, on_progress=None, prog=None):
             pass
 
     todo = [pathlib.Path(f) for f in files
-            if not ((r := A.OUT_DIR / f"{pathlib.Path(f).stem}.hsd").exists() and check_of(r)[0])]
+            if force or not ((r := A.OUT_DIR / f"{pathlib.Path(f).stem}.hsd").exists() and check_of(r)[0])]
     skipped = len(files) - len(todo)
     out = []
     prog.update(total=len(todo), todo=[str(f) for f in todo], skipped=skipped, i=0, cur=None, phase="", loop=0, end=0,
@@ -291,7 +314,7 @@ def run(files, A, say, stop, on_progress=None, prog=None):
                       "[Auto play…] again (finished replays are skipped)"))
                 kill_game()
                 break
-            head = L(f"[{i}/{len(todo)}] {f.stem}", f"[{i}/{len(todo)}] {f.stem}")
+            head = f.stem if single else f"[{i}/{len(todo)}] {f.stem}"
             prog.update(i=i, cur=str(f), item_t0=time.time(), phase=L("준비", "Preparing"), loop=0, end=0)
             try:
                 st, note = one(f, A, lambda t: say(head + "\n" + t), stop, on_progress, prog)
@@ -301,6 +324,7 @@ def run(files, A, say, stop, on_progress=None, prog=None):
                 st, note = "실패", f"{type(e).__name__}: {e}"
             A.made_clean()
             clean_maps()
+            clean_game_temp()
             log(st, f.name, note)
             out.append((f.name, st, note))
             prog["results"][str(f)] = (st, note)
@@ -310,6 +334,8 @@ def run(files, A, say, stop, on_progress=None, prog=None):
     finally:
         kernel32.SetThreadExecutionState(0x80000000)
         prog.update(done=True, cur=None, t_end=time.time())
+    if single:
+        return out
     ok = sum(1 for _, s, _ in out if s == "완료")
     say(L(f"연속 재생 끝: {len(out)}판 중 실제 경기와 같음 {ok}판", f"Auto play done: {ok} of {len(out)} played as the real game")
         + (L(f" (이미 결과가 있어 건너뜀 {skipped}판)", f" ({skipped} skipped: already done)") if skipped else "")

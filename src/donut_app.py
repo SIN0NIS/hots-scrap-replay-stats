@@ -828,12 +828,12 @@ class App:
         ttk.Button(head, text=L("다크/라이트", "Dark/Light"), command=self.change_theme).pack(side="right", anchor="n", padx=(0, 6))
         ttk.Label(head, style="Title.TLabel", text=L("리플레이 세부 통계", "Replay detailed stats")).pack(anchor="w")
         ttk.Label(head, wraplength=900, style="Muted.TLabel", justify="left", text=L(
-            "히오스를 켜고 로그인한 상태에서 리플레이를 고르고 [통계 만들기]를 누르세요. 게임에서 통계용 사본이 열리면 "
-            "배속(x8)을 올리고 끝까지 재생하면 됩니다. 끝나면 결과가 보기 화면(hotscrap.com, 안 되면 내부 화면)에 바로 열립니다. "
+            "리플레이를 고르고 [통계 만들기]를 누르세요. 게임을 켜서(배틀넷 앱에 로그인돼 있으면 바로 들어감) 통계용 사본을 "
+            "최고 배속으로 끝까지 재생하고 게임을 스스로 끕니다. 끝나면 결과가 보기 화면(hotscrap.com, 안 되면 내부 화면)에 바로 열립니다. "
             "원본은 건드리지 않습니다." + chr(10) +
             "[간이 통계]는 게임 없이 리플레이 파일만 읽어 몇 초 만에 점수·레벨·특성·킬/죽음을 보여 줍니다(기술별 나눔 없음).",
-            "With Heroes of the Storm running and logged in, pick a replay and press [Make stats]. When the game opens the "
-            "stats copy, speed it up (x8) and play it to the end; the result opens in the viewer (hotscrap.com, else the "
+            "Pick a replay and press [Make stats]. It starts the game (signed in at once if the Battle.net app is), plays the "
+            "stats copy to the end at top speed and closes the game by itself; the result opens in the viewer (hotscrap.com, else the "
             "built-in one). The original replay is "
             "not touched." + chr(10) +
             "[Quick stats] reads the replay file alone, without the game, in seconds: scores, levels, talents, kills / deaths "
@@ -1631,8 +1631,10 @@ class App:
             self.root.title(title())
         else:
             left = self.auto_left(pr)
-            self.root.title(f"{title()}  —  " + L(f"연속 재생 {max(i, 1)}/{n} · 남은 약 {mins(left)}",
-                                                    f"Auto play {max(i, 1)}/{n} · about {mins(left, True)} left"))
+            self.root.title(f"{title()}  —  " + (L(f"통계 만들기 · 남은 약 {mins(left)}", f"Making stats · about {mins(left, True)} left")
+                                                   if pr.get("single") else
+                                                   L(f"연속 재생 {max(i, 1)}/{n} · 남은 약 {mins(left)}",
+                                                     f"Auto play {max(i, 1)}/{n} · about {mins(left, True)} left")))
         w = getattr(self, "auto_win", None)
         if w is None or not w.winfo_exists():
             return
@@ -1717,9 +1719,57 @@ class App:
         f = self.selected()
         if not f or self.job or str(self.go.cget("state")) == "disabled":
             return
+        self.solo_go(f)
+
+    def solo_go(self, f):
+        """one replay the same way as auto play: Battle.net start (signed in) or the game's login screen, the game window
+        to the front, speed-up key, the end found by itself, the game closed and the temp files tidied (auto_play.py)"""
+        if self.job or getattr(self, "auto_stop", None):
+            return
+        import auto_play
+        self.auto_stop = threading.Event()
+        self.auto_prog = {"total": 1, "todo": [str(f)], "lens": {str(f): self.auto_secs(f)}, "single": True,
+                          "i": 0, "cur": None, "phase": L("시작하는 중", "Starting"), "loop": 0, "end": 0, "t0": time.time(),
+                          "item_t0": None, "results": {}, "durs": [], "done": False, "skipped": 0}
         self.busy(True)
         self.bar.configure(value=0)
-        threading.Thread(target=self.prepare, args=(f, "full"), daemon=True).start()
+        self.say(L("통계 만들기: 게임을 켜고(배틀넷 로그인 상태면 바로 들어감) 리플레이를 열어 최고 배속으로 끝까지 재생한 뒤 "
+                   "게임을 스스로 끕니다. 도는 동안에는 컴퓨터를 쓰지 마세요 — 멈추려면 [그만두기]",
+                   "Make stats: starts the game (signed in at once if the Battle.net app is), opens the replay, plays it to the "
+                   "end at top speed and closes the game by itself. Don't use the computer meanwhile — [Stop] ends it"))
+        self.auto_tick()
+
+        def go():
+            out = []
+            try:
+                out = auto_play.run([f], sys.modules[__name__], self.say, self.auto_stop, self.progress, self.auto_prog,
+                                    force=True, single=True)
+            except Exception:
+                traceback.print_exc()
+                self.say(L("실패: ", "Failed: ") + traceback.format_exc(limit=2).splitlines()[-1])
+            self.auto_stop = None
+            self.root.after(0, self.busy, False)
+            self.auto_prog["done"] = True
+            self.root.after(0, self.refresh)
+            st, note = (out[0][1], out[0][2]) if out else ("", "")
+            r = OUT_DIR / f"{pathlib.Path(f).stem}.hsd"
+            if st in ("완료", "다르게 재생됨") and r.exists():
+                self.say(L(f"완료: {r.name} ({r.stat().st_size // 1024} KB) — 게임은 껐습니다. 보기 화면에 열었습니다 "
+                           f"(오른쪽 결과 목록에서 언제든 다시 열기)",
+                           f"Done: {r.name} ({r.stat().st_size // 1024} KB) — the game is closed. It is open in the viewer "
+                           f"(open it again any time from the results list on the right)")
+                         + ("" if st == "완료" else chr(10) + L("⚠ 판정: 실제 경기와 다르게 재생됨", "⚠ Check: played differently from the real game")))
+                self.root.after(0, self.reveal, r)
+            elif st == "그만둠":
+                self.say(L("그만뒀습니다 (게임은 껐고 임시 파일은 지웠습니다)", "Stopped (the game is closed and the temp files are gone)"))
+            elif st == "건너뜀" and "brawl" in note.lower():
+                self.say(L("난투 리플레이는 지원하지 않습니다 ([간이 통계]는 됩니다)", "Brawl replays are not supported ([Quick stats] works)"))
+            elif st == "자료없음":
+                self.say(L("이 리플레이의 패치용 게임 자료가 아직 올라오지 않았습니다. 올라오면 다시 누르면 받아 옵니다 ([간이 통계]는 지금도 됩니다)",
+                           "The game data for this replay's patch is not out yet. Once it is, press again ([Quick stats] works now)"))
+            elif st:
+                self.say(L("통계 만들기 실패: ", "Make stats failed: ") + note)
+        threading.Thread(target=go, daemon=True).start()
 
     def quick(self):
         """stats from the replay file alone: a few seconds, no game needed"""
@@ -2003,6 +2053,11 @@ def leftovers_clean():
                     n += 1
                 except OSError:
                     pass
+    except Exception:
+        pass
+    try:          # the game's own playback snapshots a force-closed game left (GBs)
+        import auto_play
+        n += bool(auto_play.clean_game_temp())
     except Exception:
         pass
     return n
