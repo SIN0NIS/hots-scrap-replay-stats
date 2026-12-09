@@ -559,12 +559,13 @@ class App:
 
     def index_progress(self, n, total):
         self.filter_choices()
+        busy = self.job or getattr(self, "auto_stop", None)
         if n == total:
             self.fill()
-            if not self.job:
+            if not busy:
                 self.status.set(L(f"리플레이 {total}개 정보를 읽었습니다 (맵·영웅 거르기 준비됨)",
                                   f"Read {total} replays (map / hero filters ready)"))
-        elif not self.job:
+        elif not busy:
             self.status.set(L(f"리플레이 정보 읽는 중… {n}/{total}", f"Reading replays… {n}/{total}"))
 
     # --- the filters above the replay list: a search box, map, my hero, period
@@ -1719,7 +1720,32 @@ class App:
         f = self.selected()
         if not f or self.job or str(self.go.cget("state")) == "disabled":
             return
+        if self.too_old(f):
+            return
         self.solo_go(f)
+
+    def too_old(self, f):
+        """a replay from an older patch than this program's data: the game plays only replays of its own patch, so no
+        playback is possible -> say so in a box (a status line was overwritten by the replay reading: 2026-12-09) and
+        offer quick stats. True = stop here"""
+        try:
+            build = build_of(f)
+        except Exception:
+            return False
+        bs = GD.builds() if GD.mode() == "pack" else []
+        if not bs or build >= max(bs) or GD.has(build):
+            return False            # this patch, or a newer one (its data is downloaded on the way)
+        ver = (self.idx.get(str(f)) or {}).get("ver") or str(build)
+        msg = L(f"이 리플레이는 옛 패치({ver}, 빌드 {build})입니다.\n\n히오스는 지금 패치의 리플레이만 재생할 수 있어서 "
+                f"[통계 만들기](게임에서 재생)로는 만들 수 없습니다. [간이 통계]로는 점수·레벨·특성·킬/죽음을 볼 수 있습니다.\n\n"
+                f"간이 통계로 만들까요?",
+                f"This replay is from an older patch ({ver}, build {build}).\n\nThe game plays only replays of its current patch, "
+                f"so [Make stats] (playback) cannot do it. [Quick stats] shows scores, levels, talents and kills / deaths.\n\n"
+                f"Make quick stats instead?")
+        self.status.set(L(f"옛 패치({ver}) 리플레이 — 재생 통계는 안 되고 간이 통계만 됩니다", f"Older patch ({ver}): quick stats only"))
+        if messagebox.askyesno(L("옛 패치 리플레이", "Older patch replay"), msg, parent=self.root):
+            self.quick()
+        return True
 
     def solo_go(self, f):
         """one replay the same way as auto play: Battle.net start (signed in) or the game's login screen, the game window

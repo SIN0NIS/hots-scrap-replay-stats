@@ -559,6 +559,10 @@ def build(sync, meta_path):
             heals[s].append((lab, eff, t, v, r["loop"], comp.get(id(r))))
 
     pics, SK, SKI, WHO, WHOI = {}, [], {}, [], {}
+    RAW_SK = {"VehicleDragonKnightBullRushDamage": ("용기사 · 맹렬한 돌진", "Dragon Knight · Savage Charge", "abilitytalents/storm_ui_icon_dragonknight_savagecharge.png"),
+              "DragonFireBreathDamage": ("용기사 · 화염 숨결", "Dragon Knight · Flame Breath", "abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"),
+              "VehicleDragonDragonFireBreathNapalmDamage": ("용기사 · 화염 숨결 (불길)", "Dragon Knight · Flame Breath (burn)", "abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"),
+              "VehicleDragonKnightAttackDamage": ("용기사 · 평타", "Dragon Knight · Basic attack", "abilitytalents/storm_ui_icon_talent_autoattack_base.png")}
 
     def pic(rel):
         """icon file (relative to the image library); the page embeds it, the .hsd viewer loads it"""
@@ -569,7 +573,9 @@ def build(sync, meta_path):
     def sk(lab):
         if lab not in SKI:
             SKI[lab] = len(SK)
-            SK.append({"n": lab[0], "e": skill_en(lab), "t": lab[1], "o": lab[0] == OBJ, "u": uncertain(lab), "i": pic(GD.button_icon(build_no, lab[2])) if lab[2] else None,
+            raw = RAW_SK.get(lab[0])        # effects the game files give no name (Dragon Knight): a name and an icon by hand
+            SK.append({"n": raw[0] if raw else lab[0], "e": raw[1] if raw else skill_en(lab), "t": lab[1], "o": lab[0] == OBJ, "u": uncertain(lab),
+                       "i": pic(raw[2]) if raw else pic(GD.button_icon(build_no, lab[2])) if lab[2] else None,
                        "id": ", ".join(sorted(map(str, ids.get(lab, ())))) or lab[0]})
         return SKI[lab]
 
@@ -1243,6 +1249,9 @@ body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b2
 .cvi.est img,.cvi.est i{filter:grayscale(1);opacity:.55}.cvi.none img,.cvi.none i{filter:grayscale(1);opacity:.35}.cvi.na img,.cvi.na i{filter:grayscale(1);opacity:.18}
 .cvi b{position:absolute;inset:0;color:#ff4d5e;font-size:24px;line-height:26px;text-align:center;font-weight:700;text-shadow:0 0 3px #000}
 #relb{font-size:12px;padding:2px 8px;margin-left:4px;cursor:pointer}
+@media (max-width:760px){#stairbox td.tc.sv b{white-space:nowrap;font-size:12px}#scrap-back{width:38px!important;height:38px!important;min-width:0!important;padding:0!important;font-size:17px!important;opacity:.6;transition:opacity .2s}body.scrolling #scrap-back{opacity:0!important;pointer-events:none}}
+.rlw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}.rlw .rlt td.cvh{position:sticky;left:0;background:var(--surface-2);z-index:1}
+@media (max-width:760px){#cov{padding:8px}.cvbox{padding:10px}.rlt{font-size:12px}.rlt th,.rlt td{padding:3px 5px}}
 .rlt{border-collapse:collapse;font-size:13px;margin:6px 0 14px}.rlt th{font-weight:400;color:var(--text-secondary);font-size:12px;padding:3px 8px;text-align:right;white-space:nowrap}
 .rlt td{padding:3px 8px;text-align:right;white-space:nowrap;border-top:1px solid var(--w07)}.rlt td.cvh{text-align:left}.rlt tr.t0 td.cvh{border-left:4px solid var(--blueline)}.rlt tr.t1 td.cvh{border-left:4px solid var(--redline)}
 .rlt tr.tot td{font-weight:600;border-top:2px solid var(--grid)}.rlt .sub{color:var(--text-secondary);font-size:11px}
@@ -1342,7 +1351,7 @@ body.bm-fold #board,body.bm-fold #tstat{display:none!important}
 .bkh{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--text-secondary);margin:-2px 0 8px}.bkh .fact{opacity:.85}
 .bkt{font-size:11px;color:var(--text-secondary)}
 .bar .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary)}
-.ic{width:26px;height:26px;border-radius:4px;vertical-align:middle;margin-right:6px;flex:none;object-fit:cover}
+.ic{width:26px;height:26px;border-radius:4px;vertical-align:middle;margin-right:6px;flex:none;object-fit:cover}.ic.noic{display:inline-block;background:var(--w07);box-sizing:border-box;border:1px dashed var(--grid)}
 button .ic{width:24px;height:24px;margin:-3px 6px -3px -4px}
 .check{font-size:13px;margin:-4px 0 12px;padding:6px 10px;border-radius:6px;background:var(--surface-2);display:inline-block}
 .check b{margin-right:6px}
@@ -1410,7 +1419,7 @@ h1{font-size:16px}.check{display:block}
 .pane .legend,.pane.side .detail,.cside .legend{flex:none;overflow:visible}
 .pane{margin-bottom:14px}
 .detail{min-width:0}
-.bar{grid-template-columns:minmax(0,130px) 1fr 76px}
+.bar{grid-template-columns:minmax(0,1.25fr) minmax(50px,1fr) auto;gap:6px}.bar .lab{white-space:normal;line-height:1.2;word-break:keep-all;overflow-wrap:anywhere;font-size:12.5px}
 .mnote{white-space:normal}
 .phead{flex-wrap:wrap;font-size:14px}.phead b{white-space:nowrap}
 #cmp{display:block}.cgrid{display:block;overflow:visible!important}.cside{margin-bottom:16px}
@@ -1448,7 +1457,7 @@ body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6
 @media (orientation:landscape){.board.mob th{font-size:11px}.board.mob td{font-size:13px}.mh div{width:120px}}
 .pane,.cside{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:start}
 .pane>h2,.cside>h2,.cside>h3{grid-column:1/-1}.pane>.legend,.pane>.detail,.cside>.legend{grid-column:2;margin-top:0}
-@media (orientation:portrait){.pane,.cside{column-gap:8px}#panel .legend{font-size:12px}#panel .phead{padding:6px 10px}#panel h2{margin:4px 0 2px}#panel .legend div{gap:4px;padding:2px}#panel .legend .nm{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#panel .legend .v{font-size:11px}#board,#tstat{scroll-margin-top:12px}}
+@media (orientation:portrait){.pane>.donut,.pane>.legend,.pane>.detail,.cside>.donut,.cside>.legend,.cside>.d2,.cside>.l2{grid-column:1/-1}.pane>.donut,.cside>.donut,.cside>.d2{justify-self:center;margin-bottom:6px}.pane,.cside{column-gap:8px}#panel .legend{font-size:12px}#panel .phead{padding:6px 10px}#panel h2{margin:4px 0 2px}#panel .legend div{gap:4px;padding:2px}#panel .legend .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;flex:1;min-width:0;overflow:hidden;white-space:normal;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}#panel .legend .v{font-size:11px}#board,#tstat{scroll-margin-top:12px}}
 .board.tal{width:100%}.board.tal td.tc small{display:none}.board.tal th.tc,.board.tal td.tc{width:auto;padding:3px 1px;font-size:10px;white-space:normal}
 .board.tal img.tal{width:30px;height:30px;margin:0 auto}.board.tal td.who{max-width:64px}
 #panel{z-index:100000;padding:0 12px 30px;width:auto;box-shadow:none}
@@ -1568,7 +1577,8 @@ let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",l
 // more donuts: other heroes shown under the first one, each with its own clicked slices ({h,a,b}); same stat / range
 const inMore=i=>cur.more.some(s=>s.h===i),addMore=ids=>{ids.forEach(i=>{if(i!==cur.h&&!inMore(i))cur.more.push({h:i,a:null,b:null})})};
 const fmt=n=>n.toLocaleString("ko-KR");
-const img=k=>k&&D.icons[k]?`<img class="ic" src="${D.icons[k]}" alt="">`:"";
+const img=k=>k&&D.icons[k]?`<img class="ic" src="${D.icons[k]}" alt="">`:"",
+ imgP=(k,any)=>k&&D.icons[k]?img(k):any?'<span class="ic noic"></span>':"",anyIc=(dim,it)=>it.some(x=>{const k=icon(dim,x.k);return k&&D.icons[k]});
 const tip=document.getElementById("tip");
 function showTip(e,t){const z=zf();tip.style.display="block";tip.innerHTML=t;const w=tip.offsetWidth,h=tip.offsetHeight,W=innerWidth/z,H=innerHeight/z;
  let x=e.clientX/z+12,y=e.clientY/z+12;if(x+w>W-4)x=Math.max(4,e.clientX/z-w-12);if(y+h>H-4)y=Math.max(4,e.clientY/z-h-12);tip.style.left=x+"px";tip.style.top=y+"px"}
@@ -1700,18 +1710,18 @@ function relShow(){const el=document.getElementById("cov");el.style.display="blo
  const pc=x=>x==null?"—":Math.round(100*x)+"%",cls=x=>x==null?"":x>=0.95?"rg":x>=0.85?"ry":"rr",sc=(o,s)=>s?Math.max(0,1-Math.abs(o/s-1)):null;
  const cell=x=>`<td class="${cls(x)}">${pc(x)}</td>`,ecell=x=>`<td class="${cls(x)}">${x==null?"—":Math.round(100*(1-x))+"%"}</td>`;
  let hero="";
- if(det.h){let all=[];hero=`<table class="rlt"><tr><th></th><th>${tr("영웅 피해 기록","Hero dmg records")}</th><th>${tr("점수","score")}</th><th>${tr("오차","error")}</th><th>${tr("받은 피해 기록","Taken records")}</th><th>${tr("점수","score")}</th><th>${tr("오차","error")}</th><th>${tr("영웅 오차율","Hero error rate")}</th>${det.kn?`<th>${tr("10초 검산: 10% 안","10 s check: within 10%")}</th><th>${tr("평균 차이","mean gap")}</th>`:""}</tr>`+
+ if(det.h){let all=[];hero=`<div class="rlw"><table class="rlt"><tr><th></th><th>${tr("영웅 피해 기록","Hero dmg records")}</th><th>${tr("점수","score")}</th><th>${tr("오차","error")}</th><th>${tr("받은 피해 기록","Taken records")}</th><th>${tr("점수","score")}</th><th>${tr("오차","error")}</th><th>${tr("영웅 오차율","Hero error rate")}</th>${det.kn?`<th>${tr("10초 검산: 10% 안","10 s check: within 10%")}</th><th>${tr("평균 차이","mean gap")}</th>`:""}</tr>`+
   D.heroes.map(h=>{const v=H[h.p];if(!v)return "";const a=sc(v[0],v[1]),b=sc(v[2],v[3]),k=K[h.p];[a,b].forEach(x=>{if(x!=null)all.push(x)});const hr=[a,b].filter(x=>x!=null);
    return `<tr class="t${h.team}"><td class="cvh">${hn(h)}</td><td>${f(v[0])}</td><td>${f(v[1])}</td>${ecell(a)}<td>${f(v[2])}</td><td>${f(v[3])}</td>${ecell(b)}${ecell(hr.length?hr.reduce((s,x)=>s+x,0)/hr.length:null)}`+
     (det.kn?(k?`${cell(k[0]/k[1])}<td>${(100*k[2]/k[1]).toFixed(1)}%</td>`:`<td>—</td><td>—</td>`):"")+"</tr>"}).join("")+
-  `<tr class="tot"><td class="cvh">${tr("전체 (오차율)","All (error rate)")}</td><td colspan="6"></td>${ecell(all.length?all.reduce((s,x)=>s+x,0)/all.length:null)}${det.kn?"<td colspan=2></td>":""}</tr></table>`}
+  `<tr class="tot"><td class="cvh">${tr("전체 (오차율)","All (error rate)")}</td><td colspan="6"></td>${ecell(all.length?all.reduce((s,x)=>s+x,0)/all.length:null)}${det.kn?"<td colspan=2></td>":""}</tr></table></div>`}
  else hero=`<p class="rlx">${tr("이 결과 파일은 영웅별 값이 들어가기 전 판입니다 — 같은 경기를 다시 만들면 보입니다.","This result file is from before per-hero values were kept — make it again to see them.")}</p>`;
  // per measure: how much of each score the records caught (the rest is the "(no record)" slice / the adjust estimate)
  const MS=MET.filter(m=>["hero","siege","merc","healed","self"].includes(m[0])),nr=r=>D.sk[r[0]]&&/^\((기록 없음|점수 합계)\)/.test(D.sk[r[0]].n);
  const cap=(h,k)=>{const m=h.m[k];if(!m||!m.raw)return null;const T=m.raw.reduce((s,r)=>s+r[2],0);if(!(T>0))return null;return Math.min(1,m.raw.filter(r=>!nr(r)).reduce((s,r)=>s+r[2],0)/T)};
  const tot=MS.map(()=>[0,0]);
- const meas=`<table class="rlt"><tr><th></th>${MS.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}</tr>`+D.heroes.map(h=>`<tr class="t${h.team}"><td class="cvh">${hn(h)}</td>`+MS.map((m,i)=>{const x=cap(h,m[0]),mm=h.m[m[0]];if(x!=null){const T=mm.raw.reduce((s,r)=>s+r[2],0);tot[i][0]+=x*T;tot[i][1]+=T}return cell(x)}).join("")+"</tr>").join("")+
-  `<tr class="tot"><td class="cvh">${tr("전체","All")}</td>${tot.map(([a,b])=>cell(b>0?a/b:null)).join("")}</tr></table>`;
+ const meas=`<div class="rlw"><table class="rlt"><tr><th></th>${MS.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}</tr>`+D.heroes.map(h=>`<tr class="t${h.team}"><td class="cvh">${hn(h)}</td>`+MS.map((m,i)=>{const x=cap(h,m[0]),mm=h.m[m[0]];if(x!=null){const T=mm.raw.reduce((s,r)=>s+r[2],0);tot[i][0]+=x*T;tot[i][1]+=T}return cell(x)}).join("")+"</tr>").join("")+
+  `<tr class="tot"><td class="cvh">${tr("전체","All")}</td>${tot.map(([a,b])=>cell(b>0?a/b:null)).join("")}</tr></table></div>`;
  el.innerHTML=`<div class="cvbox"><div class="cvtop"><b>${tr("오차율 — 어떻게 매기나","Error rate — how it is scored")}</b><button id="covx">${tr("닫기 ✕","Close ✕")}</button></div>
  <div class="check ${c[0]===true?"ok":c[0]===false?"bad":"unk"}" style="cursor:default"><b>${c[0]===true?"✔":c[0]===false?"⚠":"?"}</b>${(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/^신뢰도 (\d+)%/,(m,n)=>"오차율 "+(100-n)+"%").replace(/^Reliability (\d+)%/,(m,n)=>"Error rate "+(100-n)+"%").replace(/</g,"&lt;")}</div>
  <ul class="rlx">${[
@@ -1868,11 +1878,13 @@ ${mmss(t1)} ${d.z?tr(...d.z):tr("끝","ended")} · ${tr(dur(t1-t)+" 동안","las
   g+=`<g class="ev"><title>${tt}</title><rect x="${a}" y="${y-3.5}" width="${Math.max(2,b-a)}" height="7" rx="3.5" fill="${c}" opacity=".55"/><rect x="${a}" y="${y-1}" width="${Math.max(2,b-a)}" height="2" fill="${G}" opacity=".85"/><rect x="${b-1.5}" y="${y-6}" width="3" height="12" rx="1" fill="${G}" stroke="${DK}" stroke-width=".8"/>${lb?`<text class="evl" x="${a+11}" y="${y+3.5}">${lb}</text>`:""}${badge("o",a,y,c,true)}</g>`});
  // kills: the victim's portrait in colour, ringed in the killing team's colour, a small red ✕ at its corner;
  // heroes dying within 8 s side by side
- ks.forEach((K,team)=>{K.sort((a,b)=>a.t-b.t);let c=null;const cl=[];K.forEach(x=>{if(c&&x.t-c[0].t<=8)c.push(x);else cl.push(c=[x])});
-  cl.forEach(c=>{const x=X(c[0].t),y=KY[team],n=c.length,ring=css(tc[team]),tt=`${mmss(c[0].t)} ${TN(team)} ${tr("킬","kill")}${n>1?" "+n:""} — ${tr("죽은 영웅","died")}: `+c.map(z=>`${hn(z.h)} (${TS(z.h.team)})`).join(", ");
+ ks.forEach((K,team)=>{K.sort((a,b)=>a.t-b.t);let c=null;const cl=[],endx=c=>X(c[0].t)+(Math.min(c.length,3)-1)*13;
+  K.forEach(x=>{if(c&&(x.t-c[0].t<=8||X(x.t)-endx(c)<18))c.push(x);else cl.push(c=[x])});   // + badges that would overlap (phone: 2026-12-09)
+  cl.forEach(c=>{const x=X(c[0].t),y=KY[team],n=c.length,ring=css(tc[team]),long=c[n-1].t-c[0].t>8,tt=`${mmss(c[0].t)}${long?"~"+mmss(c[n-1].t):""} ${TN(team)} ${tr("킬","kill")}${n>1?" "+n:""} — ${tr("죽은 영웅","died")}: `+c.map(z=>`${hn(z.h)} (${TS(z.h.team)})${long?" "+mmss(z.t):""}`).join(", ");
    const one=(x,h)=>`<circle cx="${x}" cy="${y}" r="9" fill="${DK}" stroke="${ring}" stroke-width="2"/>`+(h.icon?`<image href="${D.icons[h.icon]}" x="${x-7.6}" y="${y-7.6}" width="15.2" height="15.2" clip-path="url(#evc)" preserveAspectRatio="xMidYMid slice" filter="url(#evdim)"/>`:"")+
     `<circle cx="${x+6.2}" cy="${y+6.2}" r="3.6" fill="#d63c46" stroke="${DK}" stroke-width="1"/><path d="M${x+4.8},${y+4.8}L${x+7.6},${y+7.6}M${x+7.6},${y+4.8}L${x+4.8},${y+7.6}" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`;
-   g+=`<g class="ev"><title>${tt}</title>`+c.map((z,i)=>[x+i*13,z.h]).reverse().map(([xx,hh])=>one(xx,hh)).join("")+`</g>`})});
+   const more=n>3?`<circle cx="${x+26}" cy="${y}" r="9" fill="${DK}" stroke="${ring}" stroke-width="2"/><text x="${x+26}" y="${y+3.6}" text-anchor="middle" font-size="10" font-weight="700" fill="${css("--text-primary")}">+${n-2}</text>`:"";
+   g+=`<g class="ev"><title>${tt}</title>`+more+(n>3?c.slice(0,2):c).map((z,i)=>[x+i*13,z.h]).reverse().map(([xx,hh])=>one(xx,hh)).join("")+`</g>`})});
  // single events: structures, camps and objectives in their own rows; neutral ones (spawns) as a faint gold dashed line
  EV.filter(e=>!e[5]).forEach(e=>{const [t,k,team,ko,en]=e,d=e[6]||{},x=X(t),nm=tr(ko,en);
   if(team<0){g+=`<g class="ev"><title>${mmss(t)} ${what(e,d)}${cnt(d)}</title><line x1="${x}" x2="${x}" y1="${OY[0]+8}" y2="${OY[1]-8}" stroke="${G}" stroke-dasharray="2 3" opacity=".3"/><line x1="${x}" x2="${x}" y1="${OY[0]-8}" y2="${OY[1]+8}" stroke="transparent" stroke-width="7"/>`+
@@ -2035,7 +2047,13 @@ function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
  // the top or bottom of the picture (2026-12-09: "돌격병·건물 22%" was cut at the bottom). A side with more labels than
  // fit drops the smallest slices' labels — the list under the donut still names every slice
  const mk=l=>{const side=l.right,g=svgEl("g",{class:"lab"});let x0=0;
-   const ic=icon(dim,l.x.k);
+   const ic=icon(dim,l.x.k),CMP=MOB()&&ic&&D.icons[ic];   // phone: icon + share only, the list below names it
+   if(CMP){const IS=24,nm=name(dim,l.x.k);g.appendChild(svgEl("image",{href:D.icons[ic],x:side?0:-IS,y:-IS/2-6,width:IS,height:IS}));   // the share under the icon: narrow enough for a phone
+    const t=svgEl("text",{x:side?IS/2:-IS/2,y:IS/2+7,"text-anchor":"middle",fill:css("--text-primary"),"font-size":11.5,"font-weight":700});t.textContent=(l.f*100).toFixed(0)+"%";g.appendChild(t);
+    const ti=svgEl("title",{});ti.textContent=nm+" "+(l.f*100).toFixed(1)+"%";g.appendChild(ti);svg.appendChild(g);
+    g.style.cursor="pointer";g.onclick=()=>onpick(l.x.k);let bb=null;try{bb=g.getBBox()}catch(e){}
+    if(bb&&bb.height>0){l.t=bb.y;l.b=bb.y+bb.height}else{l.t=-IS/2-6;l.b=IS/2+10}
+    if(bb&&bb.width>SIDE-17)l.drop=true;l.g=g;return l}
    if(ic&&D.icons[ic]){const IS=(TWO?26:22)*K;const im=svgEl("image",{href:D.icons[ic],x:side?0:-IS,y:-IS/2,width:IS,height:IS});g.appendChild(im);x0=IS+4*K}
    const nm=name(dim,l.x.k),t=svgEl("text",{x:side?x0:-x0,y:TWO?-2*K:4,"text-anchor":side?"start":"end",fill:css("--text-primary"),"font-size":12*NK});
    const cut=Math.max(5,Math.floor((SIDE-(TWO?30:66)*K)/(12*NK)));t.textContent=(nm.length>cut?nm.slice(0,cut-1)+"…":nm)+" ";const ts=svgEl("tspan",TWO?{x:side?x0:-x0,dy:15*K,fill:css("--text-primary"),"font-size":14*K,"font-weight":700}:{fill:css("--text-primary"),"font-weight":700});ts.textContent=(l.f*100).toFixed(0)+"%";t.appendChild(ts);
@@ -2052,24 +2070,25 @@ function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
    l.g=g;return l};
  [true,false].forEach(side=>{const L=labels.filter(l=>l.right===side).map(mk).filter(l=>{if(l.drop)l.g.remove();return !l.drop}).sort((p,q)=>p.y-q.y),top=-H/2+2,bot=H/2-2;
   for(;;){
-   for(let i=1;i<L.length;i++)L[i].y=Math.max(L[i].y,L[i-1].y+L[i-1].b+GAP-L[i].t);
-   const over=L.length?L[L.length-1].y+L[L.length-1].b-bot:0;if(over>0)L.forEach(l=>l.y-=over);
-   for(let i=L.length-2;i>=0;i--)L[i].y=Math.min(L[i].y,L[i+1].y+L[i+1].t-GAP-L[i].b);
-   const under=L.length?top-(L[0].y+L[0].t):0;if(under>0)L.forEach(l=>l.y+=under);   // nor above the top
+   const dn=()=>{for(let i=1;i<L.length;i++)L[i].y=Math.max(L[i].y,L[i-1].y+L[i-1].b+GAP-L[i].t)},
+    up=()=>{for(let i=L.length-2;i>=0;i--)L[i].y=Math.min(L[i].y,L[i+1].y+L[i+1].t-GAP-L[i].b)};
+   // push only as far as needed from the end that overflows (a whole-side shift dropped labels that fit: 2026-12-09)
+   dn();if(L.length&&L[L.length-1].y+L[L.length-1].b>bot){L[L.length-1].y=bot-L[L.length-1].b;up()}
+   if(L.length&&L[0].y+L[0].t<top){L[0].y=top-L[0].t;dn()}   // nor above the top
    if(!L.length||L[L.length-1].y+L[L.length-1].b<=bot+.5)break;
    const j=L.reduce((m,l,i)=>l.f<L[m].f?i:m,0);L[j].g.remove();L.splice(j,1);L.forEach(l=>l.y=l.y0)}   // too many: the smallest goes
   L.forEach(l=>{const sx=Math.sin(l.m)*(R-6),sy=-Math.cos(l.m)*(R-6),ex=(side?1:-1)*(R+10),tx=(side?1:-1)*(R+16);
    svg.insertBefore(svgEl("polyline",{points:`${sx},${sy} ${Math.sin(l.m)*(R+2)},${-Math.cos(l.m)*(R+2)} ${ex},${l.y}`,fill:"none",stroke:l.c,"stroke-width":1.5}),l.g);
    l.g.setAttribute("transform",`translate(${tx},${l.y})`)})});
- lg.innerHTML="";
+ lg.innerHTML="";const AI=anyIc(dim,items);
  items.forEach((x,i)=>{const d=document.createElement("div");if(sel===x.k)d.className="sel";d._k=x.k;
-  d.innerHTML=`<span class="sw${unc(dim,x.k)?" unc":""}" style="background-color:${color(dim,x.k,i)}"></span>${img(icon(dim,x.k))}<span class="nm">${name(dim,x.k)}${tag(dim,x.k)}</span><span class="v">${VM()==="pct"?ps(x.v,tot)+(rel()&&x.f!==undefined?" · "+OFW(pct(x.v,x.f)):""):av(x.v)+" · "+(rel()&&x.f!==undefined?OFW(pct(x.v,x.f)):ps(x.v,tot))}</span>`;
+  d.innerHTML=`<span class="sw${unc(dim,x.k)?" unc":""}" style="background-color:${color(dim,x.k,i)}"></span>${imgP(icon(dim,x.k),AI)}<span class="nm">${name(dim,x.k)}${tag(dim,x.k)}</span><span class="v">${VM()==="pct"?ps(x.v,tot)+(rel()&&x.f!==undefined?" · "+OFW(pct(x.v,x.f)):""):av(x.v)+" · "+(rel()&&x.f!==undefined?OFW(pct(x.v,x.f)):ps(x.v,tot))}</span>`;
   d.onclick=()=>onpick(x.k);d.onmouseenter=()=>lit(x.k);d.onmouseleave=()=>lit(null);lg.appendChild(d);rowsEl.push(d)});
  if(!items.length)lg.innerHTML="<div>"+(VM()==="n"?tr("횟수 없음 — 이 항목은 잡힌 기록 없이 점수로만 채워짐 (절대값·비율로 보세요)","No counts: this item is filled from the score only, no records caught (see Amount / Share)"):tr("기록 없음","No records"))+"</div>";
 }
 function bars(title,items,dim,det){
- det=det||document.getElementById("detail");const mx=items.length?items[0].v:1,st=items.reduce((s,x)=>s+x.v,0);
- det.innerHTML=`<h2>${title}</h2>`+bkHead(items)+items.map((x,i)=>`<div class="bar"><span class="lab" title="${dim===0?D.sk[x.k].id:""}">${img(icon(dim,x.k))}${name(dim,x.k)}${tag(dim,x.k)}</span>
+ det=det||document.getElementById("detail");const AI=anyIc(dim,items),mx=items.length?items[0].v:1,st=items.reduce((s,x)=>s+x.v,0);
+ det.innerHTML=`<h2>${title}</h2>`+bkHead(items)+items.map((x,i)=>`<div class="bar"><span class="lab" title="${dim===0?D.sk[x.k].id:""}">${imgP(icon(dim,x.k),AI)}${name(dim,x.k)}${tag(dim,x.k)}</span>
   <div class="tr"><div class="f${unc(dim,x.k)?" unc":""}" style="width:${x.v/mx*100}%;background-color:${color(dim,x.k,i)}"></div><div style="width:${x.v/mx*100}%">${bkStrip(x.j)}</div></div><span class="n">${VM()==="pct"?ps(x.v,st):av(x.v)}${rel()&&x.f!==undefined?" · "+pct(x.v,x.f):""}</span></div>`).join("")||"<div>"+tr("기록 없음","No records")+"</div>";
  det.querySelectorAll(".bar").forEach((b,i)=>{const x=items[i];b.onmousemove=e=>showTip(e,`<b>${name(dim,x.k)}</b>${dim===0?"<br>"+D.sk[x.k].id:""}<br>${tipv(x.v,st)}${VM()==="n"?"":bkTip(x.j,x.v)}`);b.onmouseleave=hideTip});
 }
@@ -2203,6 +2222,8 @@ const VW=()=>document.documentElement.clientWidth||innerWidth;let LAY="";const l
 let LAYT=0;const relayout=()=>{clearTimeout(LAYT);LAYT=setTimeout(()=>{if(D&&LAY&&layKey()!==LAY)refresh()},120)};   // board() records the layout it drew; any size change re-checks it once things settle
 addEventListener("resize",relayout);matchMedia(PHONE).addEventListener("change",relayout);if(window.ResizeObserver)new ResizeObserver(relayout).observe(document.documentElement);
 addEventListener("keydown",e=>{const x=document.querySelector("#phead .x");if(e.key==="Escape"&&x&&document.getElementById("panel").style.display!=="none")x.click()});
+document.addEventListener("error",e=>{const x=e.target;if(x.tagName==="IMG"&&x.classList.contains("ic")){const s=document.createElement("span");s.className="ic noic";x.replaceWith(s)}else if(x.tagName==="image")x.remove()},true);   // an icon the image library does not have yet: a blank square, not a broken picture
+{let st=0;addEventListener("scroll",()=>{if(!MOB())return;document.body.classList.add("scrolling");clearTimeout(st);st=setTimeout(()=>document.body.classList.remove("scrolling"),700)},{passive:true})}   // the site's ← button steps aside while scrolling
 document.addEventListener("click",e=>{const c=e.target.closest(".check");if(c&&MOB())c.classList.toggle("open");else if(c&&D&&!D.quick&&typeof relShow==="function")relShow()});
 // the three views of a game: the whole board ("전체 통계"), the donuts of the picked hero(es) and the step chart
 // by level band ("누적 그래프"); one or two of them side by side, in the order picked (board first when on)
@@ -2240,7 +2261,8 @@ const BANDS=[[1,3],[4,6],[7,9],[10,12],[13,15],[16,19],[20,99]],bandW=(h,b)=>{co
 const SCOLS=()=>D.quick?[0,1,2,11]:[0,1,2,3,4,5,6,8,9,10,11];
 function stairVals(h){const c=cur.sc,v=BANDS.map((_,b)=>{const w=bandW(h,b);return w?cellv(h,c,w)||0:null});
  if(!cur.scum)return v;let s=0;return v.map(x=>x===null?null:(s+=x))}
-const sfmt=v=>v===null?"-":cur.sc===11?mmss(v):cur.sc===10?(Math.round(v*10)/10)+tr("초","s"):fmt(Math.round(v));
+const sfmt=v=>v===null?"-":cur.sc===11?mmss(v):cur.sc===10?(Math.round(v*10)/10)+tr("초","s"):fmt(Math.round(v)),
+ sfmtK=v=>v!==null&&cur.sc<10&&Math.abs(v)>=1e4&&innerWidth<760?(Math.abs(v)>=1e5?Math.round(v/1000):(Math.round(v/100)/10))+"K":sfmt(v);   // phone: the level-band cells as 21.6K (21,619 broke over two lines)
 function stair(){if(typeof hideTip==="function")hideTip();
  if(!SCOLS().includes(cur.sc))cur.sc=D.quick?0:4;
  if(!cur.gsel)cur.gsel=new Set();const G=cur.gsel;
@@ -2318,7 +2340,7 @@ function stair(){if(typeof hideTip==="function")hideTip();
  const reach=b=>at[BANDS[b][0]]!==undefined||b===0,nb=BANDS.filter((_,b)=>reach(b)).length,lab=b=>{const lo=BANDS[b][0],hi=Math.min(BANDS[b][1],top);return BANDS[b][1]>=99&&top>lo?lo+"+":hi>lo?lo+"~"+hi:""+lo};
  const bw=b=>[lvT(BANDS[b][0]),b+1<nb?lvT(BANDS[b+1][0]):E],sw=sel?[lvT(sel[0]),lvEnd(sel[1])]:null,pc=(v,t)=>t>0?(v/t*100).toFixed(1)+"%":"-";
  const ex=(s,a,b)=>s.hs.reduce((q,i)=>q+(cellv(D.heroes[i],cur.sc,[a,b>=E?Infinity:b])||0),0);
- const cell=(v,t,hi)=>`<td class="tc sv${hi?" selc":""}">${sfmt(v)}<small>${pc(v,t)}</small><i style="width:${t>0?Math.max(0,v/t*100):0}%"></i></td>`;
+ const cell=(v,t,hi)=>`<td class="tc sv${hi?" selc":""}" title="${sfmt(v)}">${sfmtK(v)}<small>${pc(v,t)}</small><i style="width:${t>0?Math.max(0,v/t*100):0}%"></i></td>`;
  tb.innerHTML=`<tr><th class="tl" colspan="2">${tr(TS(bt)+"팀 레벨 기준",TS(bt)+" team's levels")}</th><th class="tc">${tr("전체","Total")}</th>`
   +(sw?`<th class="tc selc">${tr("선택 "+(sel[0]===sel[1]?sel[0]:sel[0]+"~"+sel[1])+"레벨","Picked lv "+(sel[0]===sel[1]?sel[0]:sel[0]+"-"+sel[1]))}<small>${mmss(sw[0])}~${mmss(sw[1])}</small></th>`:"")
   +BANDS.slice(0,nb).map((_,b)=>`<th class="tc">${tr(lab(b)+"레벨","Lv "+lab(b))}</th>`).join("")+"</tr>";
@@ -2401,7 +2423,7 @@ function dsize(mn){const mh=mn.clientHeight,mw=mn.clientWidth,cl=(v,a,b)=>Math.r
  const one=mw<860;styleMain(mn,{one});   // side by side only when each donut still has room for its labels (pw-240>=170 below); 640 lost them at 640-860 px (2026-12-09)
  const s1=one?cl(Math.min(mh*0.6,mw/2.1),160,340):cl(Math.min(mh-150,mw*0.5/2.1),160,380),sd1=cl(s1*0.55,110,170),s2=one?cl(mw/2.4,130,260):cl(Math.min(mh*0.45-30,mw*0.45/2.3),130,260),sd2=cl(s2*0.7,105,150);
  let [S1,D1,S2,D2]=[s1,sd1,s2,sd2];if(!MOB()){const pw=one?mw:mw/2-16,fit=(S,Dd,hf)=>S+2*Dd<=pw?(S=Math.max(Math.min(S,pw-300),Math.min(S,280)),[S,Math.min(220,Math.max(Dd,Math.floor((pw-S)/2)-2))]):pw-240>=170?[pw-240,120]:[cl(Math.min(pw-12,mh*hf),140,300),4];[S1,D1]=fit(S1,D1,0.42);[S2,D2]=fit(S2,D2,0.36)}   // labels beside a donut only when they fit; else the list next to it names the slices
- if(MOB()){const w=document.getElementById("panel").clientWidth-28,p=PORT();S1=p?cl(w*0.4,120,200):cl(Math.min(w*0.66,innerHeight*0.5),150,250);S2=p?cl(w*0.36,110,180):cl(Math.min(w*0.58,innerHeight*0.5),140,220);D1=D2=4}   // portrait: donut left, its list right: the board and the donut on one screen
+ if(MOB()){const w=document.getElementById("panel").clientWidth-28,p=PORT();const C=p?50:56;S1=p?cl(w-2*C-6,150,250):cl(Math.min(w*0.5-2*C,innerHeight*0.55),150,250);S2=p?cl(w-2*C-40,140,220):cl(Math.min(w*0.45-2*C,innerHeight*0.5),140,220);D1=D2=C}   // portrait: the donut with icon + share labels on its own row, its list under it (2026-12-09)   // portrait: donut left, its list right: the board and the donut on one screen
  return {one,S1,D1,S2,D2}}
 // one hero's two donuts and bars into a .main box; st = {h, a, b} (the first panel's is cur itself)
 function drawOne(mn,st,z){const sh=cur.h;cur.h=st.h;try{
@@ -2433,7 +2455,7 @@ function drawCmp(){
   <div class="track">${sum?S.map(x=>`<div style="flex:${x.tot||0.0001};background:${css(x.t?"--redline":"--blueline")}" title="${SN(x.t)} ${(x.tot/sum*100).toFixed(1)}%"></div>`).join(""):""}</div>
   <div class="t1"><b>${tv(S[1])}</b><div class="who">${SN(1)} ${nm(S[1])}</div></div></div><div class="cgrid">`+
   S.map(x=>`<div class="cside t${x.t}"><h2>${SN(x.t)} · ${met[1]} · ${by(dl[d])}${sum?` <span style="color:var(--text-secondary);font-weight:400">${(x.tot/sum*100).toFixed(0)}%</span>`:""}</h2><div class="donut"></div><div class="legend"></div><h3 class="c2t"></h3><div class="donut d2"></div><div class="legend l2"></div></div>`).join("")+"</div>";
- const g=cm.querySelector(".cgrid"),one=g.clientWidth<720;if(one){g.style.gridTemplateColumns="minmax(0,1fr)";g.style.overflow="auto"}const gw=one?g.clientWidth:g.clientWidth/2-14,gh=one?g.clientHeight/1.4:g.clientHeight,s=MOB()?cl(Math.min(g.clientWidth*0.62,innerHeight*0.5),140,230):cl(Math.min(gh-140,gw/1.9),130,320),sd=MOB()?4:cl(s*0.45,80,150),s2=MOB()?s:cl(s*0.8,130,260),sd2=MOB()?4:cl(s2*0.5,80,140);
+ const g=cm.querySelector(".cgrid"),one=g.clientWidth<720;if(one){g.style.gridTemplateColumns="minmax(0,1fr)";g.style.overflow="auto"}const gw=one?g.clientWidth:g.clientWidth/2-14,gh=one?g.clientHeight/1.4:g.clientHeight,s=MOB()?cl(Math.min(g.clientWidth-2*50-8,innerHeight*0.5),140,230):cl(Math.min(gh-140,gw/1.9),130,320),sd=MOB()?50:cl(s*0.45,80,150),s2=MOB()?s:cl(s*0.8,130,260),sd2=MOB()?50:cl(s2*0.5,80,140);
  S.forEach((x,j)=>{const side=g.children[j];
   if(!x.ids.length){side.querySelector(".donut").innerHTML='<div class="empty">'+tr("이쪽은 고른 영웅이 없음 — 위 비교 줄의 초상화나 영웅 줄 끝의 ＋","Nothing on this side — a portrait in the compare rows or ＋ at a hero row's end")+'</div>';return}
   const t=x.t;if(cur.ca[t]!==null&&!x.it.some(y=>y.k===cur.ca[t]))cur.ca[t]=null;const a=cur.ca[t],d2=cur.cd2,f=a===null?null:[d,a];

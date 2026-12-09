@@ -273,6 +273,11 @@ function decodeHsd(o){
  const d={replay:o.replay,ver:o.ver||"",gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,events:o.events||null,whoIcon:{}};
  for(const k in o.whoIcon)d.whoIcon[k]=ic(o.whoIcon[k]);
  d.sk=o.sk.map(([n,t,ob,u,i,id,e])=>({n,e,t:!!t,o:!!ob,u:u||null,i:ic(i),id}));
+ const RAWSK={VehicleDragonKnightBullRushDamage:["용기사 · 맹렬한 돌진","Dragon Knight · Savage Charge","abilitytalents/storm_ui_icon_dragonknight_savagecharge.png"],
+  DragonFireBreathDamage:["용기사 · 화염 숨결","Dragon Knight · Flame Breath","abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"],
+  VehicleDragonDragonFireBreathNapalmDamage:["용기사 · 화염 숨결 (불길)","Dragon Knight · Flame Breath (burn)","abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"],
+  VehicleDragonKnightAttackDamage:["용기사 · 평타","Dragon Knight · Basic attack","abilitytalents/storm_ui_icon_talent_autoattack_base.png"]};   // effects the game files give no name: shown by their raw id before (Dragon Knight, 2026-12-09)
+ d.sk.forEach(s=>{const r=RAWSK[s.n];if(r){s.n=r[0];s.e=r[1];if(!s.i)s.i=r[2]}});
  d.heroes=o.heroes.map(h=>{const x=Object.assign({},h);x.icon=ic(h.icon);x.m={};
   for(const k in h.m){const v=Object.assign({},h.m[k]);v.rows=rows(v.r,v.c,v.j);if(v.raw)v.raw=rows(v.raw.r,v.raw.c);delete v.r;delete v.c;delete v.j;x.m[k]=v}
   x.deaths=h.deaths.map(z=>{const v=Object.assign({},z);v.rows=rows(v.r,v.c);delete v.r;delete v.c;return v});
