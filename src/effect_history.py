@@ -156,10 +156,12 @@ def hero_units(recs, players, taken=None, not_heroes=()):
     if not taken:
         return hu
     import itertools
-    dv = collections.Counter()
+    dv, dall = collections.Counter(), collections.Counter()
     for r in recs:
-        if r["kind"] == 0 and (r["tgt"] in hu or r["tgt"][1] in lost):
-            dv[r["tgt"]] += r["amt"].get(96, 0)
+        if r["kind"] == 0 and r["tgt"][1] in players:
+            dall[r["tgt"]] += r["amt"].get(96, 0)
+            if r["tgt"] in hu or r["tgt"][1] in lost:
+                dv[r["tgt"]] += r["amt"].get(96, 0)
     out = set()
     for p in players:
         mine = sorted((u for u in hu if u[1] == p), key=lambda u: -dv[u])
@@ -169,6 +171,18 @@ def hero_units(recs, players, taken=None, not_heroes=()):
             rest = [u for u in dv if u[1] == p]
             if rest and not any(abs(dv[u] - s) <= 0.2 * s for u in mine):
                 mine = [min(rest, key=lambda u: abs(dv[u] - s))]
+        if s and not any(abs(dv[u] - s) <= 0.2 * s for u in mine) and abs(sum(dv[u] for u in mine) - s) > 0.2 * s:
+            # no candidate takes about his score: a hero that can't be healed (Deathwing: 10 healing records in 874 hits)
+            # fails the healing test while another form of his passes -> the unit of his whose damage taken is nearest
+            # (or a mech that isn't, D.Va: her mech 13 healing records in 486 hits -> the pilot alone was kept)
+            rest = sorted((u for u in dall if u[1] == p), key=lambda u: -dall[u])[:5]
+            if rest:
+                near = min((c for n in range(1, len(rest) + 1) for c in itertools.combinations(rest, n)),
+                           key=lambda c: (abs(sum(dall[u] for u in c) - s), len(c)))
+                if abs(sum(dall[u] for u in near) - s) <= 0.2 * s:
+                    mine = list(near)
+                    for u in near:
+                        dv[u] = dall[u]          # (2026-12-09, Braxis Holdout 97771: Deathwing damage taken 0 -> 58,225 of 58,782)
         if not s or len(mine) <= 1 or len(mine) > 10:
             out.update(mine)
             continue
