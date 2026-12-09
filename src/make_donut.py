@@ -2591,10 +2591,10 @@ def check(sync, meta_path, detail=None):
             detail["k"] = {q: [a, b, round(c, 4)] for q, (a, b, c) in (perk if errs else {}).items()}
     text = f"오차율 {100 - rel}% · " + (f"실제 경기와 같음 — 영웅 {len(ratios)}명 중 {good}명의 영웅 피해가 리플레이 기록 점수와 10% 안" if same else
             f"실제 경기와 다르게 재생됨 — 영웅 피해가 기록 점수와 맞는 영웅이 {len(ratios)}명 중 {good}명뿐. "
-            "이 리플레이는 원본도 지금 게임에서 다른 경기로 재생됩니다. 아래 값은 재생된 경기 기준") + kcheck
+            "통계 사본이 실제 경기와 다르게 재생됐습니다(원인 확인 전). 아래 값은 재생된 경기 기준") + kcheck
     en = f"Error rate {100 - rel}% · " + (f"Same as the real game — hero damage of {good} of {len(ratios)} heroes within 10% of the replay's recorded score" if same else
           f"Played back differently from the real game — hero damage matches the recorded score for only {good} of {len(ratios)} heroes. "
-          "This replay plays a different game in the current client even untouched. Values below are of the game played back") + kcheck_en
+          "The stats copy played a different game (cause not confirmed). Values below are of the game played back") + kcheck_en
     return same, text, en
 
 

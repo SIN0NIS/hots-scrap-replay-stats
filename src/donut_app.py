@@ -1725,25 +1725,29 @@ class App:
         self.solo_go(f)
 
     def too_old(self, f):
-        """a replay from an older patch than this program's data: the game plays only replays of its own patch, so no
-        playback is possible -> say so in a box (a status line was overwritten by the replay reading: 2026-12-09) and
-        offer quick stats. True = stop here"""
+        """a replay whose patch has no stats data: first try to download its pack (old patches are added on the site
+        over time; the game itself fetches an old version to play an old replay), else say so in a box and offer
+        quick stats. True = stop here (2026-12-09)"""
         try:
             build = build_of(f)
         except Exception:
             return False
-        bs = GD.builds() if GD.mode() == "pack" else []
-        if not bs or build >= max(bs) or GD.has(build):
-            return False            # this patch, or a newer one (its data is downloaded on the way)
+        if GD.mode() != "pack" or GD.has(build):
+            return False
+        bs = GD.builds()
+        if bs and build > max(bs):
+            return False            # a newer patch: [Make stats] downloads its data on the way
         ver = (self.idx.get(str(f)) or {}).get("ver") or str(build)
-        msg = L(f"이 리플레이는 옛 패치({ver}, 빌드 {build})입니다.\n\n히오스는 지금 패치의 리플레이만 재생할 수 있어서 "
-                f"[통계 만들기](게임에서 재생)로는 만들 수 없습니다. [간이 통계]로는 점수·레벨·특성·킬/죽음을 볼 수 있습니다.\n\n"
-                f"간이 통계로 만들까요?",
-                f"This replay is from an older patch ({ver}, build {build}).\n\nThe game plays only replays of its current patch, "
-                f"so [Make stats] (playback) cannot do it. [Quick stats] shows scores, levels, talents and kills / deaths.\n\n"
-                f"Make quick stats instead?")
-        self.status.set(L(f"옛 패치({ver}) 리플레이 — 재생 통계는 안 되고 간이 통계만 됩니다", f"Older patch ({ver}): quick stats only"))
-        if messagebox.askyesno(L("옛 패치 리플레이", "Older patch replay"), msg, parent=self.root):
+        self.status.set(L(f"이 리플레이 패치({ver}) 자료를 받는 중…", f"Downloading the data for this replay's patch ({ver})…"))
+        self.root.update_idletasks()
+        if GD.fetch(build, timeout=15):
+            return False
+        msg = L(f"이 리플레이의 패치({ver}, 빌드 {build})용 세부 통계 자료가 아직 없습니다.\n\n"
+                f"[간이 통계]로는 점수·레벨·특성·킬/죽음을 볼 수 있습니다. 간이 통계로 만들까요?",
+                f"There is no detailed stats data for this replay's patch ({ver}, build {build}) yet.\n\n"
+                f"[Quick stats] shows scores, levels, talents and kills / deaths. Make quick stats instead?")
+        self.status.set(L(f"패치({ver}) 자료 없음 — 간이 통계만 됩니다", f"No data for patch {ver}: quick stats only"))
+        if messagebox.askyesno(L("패치 자료 없음", "No data for this patch"), msg, parent=self.root):
             self.quick()
         return True
 
