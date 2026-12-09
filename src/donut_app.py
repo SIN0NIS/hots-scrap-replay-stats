@@ -848,7 +848,9 @@ class App:
         pw.pack(fill="both", expand=True, pady=(10, 8))
         # left: the replay folders, one per account (click to open), and their replays
         lf = ttk.Frame(pw)
-        lh = ttk.Frame(lf)
+        ltop = ttk.Frame(lf)                # header + filters: the right list starts below the same height
+        ltop.pack(fill="x")
+        lh = ttk.Frame(ltop)
         lh.pack(fill="x")
         ttk.Label(lh, text=L("리플레이", "Replays"), style="H.TLabel").pack(side="left")
         if self.f_order.get() not in [x for ko, en, _ in self.ORDER for x in (ko, en)]:
@@ -862,7 +864,7 @@ class App:
         co.pack(side="left", padx=(4, 0))
         co.bind("<<ComboboxSelected>>", self.order_changed)
         ttk.Button(lh, text=L("계정 이름 바꾸기 (F2)", "Rename account (F2)"), width=20, command=self.rename).pack(side="right")
-        fb = ttk.Frame(lf)
+        fb = ttk.Frame(ltop)
         fb.pack(fill="x", pady=(4, 4))
         ttk.Label(fb, text=L("검색", "Search")).pack(side="left")
         se = ttk.Entry(fb, textvariable=self.q, width=24)
@@ -872,7 +874,7 @@ class App:
                      values=[L(ko, en) for ko, en, _ in self.KIND]).pack(side="left", padx=(0, 4))
         self.cb_map = ttk.Combobox(fb, textvariable=self.f_map, state="readonly", width=14)
         self.cb_map.pack(side="left", padx=(0, 4))
-        fb = ttk.Frame(lf)                 # second row: who / hero / when / patch, then [검색]
+        fb = ttk.Frame(ltop)               # second row: who / hero / when / patch, then [검색]
         fb.pack(fill="x", pady=(0, 4))
         ttk.Combobox(fb, textvariable=self.f_scope, state="readonly", width=8,
                      values=[L(ko, en) for ko, en, _ in self.SCOPE]).pack(side="left", padx=(0, 4))
@@ -898,7 +900,7 @@ class App:
         self.f_kind.trace_add("write", lambda *_: self.kind_changed())
         se.bind("<Escape>", lambda e: (self.clear_filters(), self.refilter()))
         se.bind("<Return>", lambda e: self.refilter())
-        ttk.Label(lf, style="Muted.TLabel", wraplength=640, justify="left", text=L("조건을 모두 고른 뒤 [검색] (또는 Enter)  ·  글자: 리플레이 이름·맵·영웅·선수 이름 (띄어 쓰면 모두 맞는 것)  ·  영웅: 내가 한 / 우리 팀 / 상대 팀 / 아무나",
+        ttk.Label(ltop, style="Muted.TLabel", wraplength=640, justify="left", text=L("조건을 모두 고른 뒤 [검색] (또는 Enter)  ·  글자: 리플레이 이름·맵·영웅·선수 이름 (띄어 쓰면 모두 맞는 것)  ·  영웅: 내가 한 / 우리 팀 / 상대 팀 / 아무나",
                                                "Set every condition, then [Search] (or Enter)  ·  Text: replay name, map, hero, player name (words: all must match)  ·  Hero: played by me / my team / enemy team / anyone")).pack(anchor="w", pady=(0, 4))
         self.tree = ttk.Treeview(lf, columns=("info",), selectmode="extended")   # Ctrl / Shift: several (auto-play list)
         self.tree.heading("#0", text=L("계정 / 리플레이", "Account / replay"), anchor="w")
@@ -934,7 +936,11 @@ class App:
         pw.add(lf, weight=3)
         # right: the results folder (.hsd)
         rf = ttk.Frame(pw)
-        rh = ttk.Frame(rf)
+        rtop = ttk.Frame(rf, height=1)
+        rtop.pack(fill="x")
+        rtop.pack_propagate(False)
+        ltop.bind("<Configure>", lambda e: rtop.configure(height=e.height))
+        rh = ttk.Frame(rtop)
         rh.pack(fill="x")
         ttk.Label(rh, text=L("처리된 결과 (.hsd)", "Results (.hsd)"), style="H.TLabel").pack(side="left")
         ttk.Button(rh, text=L("폴더", "Folder"), command=lambda: os.startfile(OUT_DIR) if OUT_DIR.exists() else None).pack(side="right")
