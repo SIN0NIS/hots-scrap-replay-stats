@@ -78,7 +78,7 @@ ARAM_AMM = 50101
 # a normal-map result that shows them gets a warning (donut_app), to learn more.
 SUSPECTS = ()     # were walls / gates / force-wall art: no longer limited anywhere (ARAM_SKIP), 2026-12-08
 DTH_OFF = ("warheadjunction",)          # maps where the death-history reader (dth_script) changes the game
-OTHERS_LIMIT = ("full", "fullpos")      # copies that limit non-hero units too (normal maps)
+OTHERS_LIMIT = ("full", "fullpos", "fullposq")      # copies that limit non-hero units too (normal maps)
 ARAM_SKIP = ("TownWall", "TownGate", "TassadarForceWall")     # unit ids (prefixes) random-hero copies don't limit
 
 
@@ -184,7 +184,7 @@ def main(replay, minimal=False, variant=None):
     name, mods = C.map_name(map_arc)
     aram = False
     if any("heroesbrawlmods" in m.lower() for m in mods):
-        aram = is_aram(replay) and variant in ("full", "fullpos")
+        aram = is_aram(replay) and variant in ("full", "fullpos", "fullposq")
         if not aram:
             raise SystemExit("brawl replay: the map can't be swapped (mod-data mismatch)")
     else:
@@ -239,7 +239,7 @@ def main(replay, minimal=False, variant=None):
                        f'    <EffectHistoryLimit index="Healing" value="{HIST_LIMIT}"/>\r\n  </CUnit>\r\n' for u in units)
         put["Base.StormData\\GameData\\UnitData.xml"] = (
             '<?xml version="1.0" encoding="utf-8"?>\r\n<Catalog>\r\n' + body + "</Catalog>\r\n").encode("utf-8")
-    elif variant in ("full", "fullpos") or str(variant)[:2].isdigit():   # histlimit + every other unit keeps its damage history too (siege targets)
+    elif variant in ("full", "fullpos", "fullposq") or str(variant)[:2].isdigit():   # histlimit + every other unit keeps its damage history too (siege targets)
         heroes = ["StormHero", "StormHeroMounted"] + sorted({v["hero"] for v in info["players"].values() if v["hero"]})
         import gamedata
         others = [u for u in gamedata.unit_ids(int(str(info["build"]).rsplit(".", 1)[-1]), mods) if u not in heroes]
@@ -255,10 +255,17 @@ def main(replay, minimal=False, variant=None):
             '<?xml version="1.0" encoding="utf-8"?>' + NL + "<Catalog>" + NL + body + "</Catalog>" + NL).encode("utf-8")
         print("units  ", len(heroes), "heroes +", len(others), "others")
         import pos_script
-        mode = "pass" if variant == "fullpos" else pos_script.TESTS.get(variant)   # fullpos: 09 (1/8 s)
+        # fullpos: 09 (1/8 s) + once a second life / shields / energy / speed and the CC tick sums ("passq": 8 maps
+        # played the same as the untouched replay, 2026-12-10). No quest reads: strings drift the game (리플 변환 규칙.md)
+        mode = {"fullpos": "passq", "fullposq": "passq"}.get(variant) or pos_script.TESTS.get(variant)
         if mode:  # + hero positions every 2 loops (or a drift test of it): no new trigger, see pos_script.py
             try:
-                put[pos_script.LIB_PATH] = pos_script.patch_gamelib(pos_script.gamelib_source(info["build"]), replay_id, mode)
+                slots = None
+                if mode == "passq" and (pos_script.QUEST_READ or os.environ.get("SINONIS_QTEST") == "quest"):   # tests only
+                    import quest_table
+                    slots = quest_table.slots(replay, info["build"])
+                    print("quest  ", {p: [b for _, b in v] for p, v in slots.items()})
+                put[pos_script.LIB_PATH] = pos_script.patch_gamelib(pos_script.gamelib_source(info["build"]), replay_id, mode, slots)
                 print("pos    ", pos_script.LIB_PATH, "(recorder id", replay_id, ")")
                 try:    # + the effect history of every dying unit (heroes, minions, summons) read at its death
                     # (turned off for a few hours on 2026-12-08 over Haunted Mines drifting; the cause was the
@@ -276,7 +283,7 @@ def main(replay, minimal=False, variant=None):
                 except (Exception, SystemExit) as e:    # its hooks not found in this build: positions only
                     print("dth     skipped:", e)
             except SystemExit as e:
-                if variant != "fullpos":
+                if variant not in ("fullpos", "fullposq"):
                     raise
                 # a build without our GameLib copy, or one whose per-loop trigger changed shape: the stats as before
                 print("pos     skipped:", e)

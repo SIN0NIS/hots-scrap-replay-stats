@@ -120,7 +120,10 @@ def main(build):
             "effects": effects(build), "faces": faces(build, unit_list), "names": GD.strings(build),
             "names_en": GD.strings(build, "en")["strings"],
             "herodata": hd, "buttons": buttons, "portraits": portraits, "cc": cc(build), "units": units(build),
-            "adjust": __import__("adjust").table(build)}      # estimated damage / healing breakdown (added later)
+            "adjust": __import__("adjust").table(build),      # estimated damage / healing breakdown (added later)
+            "quests": __import__("quest_table").table(build),  # quest talent -> token behavior (2026-12-10; not in NEED:
+            # a pack without it borrows the nearest pack's, quest_table.quests)
+            "questrules": __import__("quest_table").rules(build)}  # quest stacks counted from hits (same fallback)
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     GD.PACKS.mkdir(exist_ok=True)
     out = GD.PACKS / f"{build}.pack.gz"

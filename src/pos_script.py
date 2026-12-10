@@ -16,7 +16,7 @@
 #   python pos_script.py <folder with *Sync or loops.json.gz> [--base <a playback without it:
 #          통계 결과\_기준(스크립트 없는 재생)\<game>>]
 # (The older "str" recorder below, a string per player every loop, made its own points: it plays another game.)
-import re, sys, json, gzip, struct, pathlib, collections
+import os, re, sys, json, gzip, struct, pathlib, collections
 
 HERE = pathlib.Path(__file__).parent
 Q = 4096
@@ -179,6 +179,81 @@ def hook_pass(nl):
     g = g.replace("        return;" + nl, "        return lp_pt;" + nl)
     k = g.rindex("}")
     return g[:k] + "    return lp_pt;" + nl + g[k:]
+
+
+QMAGIC = 1397641297          # first int of each player's quest block ("QSNS"-ish; not MAGIC + 1..10)
+QBUF = 24                    # (loop, count x SLOTS) entries kept per player: one a second, a keyframe every 10 s
+QSLOTS = 4
+QVIT = ("c_unitPropLife", "c_unitPropLifeMax", "c_unitPropShields", "c_unitPropEnergy")   # + vitals, read the same way
+QUEST_READ = False      # quest token counts need the behavior name — any string in our script makes the game drift
+                        # (2026-12-10 리플 변환 규칙.md): off; SINONIS_QTEST=quest turns it on for experiments only
+QCC = ("Stun", "DebuffRoot", "DebuffSilence", "Slow", "DebuffBlind",   # c_behaviorCategory*: 1/8 s ticks, summed
+       "Taunt", "Fear", "Sleeping", "DebuffStasis", "TimeStop", "DebuffVulnerable",           # (all used by GameLib itself)
+       "BuffUnstoppable", "Invulnerable", "Protected", "Mount", "PersistentCloak", "TemporaryCloak")
+QCC_KEYS = ("st", "ro", "si", "sl", "bl", "ta", "fe", "zz", "sx", "ts", "vu", "un", "iv", "pr", "mo", "pc", "tc")   # .hsd vit keys
+QEXTRA = len(QVIT) + 1 + len(QCC)        # vitals, move speed x100, the CC tick sums
+
+
+def hook_quest(nl, slots):
+    """quest stacks ("passq", 2026-12-10): inside the same pass-through call, once a second per living hero, the
+    count of the token behavior of each quest talent the player picks in this game (quest_table.slots) —
+    UnitBehaviorCount only reads an int, makes no point (퀘스트 스택 조사.md). Block per player:
+    [QMAGIC + p, count, (mission loop, n0, n1, n2, n3, life, life max, shields, energy) * QBUF]
+    Every hero gets the vitals (UnitGetPropertyFixed reads a number too); the quest columns stay 0 without quests."""
+    w = 1 + QSLOTS + QEXTRA
+    test = os.environ.get("SINONIS_QTEST", "")          # drift bisect: "empty" (no reads) | "vit" (no quest reads)
+    if test in ("empty", "vit", "cc") or (not QUEST_READ and test not in ("quest", "str", "gstr", "ginit", "ifs", "strold", "strold2")):
+        slots = {}
+    vit = "" if test == "empty" else "".join(f"    libSNST_gv_qBuf[lp_p][lv_i + {1 + QSLOTS + k}] = FixedToInt(UnitGetPropertyFixed(lp_u, {c}, c_unitPropCurrent));" + chr(10)
+                  for k, c in enumerate(QVIT))
+    cc = test in ("", "cc", "quest", "str", "gstr", "ginit", "ifs", "strold", "strold2")
+    gin = "".join(f'string libSNST_gv_qN{int(p)}_{k} = "{b}";' + chr(10) for p in sorted(slots) for k, (_, b) in enumerate(slots[p][:QSLOTS])) if test == "ginit" else ""
+    if cc:
+        o = 1 + QSLOTS + len(QVIT)
+        vit += (f"    libSNST_gv_qBuf[lp_p][lv_i + {o}] = FixedToInt(UnitGetPropertyFixed(lp_u, c_unitPropMovementSpeedCurrent, c_unitPropCurrent) * 100.0);" + chr(10)
+                + "".join(f"    libSNST_gv_qBuf[lp_p][lv_i + {o + 1 + k}] = libSNST_gv_qCC[lp_p][{k}];" + chr(10) for k in range(len(QCC))))
+    acc = ("void libSNST_gf_QCC (int lp_p, unit lp_u) {" + chr(10) + "    if (lp_u == null) {" + chr(10) + "        return;" + chr(10) + "    }" + chr(10)
+           + "".join(f"    if (UnitHasBehaviorWithCategoryFlag(lp_u, c_behaviorCategory{c}) == true) {{" + chr(10)
+                     + f"        libSNST_gv_qCC[lp_p][{k}] += 1;" + chr(10) + "    }" + chr(10) for k, c in enumerate(QCC))
+           + "}" + chr(10) + chr(10)) if cc else ""
+    rows = []
+    for p in sorted(slots):
+        if test == "ifs":        # bisect: the per-player blocks, no string at all
+            reads = "".join(f'        libSNST_gv_qBuf[lp_p][lv_i + {k + 1}] = {k + 7};' + chr(10) for k, _ in enumerate(slots[p][:QSLOTS]))
+        elif test == "strold":     # bisect: a string GameLib already has, no read
+            reads = '        lv_s = "TalentBribeTokenCounter";' + chr(10)
+        elif test == "strold2":    # bisect: a string GameLib already has, read with it
+            reads = '        libSNST_gv_qBuf[lp_p][lv_i + 1] = UnitBehaviorCount(lp_u, "TalentBribeTokenCounter");' + chr(10)
+        elif test == "str":        # bisect: the string alone, no read
+            reads = "".join(f'        lv_s = "{b}";' + chr(10) for _, b in slots[p][:QSLOTS])
+        elif test == "gstr":     # the name made once into a global, then read through it
+            reads = "".join(f'        if (libSNST_gv_qName[lp_p][{k}] == "") {{' + chr(10)
+                            + f'            libSNST_gv_qName[lp_p][{k}] = "{b}";' + chr(10) + "        }" + chr(10)
+                            + f'        libSNST_gv_qBuf[lp_p][lv_i + {k + 1}] = UnitBehaviorCount(lp_u, libSNST_gv_qName[lp_p][{k}]);' + chr(10)
+                            for k, (_, b) in enumerate(slots[p][:QSLOTS]))
+        elif test == "ginit":    # the names as global initial values (made once, when the script loads)
+            reads = "".join(f'        libSNST_gv_qBuf[lp_p][lv_i + {k + 1}] = UnitBehaviorCount(lp_u, libSNST_gv_qN{int(p)}_{k});' + chr(10)
+                            for k, _ in enumerate(slots[p][:QSLOTS]))
+        else:
+            reads = "".join(f'        libSNST_gv_qBuf[lp_p][lv_i + {k + 1}] = UnitBehaviorCount(lp_u, "{b}");' + chr(10)
+                            for k, (_, b) in enumerate(slots[p][:QSLOTS]))
+        rows.append(f"    if (lp_p == {int(p)}) {{" + chr(10) + reads + "    }" + chr(10))
+    g = f"""// ---- SinonisQuest: quest stacks once a second (tools/pos_script.py "passq"). Read only ----
+int[11][{2 + w * QBUF}] libSNST_gv_qBuf;
+{"string[11][" + str(QSLOTS) + "] libSNST_gv_qName;" + chr(10) if test == "gstr" else ""}{gin}{"int[11][" + str(len(QCC)) + "] libSNST_gv_qCC;" + chr(10) + chr(10) + acc if cc else ""}
+void libSNST_gf_QRec (int lp_p, unit lp_u, fixed lp_time) {{
+    int lv_i;
+{"    string lv_s;" + chr(10) if test in ("str", "strold") else ""}
+    lv_i = 2 + {w} * ModI(libSNST_gv_qBuf[lp_p][1], {QBUF});
+    libSNST_gv_qBuf[lp_p][0] = {QMAGIC} + lp_p;
+    libSNST_gv_qBuf[lp_p][1] += 1;
+    libSNST_gv_qBuf[lp_p][lv_i] = FixedToInt(lp_time * 16.0);
+{vit}{"".join(rows)}}}
+
+"""
+    if any(ord(c) > 127 for c in g):
+        raise SystemExit("non-ASCII in generated Galaxy")
+    return g.replace(chr(10), nl)
 
 
 def recorder_test(replay_id, nl, mode):
@@ -349,7 +424,7 @@ void libSNST_gf_PosRec () {{
     return g.replace("\n", nl)
 
 
-def patch_gamelib(raw, replay_id, mode="str"):
+def patch_gamelib(raw, replay_id, mode="str", slots=None):
     """GameLib.galaxy bytes -> the same file with the recorder before Blizzard's per-loop trigger and one call in it"""
     bom = raw.startswith(b"\xef\xbb\xbf")
     src = raw.decode("utf-8-sig")
@@ -360,13 +435,21 @@ def patch_gamelib(raw, replay_id, mode="str"):
     j = src.index(HOOK_AT, i)
     if src.find("bool ", i + len(HOOK_FUNC), j) != -1 or "TriggerAddEventTimePeriodic(libGame_gt_HeroKillCreditProximityTracking, 0.0625, c_timeGame);" not in src:
         raise SystemExit("GameLib: the per-loop trigger changed shape")
-    if mode == "pass":      # Blizzard's point, created and dropped exactly as before, read on its way
+    if mode in ("pass", "passq"):  # Blizzard's point, created and dropped exactly as before, read on its way
         if src.count(HOOK_LINE) != 1:
             raise SystemExit("GameLib: the position line of the per-loop trigger changed")
         k = src.index(HOOK_LINE)
         new_line = ("            auto6101B342_g = UnitGroupSearch(null, lv_player, libSNST_gf_PosPass(lv_player, "
                     "UnitGetPosition(libGame_gv_players[lv_player].lv_heroUnit), lv_missionTime), ")
-        out = src[:i] + hook_pass(nl) + src[i:k] + new_line + src[k + len(HOOK_LINE):]
+        hp = hook_pass(nl)
+        if mode == "passq":   # + the quest counts, every 8th pass of a player (2 loops each = 1 s)
+            tail = "    return lp_pt;" + nl + "}"
+            assert hp.count(tail) == 1
+            qq = hook_quest(nl, slots)
+            hp = (qq + hp.replace(tail, ("    libSNST_gf_QCC(lp_p, libGame_gv_players[lp_p].lv_heroUnit);" + nl if "libSNST_gf_QCC" in qq else "")
+                  + "    if (ModI(libSNST_gv_posBuf[lp_p][1], 8) == 1) {" + nl
+                  + "        libSNST_gf_QRec(lp_p, libGame_gv_players[lp_p].lv_heroUnit, lp_time);" + nl + "    }" + nl + tail))
+        out = src[:i] + hp + src[i:k] + new_line + src[k + len(HOOK_LINE):]
         return (bytes([0xEF, 0xBB, 0xBF]) if bom else b"") + out.encode("utf-8")
     if mode == "hook":      # no call of ours each loop: Blizzard's own UnitGetPosition, its point kept in a local
         if src.count(HOOK_LINE) != 1:
@@ -401,13 +484,39 @@ def blocks(b):
     return out
 
 
+def qblocks(b):
+    """one keyframe -> {p: {mission loop: [n0, n1, n2, n3, life, life max, shields, energy]}} ("passq")"""
+    out = {}
+    w = 1 + QSLOTS + QEXTRA
+    n = 2 + w * QBUF
+    for p in range(1, 11):
+        key, i = struct.pack("<i", QMAGIC + p), -1
+        while (i := b.find(key, i + 1)) >= 0 and len(b) >= i + 4 * n:   # the first match can be something else
+            v = struct.unpack_from(f"<{n}i", b, i)
+            loops = [v[k] for k in range(2, n, w)]
+            vals = [x for k in range(2, n, w) if v[k] for x in v[k + 1:k + w]]
+            nz = sorted(l for l in loops if l)
+            steady = len(nz) >= 2 and sum(not 8 <= y - x <= 40 for x, y in zip(nz, nz[1:])) <= 1   # a row a second (16 loops), one death gap
+            if not (0 < v[1] < 10 ** 6 and steady and all(0 <= l < 80000 for l in loops) and all(-10 < x < 10 ** 6 for x in vals)):
+                continue
+            got = {v[k]: list(v[k + 1:k + w]) for k in range(2, n, w) if v[k] > 0}
+            if got:
+                out[p] = got
+            break
+    return out
+
+
 def add(store, b):
-    """store: {"<p>": {"<loop>": [x, y]}} — every keyframe's ring, merged"""
+    """store: {"<p>": {"<loop>": [x, y]}, "q": {"<p>": {"<loop>": [n0..n3]}}} — every keyframe's ring, merged"""
     try:
         for p, got in blocks(b).items():
             d = store.setdefault(str(p), {})
             for lp, xy in got.items():
                 d[str(lp)] = list(xy)
+        for p, got in qblocks(b).items():
+            d = store.setdefault("q", {}).setdefault(str(p), {})
+            for lp, ns in got.items():
+                d[str(lp)] = ns
     except Exception:
         pass
     return store
@@ -430,7 +539,12 @@ def load(folder):
 
 def decode(store):
     """-> {p: [(loop, x, y), ...] sorted}"""
-    return {int(p): sorted((int(lp), xy[0], xy[1]) for lp, xy in d.items()) for p, d in store.items() if d}
+    return {int(p): sorted((int(lp), xy[0], xy[1]) for lp, xy in d.items()) for p, d in store.items() if d and p.isdigit()}
+
+
+def quest_track(store):
+    """-> {p: [[loop, n0, n1, n2, n3, life, life max, shields, energy], ...]} sorted (once a second), or {}"""
+    return {int(p): sorted([int(lp)] + ns for lp, ns in d.items()) for p, d in (store.get("q") or {}).items() if d}
 
 
 def track(store):

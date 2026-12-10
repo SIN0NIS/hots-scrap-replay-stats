@@ -46,7 +46,10 @@ def site():
     hsd.write_viewer(page)
     t = page.read_text(encoding="utf-8")
     # on the site: below its global bar, its language button (scrap.lang, all apps) instead of ours, no local list
-    head = ("<style>#langb{display:none}</style><script>window.DONUT_SITE=1;"
+    # ?embed=1: inside the 2D replay's route stats panel (hotscrap.com/replay) — no global bar, no file bar
+    head = ("<style>#langb{display:none}html.embed #scrap-bar,html.embed #loadbar,html.embed #scrap-fb,html.embed #scrap-help{display:none!important}"
+            "html.embed body{padding-top:0!important}</style><script>window.DONUT_SITE=1;"
+            "if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');"
             "try{localStorage.setItem('donut.lang',localStorage.getItem('scrap.lang')==='en'?'en':'ko')}catch(e){}</script>")
     t = t.replace("</head>", head + "</head>", 1)
     t = t.replace('<body><div class="viz-root">', '<body><div class="viz-root" data-no-i18n>', 1)   # it has its own English

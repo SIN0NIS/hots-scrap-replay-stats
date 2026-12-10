@@ -46,7 +46,7 @@ def evidence(replay, folder, players, trk, kfl, build_no):
     f = pathlib.Path(folder) / "loops.json.gz"
     if not kfl or not f.exists():
         return {}
-    pos = {int(p): {int(l): xy for l, xy in d.items()} for p, d in json.loads(gzip.decompress(f.read_bytes())).items()}
+    pos = {int(p): {int(l): xy for l, xy in d.items()} for p, d in json.loads(gzip.decompress(f.read_bytes())).items() if p.isdigit()}   # "q": the 1 s vitals block
     arc = RE.mpyq.MPQArchive(str(replay))
     units, wells, globes, dead = {}, [], [], {}
     for e in RE.protocol.decode_replay_tracker_events(arc.read_file("replay.tracker.events")):

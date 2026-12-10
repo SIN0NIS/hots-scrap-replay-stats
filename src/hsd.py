@@ -105,6 +105,7 @@ def save(session, meta, out_dir):
     import make_donut as MD
     D = MD.build(session, meta)
     _add_pos(D, session)
+    _add_quest(D, session, meta)
     det = {}
     same, text, en = MD.check(session, meta, det)
     _add_rv(D, (meta if isinstance(meta, dict) else json.loads(pathlib.Path(meta).read_text(encoding="utf-8")))["replay"], not same)
@@ -157,6 +158,42 @@ def _add_pos(D, folder):
         pass
 
 
+def _add_quest(D, folder, meta):
+    """quest stacks once a second ("fullposq" playbacks, pos_script.hook_quest): each hero's
+    h["quest"] = [[talent id, target or null, cap or null, [[loop, count], ...only when it changes]], ...]
+    and h["vit"] = {l, hp, mx, sh, en}: life / life max / shields / energy once a second"""
+    try:
+        import pos_script, quest_table
+        folder = pathlib.Path(folder) if pathlib.Path(folder).is_dir() else pathlib.Path(folder).parent
+        qt = pos_script.quest_track(pos_script.load(folder))
+        qt = {p: [r for r in rows if all(-10 < x < 10 ** 6 for x in r[1:])] for p, rows in qt.items()}   # a misread block
+        if not qt:
+            return
+        m = meta if isinstance(meta, dict) else json.loads(pathlib.Path(meta).read_text(encoding="utf-8"))
+        slots = quest_table.slots(m["replay"], m.get("build"))
+        table = quest_table.quests(m.get("build"))
+        for h in D["heroes"]:
+            rows, out = qt.get(h.get("p")), []
+            for k, (tal, _) in enumerate(slots.get(h.get("p"), []) if pos_script.QUEST_READ else []):
+                ch, last = [], None
+                for r in rows or []:
+                    if r[1 + k] != last:
+                        ch.append([r[0], r[1 + k]])
+                        last = r[1 + k]
+                info = table.get(tal) or [None, None, None]
+                out.append([tal, info[1], info[2], ch])
+            if out:
+                h["quest"] = out
+            if rows and len(rows[0]) >= 9:   # vitals once a second: loops, life, life max, shields, energy (columns)
+                h["vit"] = {"l": [r[0] for r in rows], "hp": [r[5] for r in rows], "mx": [r[6] for r in rows],
+                            "sh": [r[7] for r in rows], "en": [r[8] for r in rows]}
+            if rows and len(rows[0]) >= 15:  # + move speed x100 and the 1/8 s tick sums of each state (pos_script.QCC)
+                keys = pos_script.QCC_KEYS[:len(rows[0]) - 10]
+                h["vit"].update({"sp": [r[9] for r in rows], **{k: [r[10 + j] for r in rows] for j, k in enumerate(keys)}})
+    except Exception:
+        pass
+
+
 SRC = "원본"      # <results>/원본/<game>/: records.json.gz, meta.json, the replay — enough to compute the game again
 
 
@@ -189,6 +226,7 @@ def rebuild(src, out_dir):
     meta["replay"] = str(src / meta["replay"])
     D = MD.build(src, meta)
     _add_pos(D, src)
+    _add_quest(D, src, meta)
     det = {}
     same, text, en = MD.check(src, meta, det)
     _add_rv(D, meta["replay"], not same)
@@ -385,7 +423,7 @@ class _Handler(SimpleHTTPRequestHandler):
                 return self._send(f.read_bytes(), "application/octet-stream")
         self.send_error(404)
 
-    SITES = ("https://hotscrap.com", "http://localhost:8801")
+    SITES = ("https://hotscrap.com", "http://localhost:8801", "http://localhost:8832", "http://localhost:8833", "http://localhost:8834")
 
     def _cors(self):
         o = self.headers.get("Origin")

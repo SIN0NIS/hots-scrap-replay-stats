@@ -32,8 +32,13 @@ def _keys(path, mtime):
         return set()
 
 
+NEED_FROM = {98858: ("quests", "questrules")}   # from this build on: older packs were made before these tables
+
+
 def _current(f):
-    return all(k in _keys(str(f), f.stat().st_mtime) for k in NEED)
+    b = int(f.name.split(".")[0])
+    need = NEED + tuple(k for since, ks in NEED_FROM.items() if b >= since for k in ks)
+    return all(k in _keys(str(f), f.stat().st_mtime) for k in need)
 
 
 def _find(build):

@@ -960,6 +960,8 @@ class App:
         rs.pack(side="right", fill="y")
         self.res.pack(fill="both", expand=True)
         self.res.bind("<Double-Button-1>", lambda e: self.open_result())
+        self.res.bind("<<TreeviewSelect>>", lambda e: setattr(self, "_last_list", "res"), add="+")
+        self.tree.bind("<<TreeviewSelect>>", lambda e: setattr(self, "_last_list", "tree"), add="+")
         self.res.bind("<Return>", lambda e: self.open_result())
         pw.add(rf, weight=2)
         self.fill()
@@ -973,6 +975,7 @@ class App:
         self.cancel_btn.pack(side="left", padx=(6, 0))
         ttk.Separator(row, orient="vertical").pack(side="left", fill="y", padx=10, pady=4)
         ttk.Button(row, text=L("결과 보기", "View result"), style="Big.TButton", command=self.view).pack(side="left")
+        ttk.Button(row, text=L("동선 통계…", "Route stats…"), style="Big.TButton", command=self.route).pack(side="left", padx=(6, 0))
         ttk.Button(row, text=L("파일 고르기…", "Pick a file…"), style="Big.TButton", command=self.pick).pack(side="left", padx=(6, 0))
         self.auto_btn = ttk.Button(row, text=L("연속 재생…", "Auto play…"), style="Big.TButton", command=self.auto)
         self.auto_btn.pack(side="left", padx=(6, 0))
@@ -1233,6 +1236,36 @@ class App:
                               "No result for this game yet — use [Make stats] or [Quick stats] first"))
 
     SITE = "https://hotscrap.com/donut/"
+    REPLAY = "https://hotscrap.com/replay/"
+
+    def route(self):
+        """route stats: the game on the site's 2D replay (hotscrap.com/replay) with the stats panel — the heroes' paths
+        on the map over a time range picked on the timeline, the donuts / graphs of that range. The game: the result
+        picked on the right, else the replay picked on the left. Full stats only (a quick result has no playback)."""
+        import hsd
+        sel = self.res.selection()
+        right = OUT_DIR / sel[0] if sel and sel[0] != "-" else None
+        p = self.selected()
+        left = result_of(p) if p else None
+        f = (right or left) if getattr(self, "_last_list", "") == "res" else (left or right)
+        if not f or not f.exists():
+            return self.status.set(L("경기를 고르세요 — 왼쪽 리플레이(세부 통계가 있는 것) 또는 오른쪽 결과",
+                                     "Pick a game — a replay on the left (with full stats) or a result on the right"))
+        if kind_of(f) != "full":
+            return self.status.set(L("동선 통계는 세부 통계 결과만 됩니다 — 간이 통계에는 재생 자료가 없습니다. [통계 만들기]를 먼저 하세요",
+                                     "Route stats need full stats — a quick result has no playback data. Use [Make stats] first"))
+        if not self.server:
+            self.server = hsd.serve(OUT_DIR)
+
+        def go():
+            if self.site_ok():
+                src = self.server + "files/" + urllib.parse.quote(f.name)
+                webbrowser.open(self.REPLAY + "?src=" + urllib.parse.quote(src, safe=""))
+                self.say(L(f"동선 통계 여는 중: {f.name}", f"Opening route stats: {f.name}"))
+            else:
+                self.say(L("동선 통계는 사이트(hotscrap.com)에서 열립니다 — 인터넷 연결을 확인하세요",
+                           "Route stats open on the site (hotscrap.com) — check the internet connection"))
+        threading.Thread(target=go, daemon=True).start()
 
     def site_ok(self):
         """the site is reachable and its viewer can take a file from this program (?src=); asked once per run"""

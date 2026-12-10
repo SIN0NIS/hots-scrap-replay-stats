@@ -40,7 +40,7 @@ BOARD = ["SoloKill", "Assists", "Deaths", "SiegeDamage", "HeroDamage", "Healing"
          "CreepDamage", "DamageTaken", "TimeCCdEnemyHeroes", "TimeSpentDead"]   # from CreepDamage on: extra columns, not on the game's board
 OBJ = "전장 오브젝트 (탑승 등)"
 RECAP = 15 * 16       # death recap window: the last 15 s before a death (game loops)
-SLOT = 15              # seconds per time slot of the rows (the page's time / level range filter)
+SLOT = 5               # seconds per time slot of the rows (the page's time / level range filter; 15 before 2026-12-10)
 # what is not read straight off the game's records: shown hatched (slice) or flagged (whole measure), with why and how
 WHY = {
     "aa": ("평타 추가분 (추정)",
@@ -580,6 +580,15 @@ def build(sync, meta_path):
         for r, c in zip(hl_, AJ.healing(hl_, eff_id, ATB, lv_of)):
             comp[id(r)] = [c["b"], c["c"], c["o"]]
     hits = collections.defaultdict(list)
+    try:            # quest estimates: which quests count hits, and every player's damage hits in order
+        import quest_table
+        QR, QT = ({}, {}) if quick else (quest_table.rules(build_no), quest_table.quests(build_no))
+    except Exception:
+        QR, QT = {}, {}
+    qhits = collections.defaultdict(list)
+    if QR:
+        for r in sorted((r for r in recs if r["kind"] == 0), key=lambda r: r["loop"]):
+            qhits[r["src"][1]].append(r)
     CCT = None if quick else GD.cc(build_no)
     for r in recs:
         s, t = r["src"][1], r["tgt"][1]
@@ -1050,6 +1059,28 @@ def build(sync, meta_path):
                                  "name": N["strings"].get(f"Button/Name/{bid}") or t["talent"],
                                  "ne": NE.get(f"Button/Name/{bid}") or t["talent"],
                                  "icon": pic("abilitytalents/" + info["icon"]) if info.get("icon") else None})
+        # quest stacks estimated from the hits (quest_table.rules): "+n per hit of this damage effect", from the pick on
+        if QR and not quick:
+            qs = []
+            for t in d["talents"]:
+                rr = QR.get(t["id"])
+                if not rr:
+                    continue
+                want, n, ch = set(rr["d"]), 0, []
+                info = QT.get(t["id"]) or [None, None, None]
+                for r in qhits.get(p, ()):
+                    if r["loop"] < t["loop"] or skill(r["effect"], p, 0)[1] not in want:
+                        continue
+                    if rr["hero"] and not (r["tgt"] in HU and r["tgt"][1] in players and players[r["tgt"][1]]["team"] != v["team"]):
+                        continue
+                    n += rr["v"]
+                    if info[2]:
+                        n = min(n, info[2])
+                    if not ch or ch[-1][1] != int(n):
+                        ch.append([int(r["loop"]), int(n)])
+                qs.append([t["id"], info[1], info[2], ch, 1 + int(rr.get("drop", 0))])   # 1 = estimated, 2 = + can go down
+            if qs:
+                d["quest"] = qs
         # events for the board under a time / level range (game clock seconds): final blows, takedowns, deaths and
         # the time spent dead (death -> revive, or the end of the game)
         gc = lambda loop: round(max(0, (loop - gates) / 16), 2)
@@ -1516,7 +1547,7 @@ body:not(.f-v) #dims,body:not(.f-v) #mnote{display:none!important}#ff-v{margin:6
 .pane>h2,.cside>h2,.cside>h3{grid-column:1/-1}.pane>.legend,.pane>.detail,.cside>.legend{grid-column:2;margin-top:0}
 @media (orientation:portrait){.pane>.donut,.pane>.legend,.pane>.detail,.cside>.donut,.cside>.legend,.cside>.d2,.cside>.l2{grid-column:1/-1}.pane>.donut,.cside>.donut,.cside>.d2{justify-self:center;margin-bottom:6px}.pane,.cside{column-gap:8px}#panel .legend{font-size:12px}#panel .phead{padding:6px 10px}#panel h2{margin:4px 0 2px}#panel .legend div{gap:4px;padding:2px}#panel .legend .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;flex:1;min-width:0;overflow:hidden;white-space:normal;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}#panel .legend .v{font-size:11px}#board,#tstat{scroll-margin-top:12px}}
 .board.tal{width:100%}.board.tal td.tc small{display:none}.board.tal th.tc,.board.tal td.tc{width:auto;padding:3px 1px;font-size:10px;white-space:normal}
-.board.tal img.tal{width:30px;height:30px;margin:0 auto}.board.tal a.bgo{display:inline-block;white-space:nowrap;font-size:12px;padding:2px 8px;border:1px solid var(--border-secondary,rgba(128,128,128,.4));border-radius:999px;text-decoration:none;color:var(--text-info,#4a9eff)}.board.tal td.who{max-width:64px}
+.board.tal img.tal{width:30px;height:30px;margin:0 auto}.vitb{margin-top:8px}.vitb td,.vitb th{text-align:center;font-size:12px;white-space:nowrap;padding-left:4px;padding-right:4px}.vitb td.who{max-width:none;min-width:84px}.qst{position:relative;margin:2px 2px 0;height:14px;border-radius:7px;background:rgba(128,128,128,.18);overflow:hidden;font-size:10px;line-height:14px;white-space:nowrap}.qst i{position:absolute;left:0;top:0;bottom:0;background:rgba(216,178,96,.45)}.qst.ok i{background:rgba(77,188,146,.5)}.qst span{position:relative}.board.tal a.bgo{display:inline-block;white-space:nowrap;font-size:12px;padding:2px 8px;border:1px solid var(--border-secondary,rgba(128,128,128,.4));border-radius:999px;text-decoration:none;color:var(--text-info,#4a9eff)}.board.tal td.who{max-width:64px}
 #panel{z-index:100000;padding:0 12px 30px;width:auto;box-shadow:none}
 .phead{position:sticky;top:0;z-index:3;background:var(--surface-2);margin:0 -12px 8px;padding:10px 12px;border-bottom:1px solid var(--grid);flex-wrap:nowrap}
 .phead b{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}.phead .px{min-width:0;font-size:12px;line-height:1.3;color:var(--text-secondary)}.phead .x{font-size:14px;padding:7px 14px;flex:none}
@@ -1873,7 +1904,15 @@ function rangeUI(){
  if(g.mode!=="all"){el.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("표시","Show")+'</span>');
   [[false,tr("절대값","Absolute")],[true,tr("비율 (범위 / 전체)","Share (range / whole)")]].forEach(([v,l])=>{const b=document.createElement("button");b.textContent=l;if(cur.rel===v)b.className="on";b.onclick=()=>{cur.rel=v;refresh()};el.appendChild(b)})}
 }
-function refresh(){board();show()}
+function refresh(){board();show();routeTell()}
+// inside the 2D replay (hotscrap.com/replay, its route stats panel), by messages only (apps share no functions):
+// {donut:"open",buf} opens a game, {donut:"range",r:[a,b]|null} sets the range (seconds from the gates, null = whole
+// game); ours goes back as {donut:"range",r} (undefined: a level / per-team range the replay can't mark)
+let routeQuiet=false;
+addEventListener("message",async e=>{const m=e.data;if(e.origin!==location.origin||!m||!m.donut)return;
+ if(m.donut==="open"){try{await openBytes(m.buf);e.source.postMessage({donut:"opened"},location.origin)}catch(x){e.source.postMessage({donut:"error",msg:String(x&&x.message||x)},location.origin)}}
+ else if(m.donut==="range"&&D){const g=cur.rg;if(!m.r)g.mode="all";else{g.mode="time";g.lo=m.r[0]/60;g.hi=m.r[1]/60}cur.a=cur.b=null;routeQuiet=true;try{refresh()}finally{routeQuiet=false}}});
+function routeTell(){if(routeQuiet||window.parent===window)return;const g=cur.rg;try{window.parent.postMessage({donut:"range",r:g.mode==="all"?null:g.mode==="time"?[g.lo*60,g.hi*60]:undefined},location.origin)}catch(e){}}
 // what the panel shows on the stats tab: one hero (view "one") or the picked heroes of each team side by side ("cmp")
 function show(){if(cur.tab==="death")return;if(CMP())drawCmp();else if(cur.h!==null)draw();save()}
 // the open panel is kept: across tabs, other games (same player, else same hero) and page reloads
@@ -2176,6 +2215,7 @@ function board(){
   pb.querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=b.dataset.p;let s=PN().filter(x=>x!==k);if(s.length===PN().length){s.push(k);if(s.length>2)s.shift()}if(!s.length)return;cur.panes=s;save();board();show()})}
  cmpBar();bmbar();for(const id of ["tstat","board"]){const e=document.getElementById(id);e.className="board";e.onclick=null}
  document.getElementById("tstat").innerHTML="";
+ {const vb=document.getElementById("vitb");if(vb&&cur.tab!=="tal")vb.remove()}
  if(cur.tab==="death")return deaths();
  rangeUI();
  if(cur.tab==="tal")return talents();
@@ -2409,15 +2449,47 @@ function stair(){if(typeof hideTip==="function")hideTip();
    +`<td class="tc sv"><b>${sfmt(T)}</b></td>`+(sw?cell(ex(s,sw[0],sw[1]),T,1):"")+BANDS.slice(0,nb).map((_,b)=>{const w=bw(b);return cell(ex(s,w[0],w[1]),T)}).join("");
   if(i!==undefined){r.style.cursor="pointer";r.title=tr("눌러서 이 영웅 선을 빼기","Click to drop this hero's line");r.onclick=()=>{G.delete(i);link()}}});
 }
+// quest stacks (h.quest, "fullposq" playbacks): [talent id, target, cap, [[loop, count], ...changes]]
+const QOF=(h,x)=>(h.quest||[]).find(q=>q[0]===x.id),QAT=(ch,lp)=>{let v=0;for(const [l,n] of ch){if(l>lp)break;v=n}return v};
+function QSTAT(q){const ch=q[3],fin=ch.length?ch[ch.length-1][1]:0,mx=Math.max(0,...ch.map(c=>c[1])),tg=q[1],done=tg?ch.find(c=>c[1]>=tg):null;return {fin,mx,tg,done}}
+function QCELL(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q),w=win(h);
+ let t=s.done?`✔ ${clock(s.done[0])}`:s.tg?`${s.fin}/${s.tg}`:`${s.fin}`+(s.mx>s.fin?` (${tr("최대","max")} ${s.mx})`:"");
+ if(w){const a=QAT(q[3],D.gates+w[0]*16),b=QAT(q[3],D.gates+Math.min(w[1],D.end)*16);t+=` · ${tr("구간","range")} ${b-a>=0?"+":""}${b-a}`}
+ const f=s.tg?Math.min(1,s.mx/s.tg):1;return `<div class="qst${s.done?" ok":""}"><i style="width:${Math.round(f*100)}%"></i><span>${q[4]?"≈ ":""}${t}</span></div>`}
+function QTIP(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
+ return " — "+tr("퀘스트","Quest")+": "+(s.done?tr(`${clock(s.done[0])}에 완료(${s.tg})`,`completed at ${clock(s.done[0])} (${s.tg})`):s.tg?tr(`${s.fin}/${s.tg} 진행, 미완료`,`${s.fin}/${s.tg}, not completed`):tr(`끝 ${s.fin} · 최대 ${s.mx}`,`end ${s.fin} · max ${s.mx}`))
+ +(q[4]?" — "+tr("맞힌 횟수로 센 추정","estimated from the hits")+(q[4]===2?tr(" (죽으면 줄어드는 몫은 빠짐)"," (stacks lost on death not taken off)"):""):"")}
+// life / CC once a second (h.vit, "passq" playbacks): one row a hero, over the range (or the whole game)
+function VITT(ix){let t=document.getElementById("vitb");
+ if(!D.heroes.some(h=>h.vit)||!ix.length){if(t)t.remove();return}
+ if(!t){t=document.createElement("table");t.id="vitb";t.className="board vitb";document.getElementById("board").after(t)}
+ // columns: one state each, or a few summed (title lists the parts). Keys: hsd vit (pos_script.QCC_KEYS)
+ const CC=[[["st"],"기절","Stun"],[["ro"],"속박","Root"],[["si"],"침묵","Silence"],[["sl"],"둔화","Slow"],
+  [["bl","ta","fe","zz","sx","ts"],"그 외 제어","Other CC",[["bl","실명","Blind"],["ta","도발","Taunt"],["fe","공포","Fear"],["zz","수면","Sleep"],["sx","정지(가둠)","Stasis"],["ts","시간 정지","Time stop"]]],
+  [["vu"],"취약","Vulnerable"],[["un"],"저지 불가","Unstoppable"],[["iv","pr"],"무적·보호","Invulnerable",[["iv","무적","Invulnerable"],["pr","보호","Protected"]]],
+  [["pc","tc"],"은신","Stealth",[["pc","은신","Stealth"],["tc","잠깐 은신","Brief stealth"]]],[["mo"],"탈것","Mounted"]].filter(c=>D.heroes.some(h=>h.vit&&c[0].some(k=>h.vit[k])));
+ const sec=v=>v>=60?mmss(v):(Math.round(v*10)/10)+tr("초","s");
+ let html=`<tr><td colspan="${4+CC.length+1}" class="tsh">${tr("생존·상태","Life & states")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""} <small style="font-weight:400">${tr("1초마다 읽은 체력, 1/8초마다 센 상태 — 그 상태로 있던 시간","life read every second, states counted every 1/8 s — time spent under each")}</small></td></tr>`
+  +`<tr><th></th><th></th><th>${tr("평균 체력","Avg life")}</th><th>${tr("최저 체력","Lowest")}</th>${CC.map(c=>`<th>${tr(c[1],c[2])}</th>`).join("")}<th>${tr("평균 이속","Avg speed")}</th></tr>`;
+ D.heroes.forEach((h,i)=>{if(!ix.includes(i)||!h.vit)return;const v=h.vit,w=win(h),L=v.l.length;
+  let a=0,b=L-1;if(w){const lo=D.gates+w[0]*16,hi=D.gates+Math.min(w[1],1e6)*16;while(a<L&&v.l[a]<lo)a++;while(b>=a&&v.l[b]>hi)b--}
+  if(b<a){html+=`<tr class="hr t${h.team}">${who(h,i)}<td colspan="${3+CC.length}" class="dash">-</td></tr>`;return}
+  let s=0,n=0,mn=1,sp=0,ns=0;for(let k=a;k<=b;k++){if(v.mx[k]>0&&v.hp[k]>0){const f=v.hp[k]/v.mx[k];s+=f;n++;if(f<mn)mn=f}if(v.sp&&v.sp[k]>0){sp+=v.sp[k];ns++}}
+  const d=key=>v[key]?Math.max(0,v[key][b]-(a>0?v[key][a-1]:0))/8:null;
+  html+=`<tr class="hr t${h.team}">${who(h,i)}<td>${n?Math.round(100*s/n)+"%":"-"}</td><td>${n?Math.round(100*mn)+"%":"-"}</td>${CC.map(c=>{const xs=c[0].map(d),x=xs.some(y=>y!==null)?xs.reduce((p,y)=>p+(y||0),0):null;
+   const tip=c[3]?` title="${c[3].map(([k,ko,en])=>tr(ko,en)+" "+sec(d(k)||0)).join(" · ")}"`:"";
+   return `<td${tip}>${x===null?"-":x?sec(x):'<span class="dash">0</span>'}</td>`}).join("")}<td title="${tr("움직인 동안의 평균","average while moving")}">${ns?(sp/ns/100).toFixed(2):"-"}</td></tr>`});
+ t.innerHTML=html}
 function talents(){
  const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20];tb.className="board tal";
  tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+(window.DONUT_SITE?"<th></th>":"")+"</tr>";
  const ix=IDX();if(!ix.length)tb.innerHTML+=HINT();
  D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const r=tb.insertRow();r.className="hr t"+h.team;
   r.innerHTML=who(h,i)+T.map(t=>{const x=h.talents.find(y=>y.lv===t);
-   return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small></td>`:'<td class="tc dash">-</td>'}).join("")+buildGo(h);
+   return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})${QTIP(h,x)}">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small>${QCELL(h,x)}</td>`:'<td class="tc dash">-</td>'}).join("")+buildGo(h);
   r.style.cursor="pointer";r.title=tr("눌러서 이 영웅의 세부 통계","Click for this hero's detail stats");if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk");
   r.onclick=e=>{if(e.target.closest("button,a"))return;if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()}});
+ VITT(ix.length?ix:D.heroes.map((_,i)=>i));
  const pick=CMP()?[...cur.sel].sort((a,b)=>a-b):cur.h!==null?[cur.h]:[],ts=document.getElementById("tstat");
  if(pick.length){scores(ts,pick);ts.insertRow(0).innerHTML=`<td colspan="${COLS.length+3}" class="tsh">${tr("통계","Stats")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""}</td>`}
  else ts.innerHTML=`<tr><td class="tsh" style="font-weight:400">${tr("영웅 줄을 누르면 그 영웅의 통계와 도넛이 나옵니다","Click a hero row for their stats and donuts")}</td></tr>`;
