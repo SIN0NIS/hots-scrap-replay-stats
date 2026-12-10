@@ -25,6 +25,16 @@ HERE = pathlib.Path(__file__).parent
 CAL = HERE / "catalog_cal"
 NONE = 65535
 OK_TYPES = {0: {"CEffectDamage"}, 2: {"CEffectCreateHealer", "CEffectModifyUnit", "CEffectDamage"}}
+# a ModifyUnit is a heal only when its name says so (else cooldowns, dummies, turret turns): 98348 named Johanna's
+# Laws of Hope heal CrusaderFallingSwordInitailStasisExpireDummy, one off (2026-12-10)
+HEALISH = re.compile(r"Heal|Life|Regen|Leech|Vamp|Restore", re.I)
+
+
+def type_ok(name, typ, kind):
+    allowed = OK_TYPES.get(kind)
+    if allowed is None:
+        return True
+    return typ in allowed and (kind != 2 or typ != "CEffectModifyUnit" or bool(HEALISH.search(name)))
 
 
 def _u16(b, o):
@@ -164,7 +174,7 @@ class Names:
                 inside = True
                 if self.absent and self.owner.get(n) in self.absent:
                     continue
-                ok = allowed is None or self.types.get(n) in allowed
+                ok = type_ok(n, self.types.get(n), kind)
                 if d and not ok:
                     continue
                 score = (not ok, not (h and (h in n.lower() or h == self.owner.get(n))), abs(d), rank)

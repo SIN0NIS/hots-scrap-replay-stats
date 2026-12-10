@@ -75,6 +75,16 @@ WHY = {
              "리플레이 명령 기록에서 시전 시점을 찾고(특성을 고른 뒤 처음 쓴 기술, 재사용 대기시간 간격), 그 뒤 지속시간 동안 "
              "아군 평타 피해 기록 × 흡혈 비율. '기록 없음' 몫을 넘지 않게 자름. 시전 범위 밖 아군도 넣고, 죽은 미니언에게 준 "
              "평타는 기록이 빠져 조금 적게 잡힐 수 있음."),
+    "lustrec": ("남에게 준 흡혈",
+                "이 기술은 아군에게 평타 흡혈 버프를 걸고, 게임은 그 흡혈을 시전자의 치유 점수로 침(흡혈한 아군의 자가 치유가 "
+                "아님: 12-08 용의 둥지 그레이메인 자가 치유 0, 11-28 블랙하트 항만 레가르 치유 점수 − 기록 = 아군·자신 흡혈 합과 같음).",
+                "회복량은 흡혈 기록 그대로(정확). 리플레이 명령 기록에서 시전 시각을 찾고 지속시간 안에 아군 평타로 생긴 회복 기록을 "
+                "시전자 쪽으로 옮김, 대상 = 흡혈한 아군. 그 시간에 아군이 원래 가진 흡혈(특성 등)도 같이 옮겨질 수 있음."),
+    "shield": ("자기 보호막 (막은 피해)",
+               "게임은 자기 보호막이 막은 피해를 자가 치유 점수에 넣지만, 보호막은 치유 기록을 남기지 않음. 아군이 걸어 준 보호막은 "
+               "받은 쪽 자가 치유에 들어가지 않음(받기만 한 영웅은 자가 치유 0).",
+               "맞은 기록의 '보호막에 막힘' 양을 10초 칸마다 더해, 그 칸의 자가 치유 점수 중 기록으로 설명 안 되는 몫까지만 넣음. "
+               "기록으로는 누가 건 보호막인지 몰라서, 같은 칸에 아군 보호막과 회복 구슬 등이 겹치면 조금 섞일 수 있음."),
     "cc": ("가한 CC 전체가 추정",
            "게임은 CC 시간을 종류별(기절·속박·침묵·나머지) 합계로만 저장하고, 어떤 기술로 누구에게 걸었는지는 남기지 않음.",
            "적 영웅을 맞힌 기록마다 그 기술의 효과 트리(게임 XML)에서 찾은 CC 지속시간을 더해 기술·대상 비율을 내고, "
@@ -128,6 +138,18 @@ WHY_EN = {
              "Cast times from the replay's commands (the skill first used after the talent, its cooldown apart), then allied "
              "basic-attack damage records over the buff's duration × the life steal share, cut to the '(no record)' rest. "
              "Allies out of range count too; hits on minions that died lose their records, so it can come out a little low."),
+    "lustrec": ("Life steal given to allies",
+                "This skill gives allies basic-attack life steal, and the game counts that healing as the caster's healing "
+                "score, not the ally's self healing.",
+                "Amounts are the life steal records as they are (exact). Cast times from the replay's commands; heal records "
+                "from allied basic attacks during the buff are moved to the caster, target = the ally who stole. An ally's "
+                "own life steal (talents) in that time moves too."),
+    "shield": ("Own shields (damage absorbed)",
+               "The game counts damage absorbed by the hero's own shields as self healing, but shields leave no heal "
+               "record. Shields from allies do not count for the one who got them.",
+               "The 'blocked by shields' part of the hits taken, per 10 s window, up to the self healing score the records "
+               "leave unexplained in that window. Records don't say whose shield it was, so allied shields or regen globes "
+               "in the same window can mix in a little."),
     "cc": ("All of the CC dealt is an estimate",
            "The game keeps CC time only as totals per kind (stun / root / silence / the rest), not which skill hit whom.",
            "Every enemy-hero hit adds the CC duration found in that skill's effect tree (game XML), giving the skill / "
@@ -284,6 +306,23 @@ def hero_keys(h):
     # take over the ability's own effects
     tal = [(k, b, t) for k, b, t in keep if not any(k in n for n in names)]
     return sorted(tal, key=lambda t: -len(t[0])) + sorted(abil, key=lambda t: -len(t[0]))
+
+
+# effects named like a basic attack that carry an ability / talent of their own in the id: the bonus hit is its own
+# row, as Tychus's Minigun already was (VarianHeroWeaponHeroicStrikeDamage was counted as Varian's basic attack,
+# OrpheaWeaponOverflowingChaosDamage as Orphea's; 2026-12-10). Fenix's weapon modes are his basic attacks.
+AA_NAMED_KEEP = {"FenixPhaseBomb"}
+
+
+def aa_bonus_face(eff, keys, strings):
+    """(button, is talent) when a weapon-named effect names one of the hero's own abilities / talents"""
+    if not eff or not keys or not re.search(r"Weapon\w*Damage(Hero)?$", eff):
+        return None
+    core = re.sub(r"(Hero)?Weapon|Damage(Hero)?$", "", eff)
+    for k, b, t in keys:
+        if len(k) >= 5 and k in core and b not in AA_NAMED_KEEP and strings.get(f"Button/Name/{b}"):
+            return b, t
+    return None
 
 
 def own_face(eff, keys):
@@ -501,6 +540,8 @@ def build(sync, meta_path):
             lab = skill_label(eff, face or guess, N, talents)
             if own and lab[2] == own[0]:
                 lab = (lab[0], own[1], lab[2])
+            if lab[0] == AA_BASE and (bon := aa_bonus_face(eff, tal_keys.get(u), N["strings"])):
+                lab = (N["strings"][f"Button/Name/{bon[0]}"], bon[1], bon[0])
             if (lab[0] == eff or lab[0] == "(알 수 없음)") and p not in players:
                 # not a hero's: name it by who owns it (the AI side's towers / minions, neutral mercenaries)
                 e = eff or ""
@@ -641,6 +682,44 @@ def build(sync, meta_path):
             lab, eff = skill(r["effect"], s, r["kind"])
             note(lab, r["effect"], s, r["kind"], v)
             heals[s].append((lab, eff, t, v, r["loop"], comp.get(id(r))))
+
+    # Bloodlust: the life steal it gives IS in the records (a heal by the ally's own basic attack, target = the enemy
+    # hit), but the game scores it as the caster's healing, not the ally's self healing (LEECH_GIVERS; checked on 4
+    # games, 2026-12-10): moved to the caster, target = the ally who stole. No such record -> the old estimate below.
+    lust_moved = set()
+    for p in ([] if quick else players):
+        for tal, (btn, dur, share, cd) in LEECH_GIVERS.items():
+            picked = next((t["loop"] for t in trk.get("talents", []) if t["player"] == p and t["talent"] == tal), None)
+            if picked is None:
+                continue
+            try:
+                loops = cast_loops(user_casts(meta["replay"], p), picked, cd)
+            except Exception as e:
+                print("leech casts:", e)
+                loops = []
+            lab = (N["strings"].get(f"Button/Name/{btn}", btn), True, btn)
+            moved = []
+            for a_ in players:
+                if players[a_]["team"] != players[p]["team"]:
+                    continue
+                keep = []
+                for h in heals[a_]:
+                    if h[0][2] == "@AA" and any(c <= h[4] <= c + dur * 16 + 8 for c in loops):
+                        moved.append((lab, h[1], a_, h[3], h[4], None))
+                    else:
+                        keep.append(h)
+                heals[a_] = keep
+            if moved:
+                heals[p] += moved
+                ul[lab]["lustrec"] += sum(h[3] for h in moved)
+                lust_moved.add((p, tal))
+    # shields: what a hero's shields soaked up is in each hit he took (+92), and the game counts his own shields in
+    # his self healing (Johanna 19,756 self healing, no heal record, 19,856 soaked; heroes with only allies' shields
+    # on them: self healing 0). Kept per player as (loop, amount); fitted to the score in the self healing below.
+    soaked = collections.defaultdict(list)
+    for r in recs:
+        if r["kind"] == 0 and r["tgt"] in HU and r["tgt"][1] in players and (x := r["amt"].get(92, 0)) > 0:
+            soaked[r["tgt"][1]].append((r["loop"], x))
 
     pics, SK, SKI, WHO, WHOI = {}, [], {}, [], {}
     RAW_SK = {"VehicleDragonKnightBullRushDamage": ("용기사 · 맹렬한 돌진", "Dragon Knight · Savage Charge", "abilitytalents/storm_ui_icon_dragonknight_savagecharge.png"),
@@ -944,7 +1023,7 @@ def build(sync, meta_path):
         lust = collections.Counter()       # estimates kept apart: [보정 끔] shows the records only
         for tal, (btn, dur, share, cd) in LEECH_GIVERS.items():
             picked = next((t["loop"] for t in trk.get("talents", []) if t["player"] == p and t["talent"] == tal), None)
-            if picked is None or quick:
+            if picked is None or quick or (p, tal) in lust_moved:
                 continue
             try:
                 loops = cast_loops(user_casts(meta["replay"], p), picked, cd)
@@ -994,16 +1073,58 @@ def build(sync, meta_path):
             return lab, False, None
 
         nl_h = norec_label(sc("Healing", p), hlw, wdelta("Healing", p), True, tuple(LEECH_GIVERS[k][0] for k in LEECH_GIVERS))
-        nl_s = norec_label(sc("SelfHealing", p), slw, wdelta("SelfHealing", p), False)
+        # own shields (see soaked above): per 10 s window up to the self healing the records leave unexplained
+        shc, shn = collections.Counter(), collections.Counter()
+        shw = collections.defaultdict(collections.Counter)
+        sh_btn = ()
+        tot_s, wt_s = sc("SelfHealing", p), wdelta("SelfHealing", p)
+        if soaked.get(p) and tot_s > 0:
+            recw = collections.Counter()
+            for ws in slw.values():
+                for i, x in ws.items():
+                    recw[i] += x
+            sw = collections.Counter()
+            for L, x in soaked[p]:
+                sw[win(L)] += x
+            picked_t = {t["talent"] for t in trk.get("talents", []) if t["player"] == p}
+            rows_ = HC.table().get(v["hero"], [])
+            by_t = {b_ for b_, tid, _, _ in rows_ if tid}
+            sh_btn = tuple(dict.fromkeys(b_ for b_, tid, kd, _ in rows_ if "s" in kd and (tid in picked_t if tid else b_ not in by_t)))
+            if wt_s and sum(wt_s) > 0:
+                # window by window the two kinds part cleanly: a hero with shields of his own gains self healing
+                # as large as the soak in the very window, one shielded only by allies gains none (6 games)
+                wt_ = [x * tot_s / sum(wt_s) for x in wt_s]
+                fit = {i: min(1.0, max(0.0, wt_[i] - recw[i]) / x) if i < len(wt_) else 0 for i, x in sw.items()}
+            elif sh_btn:          # no 10 s scores (older results): only a hero known to shield himself
+                room = max(0.0, tot_s - sum(sl.values()))
+                fit = {i: min(1.0, room / sum(sw.values())) for i in sw}
+            else:
+                fit = {}
+            nm_ = [N["strings"].get(f"Button/Name/{b_}", b_) for b_ in sh_btn[:3]]
+            slab = (("자기 보호막: " + " · ".join(nm_)) if nm_ else "자기 보호막", False, sh_btn[0] if sh_btn else None)
+            cand_en[slab[0]] = ("Own shields: " + " · ".join(NE.get(f"Button/Name/{b_}", b_) for b_ in sh_btn[:3])) if nm_ else "Own shields"
+            for L, x in soaked[p]:
+                y = x * fit.get(win(L), 0)
+                if y > 0:
+                    k = slab, ("자신", bk(L))
+                    shc[k] += y
+                    shn[k] += 1
+                    shw[k][win(L)] += y
+            if shc:
+                ul[slab]["shield"] += 1
+        slw_all = collections.defaultdict(collections.Counter, {**slw, **shw})
+        nl_s = norec_label(sc("SelfHealing", p), slw_all, wdelta("SelfHealing", p), False, sh_btn)
         d["m"]["healed"] = {"rows": rowsn(exact(sc("Healing", p), hl + lust, hln, hlw, wdelta("Healing", p), nl_h), adj[p]["healed"]), "note": (
             f"합계 = 리플레이 기록 치유 점수 {sc('Healing', p):,}. 기술·대상별 값은 치유 기록 그대로(실제 들어간 양, 넘친 치유 제외). "
             f"버프로 차는 지속 회복은 기록이 없어 '기록 없음' 조각"),
             "ne": f"Total = replay healing score {sc('Healing', p):,}. Skill / target values are the heal records as they are "
                   "(what went in, overhealing left out); regeneration from buffs leaves no record → the '(no record)' slice"}
-        d["m"]["self"] = {"rows": rowsn(exact(sc("SelfHealing", p), sl, sln, slw, wdelta("SelfHealing", p), nl_s), adj[p]["self"]), "note": (
-            f"합계 = 리플레이 기록 자가 치유 점수 {sc('SelfHealing', p):,}. 기술별 값은 기록 그대로. 버프로 차는 지속 회복·치유의 샘·회복 구슬과 "
+        d["m"]["self"] = {"rows": rowsn(exact(sc("SelfHealing", p), sl + shc, sln + shn, slw_all, wdelta("SelfHealing", p), nl_s), adj[p]["self"]), "note": (
+            f"합계 = 리플레이 기록 자가 치유 점수 {sc('SelfHealing', p):,}. 기술별 값은 기록 그대로. 게임은 자기 보호막이 막은 피해도 자가 치유로 쳐서 "
+            f"'자기 보호막' 조각은 맞은 기록의 보호막 몫. 버프로 차는 지속 회복·치유의 샘·회복 구슬과 "
             f"미니언을 때려 얻은 흡혈 일부는 기록이 없어 '기록 없음' 조각"),
             "ne": f"Total = replay self healing score {sc('SelfHealing', p):,}. Per-skill values are the records as they are; "
+                  "the game counts damage absorbed by the hero's own shields as self healing ('Own shields': the shield part of the hits taken); "
                   "regeneration from buffs, fountains, regen globes and some life steal off minions leave no record → the '(no record)' slice"}
         d["m"]["taken"] = {"rows": rows(a["taken"], cnt=an["taken"]), "note": f"리플레이 기록 점수 {sc('DamageTaken', p):,}", "ne": f"Replay score {sc('DamageTaken', p):,}"}
         if quick:         # no records: the score total as one slice (by whom: enemy heroes / everything)
@@ -1462,7 +1583,7 @@ body.bm-fold #board,body.bm-fold #tstat{display:none!important}
 .sq{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .bkh{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--text-secondary);margin:-2px 0 8px}.bkh .fact{opacity:.85}
 .bkt{font-size:11px;color:var(--text-secondary)}
-.bar .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary)}
+.bar .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary)}.bar.avg{grid-template-columns:minmax(80px,230px) minmax(60px,1fr) minmax(96px,150px)}.bar.avg .n{line-height:1.15}.bar.avg .n b{font-size:15px;color:var(--text-primary)}.bar.avg .n small{display:block;font-size:11px}.avgnote{font-size:12px;color:var(--text-secondary);margin:2px 0 6px}
 .ic{width:26px;height:26px;border-radius:4px;vertical-align:middle;margin-right:6px;flex:none;object-fit:cover}.ic.noic{display:inline-block;background:var(--w07);box-sizing:border-box;border:1px dashed var(--grid)}
 button .ic{width:24px;height:24px;margin:-3px 6px -3px -4px}
 .check{font-size:13px;margin:-4px 0 12px;padding:6px 10px;border-radius:6px;background:var(--surface-2);display:inline-block}
@@ -1878,7 +1999,10 @@ function win(h){const g=cur.rg;h=h||(cur.h!==null?H():null);if(cur.tab==="death"
 function inW(r,w){if(!w)return true;if(r[3]<0)return false;const t=(r[3]+0.5)*D.slot;return t>=w[0]&&t<w[1]}
 function inR(r){return inW(r,win())}
 // value shown: "abs" amounts, "pct" each slice's share, "n" hit counts (rows' 5th value; old / quick files have none)
-const VM=()=>cur.vm==="n"&&!(D&&D._cnt)?"abs":cur.vm,V=r=>VM()==="n"?(r[4]||0):r[2],
+// "avg": the donuts keep the amounts, the bars under them show each item's amount per hit (amount / records caught);
+// not for measures scaled up to the score (siege, mercs: the amounts grow, the counts don't)
+const AVGOFF=()=>{try{const m=M();return !m||m.est==="scaled"||cur.tab==="death"||CMP()}catch(e){return true}},
+ VM=()=>(cur.vm==="n"||cur.vm==="avg")&&!(D&&D._cnt)?"abs":cur.vm==="avg"&&AVGOFF()?"abs":cur.vm,V=r=>VM()==="n"?(r[4]||0):r[2],
  ps=(v,t)=>t>0?(v/t*100).toFixed(1)+"%":"-",av=v=>fmt(Math.round(v*10)/10)+unit(),
  tipv=(v,t)=>VM()==="pct"?`${ps(v,t)} · ${av(v)}`:`${av(v)} (${ps(v,t)})`;
 const ALL=[0,Infinity],rel=()=>cur.rel&&cur.rg.mode!=="all",pct=(v,f)=>f>0?(v/f*100).toFixed(v/f<0.1?1:0)+"%":"-";
@@ -1949,7 +2073,7 @@ function selSpec(){const full=[0,1].filter(t=>D.heroes.every((h,i)=>h.team!==t||
  return {selTeams:full,sel:[...cur.sel].filter(i=>!full.includes(D.heroes[i].team)).map(i=>keyOf(D.heroes[i])),sw:[...cur.sel].filter(i=>SD(i)!==D.heroes[i].team).map(i=>keyOf(D.heroes[i]))}}
 function restore(){let s=null;try{s=JSON.parse(localStorage.getItem("donut.view")||"null")}catch(e){}
  cur.sel=new Set();cur.side={};cur.h=null;cur.keepH=null;cur.view=null;if(!s)return;
- if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n"].includes(s.vm))cur.vm=s.vm;if(s.adj===false)cur.adj=false;if(Array.isArray(s.panes)&&s.panes.length)cur.panes=s.panes.slice(0,2);if(typeof s.sc==="number")cur.sc=s.sc;cur.scum=!!s.scum;
+ if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n","avg"].includes(s.vm))cur.vm=s.vm;if(s.adj===false)cur.adj=false;if(Array.isArray(s.panes)&&s.panes.length)cur.panes=s.panes.slice(0,2);if(typeof s.sc==="number")cur.sc=s.sc;cur.scum=!!s.scum;
  D.heroes.forEach((h,i)=>{if((s.selTeams||[]).includes(h.team))cur.sel.add(i)});(s.sel||[]).forEach(k=>{const j=findHero(k);if(j!==null)cur.sel.add(j)});(s.sw||[]).forEach(k=>{const j=findHero(k);if(j!==null&&cur.sel.has(j))cur.side[j]=1-D.heroes[j].team});const j=findHero(s.h);if(j!==null)cur.h=j;
  cur.view=s.view==="cmp"&&cur.sel.size?"cmp":cur.h!==null?"one":null;if(MOB()){cur.h=null;cur.view=null}}
 // level timeline: one time bar per team with the talent tiers marked; drag on it to pick a time range (snaps to a
@@ -2116,8 +2240,8 @@ function tlBig(){
  const w=s.wins.find(Boolean);if(w)sc.scrollLeft=Math.max(0,s.X(w[0])*Z-120)}
 // whole-game value of each item (f) and of all of them (full), for the relative view
 function ann(items,all){const m=new Map(all.map(x=>[x.k,x.v]));items.forEach(x=>x.f=m.get(x.k)||0);items.full=all.reduce((s,x)=>s+x.v,0);return items}
-function group(dim,filt,all){const m=new Map(),J=new Map();RW(M()).forEach(r=>{if(!all&&cur.tab!=="death"&&!inR(r)||filt&&r[filt[0]]!==filt[1])return;m.set(r[dim],(m.get(r[dim])||0)+V(r));jadd(J,r[dim],r)});
- return [...m].map(([k,v])=>({k,v,j:J.get(k)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
+function group(dim,filt,all){const m=new Map(),J=new Map(),C=new Map();RW(M()).forEach(r=>{if(!all&&cur.tab!=="death"&&!inR(r)||filt&&r[filt[0]]!==filt[1])return;m.set(r[dim],(m.get(r[dim])||0)+V(r));C.set(r[dim],(C.get(r[dim])||0)+(r[4]||0));jadd(J,r[dim],r)});
+ return [...m].map(([k,v])=>({k,v,c:C.get(k),j:J.get(k)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
 // estimated breakdown: rows' record sums ([base, talents, attacker, target, rest, shield, overkill] for damage,
 // [base, healing up/down, rest] for healing) added per slice; shown as shares of the slice's own value
 function jadd(J,k,r){if(!r[5])return;const a=J.get(k);if(!a){J.set(k,r[5].slice());return}r[5].forEach((x,i)=>a[i]+=x)}
@@ -2207,10 +2331,24 @@ function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
  if(!items.length)lg.innerHTML="<div>"+(VM()==="n"?tr("횟수 없음 — 이 항목은 잡힌 기록 없이 점수로만 채워짐 (절대값·비율로 보세요)","No counts: this item is filled from the score only, no records caught (see Amount / Share)"):tr("기록 없음","No records"))+"</div>";
 }
 function bars(title,items,dim,det){
- det=det||document.getElementById("detail");const AI=anyIc(dim,items),mx=items.length?items[0].v:1,st=items.reduce((s,x)=>s+x.v,0);
+ det=det||document.getElementById("detail");if(VM()==="avg")return barsAvg(title,items,dim,det);const AI=anyIc(dim,items),mx=items.length?items[0].v:1,st=items.reduce((s,x)=>s+x.v,0);
  det.innerHTML=`<h2>${title}</h2>`+bkHead(items)+items.map((x,i)=>`<div class="bar"><span class="lab" title="${dim===0?D.sk[x.k].id:""}">${imgP(icon(dim,x.k),AI)}${name(dim,x.k)}${tag(dim,x.k)}</span>
   <div class="tr"><div class="f${unc(dim,x.k)?" unc":""}" style="width:${x.v/mx*100}%;background-color:${color(dim,x.k,i)}"></div><div style="width:${x.v/mx*100}%">${bkStrip(x.j)}</div></div><span class="n">${VM()==="pct"?ps(x.v,st):av(x.v)}${rel()&&x.f!==undefined?" · "+pct(x.v,x.f):""}</span></div>`).join("")||"<div>"+tr("기록 없음","No records")+"</div>";
  det.querySelectorAll(".bar").forEach((b,i)=>{const x=items[i];b.onmousemove=e=>showTip(e,`<b>${name(dim,x.k)}</b>${dim===0?"<br>"+D.sk[x.k].id:""}<br>${tipv(x.v,st)}${VM()==="n"?"":bkTip(x.j,x.v)}`);b.onmouseleave=hideTip});
+}
+// the bars as amount per hit: largest average first, the average in bold, hits and the total under it. Items with
+// no count (score-filled: no record / skill unknown; the auto-attack bonus) can't be averaged: named under the bars
+const cnt=c=>c<0.5?"<1":fmt(Math.round(c)),   // counts split by an estimate (self healing's targets) are fractions
+ avf=v=>v>=100?fmt(Math.round(v)):fmt(Math.round(v*10)/10);
+function barsAvg(title,items,dim,det){
+ const ok=items.filter(x=>x.c>0).map(x=>Object.assign({},x,{a:x.v/x.c})).sort((p,q)=>q.a-p.a),no=items.filter(x=>!(x.c>0)),
+  mx=ok.length?ok[0].a:1,AI=anyIc(dim,ok),u=unit(),cc=cur.m==="cc";
+ det.innerHTML=`<h2>${title} · ${tr("1회 평균","per hit")}</h2><div class="avgnote">${cc?tr("1회 평균 = CC 시간 ÷ 걸린 횟수","per hit = CC time ÷ times applied"):tr("1회 평균 = 합계 ÷ 맞힌 횟수 (지속 피해·치유는 틱마다 1회, 여러 명을 맞히면 1명마다 1회)","per hit = total ÷ hits caught (over-time effects: each tick; several targets: one each)")}</div>`
+  +ok.map((x,i)=>`<div class="bar avg"><span class="lab" title="${dim===0?D.sk[x.k].id:""}">${imgP(icon(dim,x.k),AI)}${name(dim,x.k)}${tag(dim,x.k)}</span>
+  <div class="tr"><div class="f${unc(dim,x.k)?" unc":""}" style="width:${x.a/mx*100}%;background-color:${color(dim,x.k,items.indexOf(items.find(y=>y.k===x.k)))}"></div></div><span class="n"><b>${avf(x.a)}${u}</b><small>${cnt(x.c)}${tr("회","×")} · ${tr("합","total")} ${fmt(Math.round(x.v))}${u}</small></span></div>`).join("")
+  +(no.length?`<div class="avgnote">${tr("횟수가 없어 평균 없음","no count, no average")}: ${no.map(x=>name(dim,x.k)+" "+fmt(Math.round(x.v))+u).join(" · ")}</div>`:"")
+  +(ok.length||no.length?"":"<div>"+tr("기록 없음","No records")+"</div>");
+ det.querySelectorAll(".bar").forEach((b,i)=>{const x=ok[i];b.onmousemove=e=>showTip(e,`<b>${name(dim,x.k)}</b>${dim===0?"<br>"+D.sk[x.k].id:""}<br>${tr("1회 평균","per hit")} ${avf(x.a)}${u} = ${fmt(Math.round(x.v))}${u} ÷ ${cnt(x.c)}${tr("회","")}`);b.onmouseleave=hideTip});
 }
 // scoreboard like the game's own: solo kills, assists, deaths, siege, hero damage, healing, self healing, experience
 const COLS=["처치","도움","죽음","공성 피해","영웅 피해","치유","자가 치유","경험치 기여","용병 피해","받은 피해","가한 CC","죽어 있던 시간"],NB=8,
@@ -2545,8 +2683,10 @@ function head(cmp){
   [[By(tr("영웅","hero")),2],[By(tr("기술","skill")),0],[By(lab),1]].filter(([_,d])=>d!==cur.cdim).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===cur.cd2)b.className="on";
    b.onclick=()=>{cur.cd2=d;show()};ds.appendChild(b)})}
  ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("값","Value")+'</span>');
- [["abs",tr("절대값","Amount")],["pct",tr("비율","Share")],["n",tr("횟수","Count")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===VM())b.className="on";
-  if(k==="n"&&!D._cnt){b.disabled=true;b.title=D.quick?tr("간이 통계엔 횟수가 없음 — 재생해서 자세한 통계를 만드세요","Quick stats have no counts: make the full stats by playing the replay"):tr("이 파일엔 횟수가 없음 — 다시 만들면 생김","This file has no counts: make it again")}
+ [["abs",tr("절대값","Amount")],["pct",tr("비율","Share")],["n",tr("횟수","Count")],["avg",tr("평균","Average")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===VM())b.className="on";
+  if(k==="avg"){b.title=tr("도넛은 합계 그대로, 아래 막대는 1회 평균(합계 ÷ 맞힌 횟수)","Donuts keep the totals; the bars below show the amount per hit (total ÷ hits)");
+   if(D._cnt&&AVGOFF()){b.disabled=true;b.title=cur.tab==="death"||CMP()?tr("평균은 영웅 한 명의 통계 화면에서만","Averages only in one hero's stats"):tr("점수에 맞춰 늘린 값이라 평균이 커 보임 — 영웅 피해·치유·자가 치유·받은 피해·CC 에서만","Scaled up to the score, an average would read high: hero damage, healing, self healing, damage taken and CC only")}}
+  if((k==="n"||k==="avg")&&!D._cnt){b.disabled=true;b.title=D.quick?tr("간이 통계엔 횟수가 없음 — 재생해서 자세한 통계를 만드세요","Quick stats have no counts: make the full stats by playing the replay"):tr("이 파일엔 횟수가 없음 — 다시 만들면 생김","This file has no counts: make it again")}
   b.onclick=()=>{cur.vm=k;if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
  if(HASADJ()&&cur.tab!=="death"){ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px" title="'+tr("켬: 추정을 넣어 나눔(점수에 맞춤·기본/특성/방어 나눔·CC 기술별). 끔: 게임 기록 그대로만","On: estimates added (scaled to the score, split into base / talents / armor, CC by skill). Off: the game's records only")+'">'+tr("보정","Estimates")+'</span>');
   [[true,tr("켬","On")],[false,tr("끔","Off")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.adj)b.className="on";b.onclick=()=>{cur.adj=k;cur.a=cur.b=null;cur.ca=[null,null];refresh()};ds.appendChild(b)})}
@@ -2592,9 +2732,9 @@ function drawOne(mn,st,z){const sh=cur.h;cur.h=st.h;try{
  donut(q(".side .donut"),q(".side .legend"),i2,d2,st.b,k=>{st.b=st.b===k?null:k;draw()},st.a===null?tr("전체","All"):name(d1,st.a),z.S2,z.D2);
  if(st.b===null){bars((st.a===null?tr("전체","All"):name(d1,st.a))+" · "+by(dl[d2]),i2,d2,q(".detail"))}
  else{const rows=RW(M()).filter(r=>inR(r)&&(st.a===null||r[d1]===st.a)&&r[d2]===st.b);
-  const m=new Map(),J=new Map();rows.forEach(r=>{m.set(r[d1],(m.get(r[d1])||0)+V(r));jadd(J,r[d1],r)});
+  const m=new Map(),J=new Map(),C=new Map();rows.forEach(r=>{m.set(r[d1],(m.get(r[d1])||0)+V(r));C.set(r[d1],(C.get(r[d1])||0)+(r[4]||0));jadd(J,r[d1],r)});
   const fm=new Map();RW(M()).filter(r=>(st.a===null||r[d1]===st.a)&&r[d2]===st.b).forEach(r=>fm.set(r[d1],(fm.get(r[d1])||0)+V(r)));
-  bars(name(d2,st.b)+(st.a===null?"":" · "+name(d1,st.a))+" → "+by(dl[d1]),ann([...m].map(([k,v])=>({k,v,j:J.get(k)})).sort((a,b)=>b.v-a.v),[...fm].map(([k,v])=>({k,v}))),d1,q(".detail"))}
+  bars(name(d2,st.b)+(st.a===null?"":" · "+name(d1,st.a))+" → "+by(dl[d1]),ann([...m].map(([k,v])=>({k,v,c:C.get(k),j:J.get(k)})).sort((a,b)=>b.v-a.v),[...fm].map(([k,v])=>({k,v}))),d1,q(".detail"))}
  }finally{cur.h=sh}}
 // compare: each team's picked heroes added up, one donut per team (split by hero / skill / other side), totals bar on top
 function cgroup(t,dim,all,filt){const m=new Map(),key=(r,i,d)=>d===2?i:r[d];[...cur.sel].filter(i=>SD(i)===t).forEach(i=>{const h=D.heroes[i],w=all?null:win(h);
