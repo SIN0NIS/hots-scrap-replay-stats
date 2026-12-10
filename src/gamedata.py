@@ -21,7 +21,8 @@ def _dirs():
     return list(dict.fromkeys(d + [PACKS]))
 
 
-NEED = ("adjust",)       # tables added to packs later: a pack without them is out of date (fetch() renews it)
+NEED = ("adjust", "labels2")   # tables added to packs later: a pack without them is out of date (fetch() renews it)
+# labels2: effect names fixed 2026-12-10 (borrowed anchors for 97039-98348, Hogger read as Xal'atath)
 
 
 @functools.lru_cache(maxsize=16)
@@ -115,6 +116,7 @@ def effect_tables(build):
         t = cal / f"{build}_effect_types.json"
         o = cal / f"{build}_effect_owner.json"
         return {"order": rd("effect_order")["order"], "anchors": a["anchors"], "unsure": a.get("unsure", []),
+                "borrowed": a.get("borrowed", {}),
                 "types": json.loads(t.read_text(encoding="utf-8")) if t.exists() else {},
                 "owner": json.loads(o.read_text(encoding="utf-8")) if o.exists() else {}}
     e = pack(build)["effects"]
@@ -124,7 +126,8 @@ def effect_tables(build):
     for hero, idx in e["owner"].items():
         for i in idx:
             owner[order[i]] = hero
-    return {"order": order, "anchors": e["anchors"], "unsure": e["unsure"], "types": types, "owner": owner}
+    return {"order": order, "anchors": e["anchors"], "unsure": e["unsure"], "types": types, "owner": owner,
+            "borrowed": e.get("borrowed", {})}
 
 
 # --- effect -> button face per hero unit (effect_buttons.table)

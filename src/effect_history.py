@@ -100,7 +100,7 @@ def parse(b):
 class Names:
     """internal effect number -> effect id for one build."""
 
-    def __init__(self, build):
+    def __init__(self, build, heroes=None):
         import gamedata
         tb = gamedata.effect_tables(build)     # catalog_cal (dev) or the build's pack
         order = tb["order"]
@@ -108,9 +108,34 @@ class Names:
         self.order = order
         self.exact = {v: n for n, v in tb["anchors"].items()}
         self.anc = sorted((v, v - pos[n]) for n, v in tb["anchors"].items() if n in pos and n not in tb["unsure"])
+        # past this build's last confirmed number: offsets borrowed from a later build's anchors (borrow_anchors.py;
+        # 98348's ended at 20818, so Hogger's effects 22122 / 22150 / 22153 read as Xal'atath's, 2026-12-10)
+        last = self.anc[-1][0] if self.anc else -1
+        self.anc = sorted(self.anc + [(v, v - pos[n]) for n, v in tb.get("borrowed", {}).items() if n in pos and v > last])
+        # an anchor whose offset is far off from both neighbours is an effect the engine keeps elsewhere than the
+        # list (MuradinWeaponDamage: list 1620, engine 7445). Its offset only holds right next to it: used for numbers
+        # within 3 of it, not for its neighbours' stretch (MedivhPortalRavenFamiliarImpactDamage 13024 among 444-446
+        # named Medivh's hits after Volskaya's core laser on Braxis Holdout, 2026-12-10)
+        a = self.anc
+        self.lone = {x[0] for i, x in enumerate(a) if 0 < i < len(a) - 1 and abs(x[1] - a[i - 1][1]) > 30
+                     and abs(x[1] - a[i + 1][1]) > 30}
         self.keys = [v for v, _ in self.anc]
         self.types = tb["types"]
         self.owner = tb["owner"]                 # effect -> hero folder that defines it (falstad, uther)
+        # heroes: the game's hero units. An effect of a hero nobody plays can't happen: the numbers past the
+        # listed heroes there are the battleground's (97771 Volskaya: the Triglav's hits read as Xal'atath's, who
+        # was not in that build yet; 2026-12-10) -> "#num" (battleground objective)
+        self.absent = set()
+        if heroes:
+            here = set()
+            for u in heroes:
+                k = u[4:] if u.startswith("Hero") else u
+                here.add(k.lower())
+                here.update(f for n, f in self.owner.items() if f and n.startswith(k))
+            # a unit named past its folder (HeroLostVikingsController -> lostvikings: their own hits went to the
+            # objective bucket, 2026-12-10)
+            here.update(f for f in set(self.owner.values()) if f and len(f) >= 4 and any(x.startswith(f) for x in here))
+            self.absent = {f for f in self.owner.values() if f} - here
 
     def __call__(self, num, hero=None, kind=None):
         """hero (e.g. "Greymane", the user's unit without "Hero") and kind (0 damage / 2 healing record): between two
@@ -123,24 +148,34 @@ class Names:
         k = bisect.bisect_right(self.keys, num) - 1
         offs = []
         for i in (k, k + 1, k - 1, k + 2):
-            if 0 <= i < len(self.anc) and self.anc[i][1] not in offs:
+            if 0 <= i < len(self.anc) and self.anc[i][1] not in offs and \
+                    (self.anc[i][0] not in self.lone or abs(num - self.anc[i][0]) <= 3):
                 offs.append(self.anc[i][1])
         h = hero.lower() if hero else None
         allowed = OK_TYPES.get(kind)
         best = None
+        inside = False           # a listed effect was there (only absent heroes'): unknown, not the battleground's
         for rank, o in enumerate(offs):
             for d in (0, 1, -1, 2, -2, 3, -3):
                 j = num - o - 1 + d
                 if not 0 <= j < len(self.order):
                     continue
                 n = self.order[j]
+                inside = True
+                if self.absent and self.owner.get(n) in self.absent:
+                    continue
                 ok = allowed is None or self.types.get(n) in allowed
                 if d and not ok:
                     continue
                 score = (not ok, not (h and (h in n.lower() or h == self.owner.get(n))), abs(d), rank)
                 if best is None or score < best[0]:
                     best = (score, n)
-        return best[1] if best else f"#{num}"
+        if best and best[0][0] and best[0][1] and self.types.get(best[1]):
+            # the only fit can't make this record (a damage record on a "Set" effect) and isn't even the caster
+            # hero's: unknown, not a made-up name. A wrong-typed effect of the hero itself is kept - its name still
+            # tells the ability (XalatathVoidVolleyPrepSet -> Void Volley; 2026-12-10, 97039-98348 Diablo / Johanna)
+            return f"?{num}"
+        return best[1] if best else f"?{num}" if inside else f"#{num}"
 
 
 def hero_units(recs, players, taken=None, not_heroes=()):

@@ -225,6 +225,8 @@ def skill_label(eff, face, N, talents):
         return "(알 수 없음)", False, None
     if eff.startswith("#"):          # past the end of the effect list: the battleground's own (Volskaya's Triglav)
         return OBJ, False, None
+    if eff.startswith("?"):          # a number the effect list can't name (effect_history.Names)
+        return "(확인 안 된 효과)", False, None
     # TracerHeroWeaponDamageHero = Tracer's basic attack on heroes; the button table ties it to her W (Melee), which
     # put 61% of her damage under Melee (2026-12-09)
     if face == "@AA" or (re.search(r"Weapon\w*Damage(Hero)?$", eff) or eff.startswith("RangedAttack")) and "Talent" not in eff:
@@ -362,7 +364,7 @@ def build(sync, meta_path):
     meta = meta_path if isinstance(meta_path, dict) else json.loads(pathlib.Path(meta_path).read_text(encoding="utf-8"))
     players = {int(k): v for k, v in meta["players"].items()}
     build_no = int(str(meta["build"]).rsplit(".", 1)[-1])
-    name_of = None if quick else EH.Names(build_no)
+    name_of = None if quick else EH.Names(build_no, [v["hero"] for v in players.values() if v["hero"]])
     N = GD.strings(build_no)
     NE = GD.strings(build_no, "en")["strings"]
     talents = set(N["talent_faces"].values())
@@ -395,8 +397,10 @@ def build(sync, meta_path):
         return lv
 
     def face_by_name(eff):
-        if not eff or eff.startswith("#"):
+        if not eff or eff.startswith(("#", "?")):
             return None
+        if re.match(r"Hero[A-Z][a-z]", eff):     # HeroMuradinSkullcrackerDamage: named like MuradinSkullcracker
+            eff = eff[4:]
         w = re.findall(r"[A-Z0-9][a-z0-9]*", eff)
         for n in range(len(w) - 1, 1, -1):
             pre = "".join(w[:n])
@@ -462,20 +466,29 @@ def build(sync, meta_path):
                     return nm(c[1]), c[2], c[1]
         return None
 
+    mapu = collections.Counter()      # (effect, player): +1 a hit by the hero itself, -1 by another unit of his
+
     def skill(num, p, kind):
         if (num, p, kind) not in cache:
             ucode[num, p, kind] = None if num in name_of.exact else "nm"
             u = players.get(p, {}).get("hero") or ""
             eff = name_of(num, u[4:] if u.startswith("Hero") else None, kind)
+            if eff and eff[0] == "?" and mapu[num, p] < 0:
+                eff = "#" + eff[1:]    # an unknown number used by a unit of his that isn't his hero: a battleground
+                # unit he holds (97771 Volskaya's Triglav, where the list has Xal'atath's effects the build hadn't)
             u = players.get(p, {}).get("hero") or ""
             others = [x["hero"][4:] for x in players.values() if x["hero"] and x["hero"] != u]
-            if eff and any(eff.startswith(o) for o in others) and not eff.startswith(u[4:] or "-"):
+            if eff and u != "HeroAbathur" and any(eff.startswith(o) for o in others) and not eff.startswith(u[4:] or "-"):
+                # (Abathur's Ultimate Evolution clone really uses the copied hero's effects: named as they are)
                 cache[num, p, kind] = (("(확인 안 된 효과)", False, None), eff)   # the number guess hit another hero's
                 ucode[num, p, kind] = "other"
                 return cache[num, p, kind]
             own = own_face(eff, tal_keys.get(u))
-            if own and re.search(r"Weapon\w*Damage$", eff) and not re.match(u[4:] + r"(Hero|Weapon)", eff):
-                lab = (N["strings"].get(f"Button/Name/{own[0]}") or eff, own[1], own[0])   # a summon's attack
+            if own and re.search(r"Weapon\w*Damage$", eff) and not re.match(u[4:] + r"(Hero|Weapon)", eff) \
+                    and N["strings"].get(f"Button/Name/{own[0]}"):
+                # a summon's attack (no name for the button in this build: named the usual way below, not by the
+                # raw id - TassadarArchonWeaponDamage, 97771)
+                lab = (N["strings"].get(f"Button/Name/{own[0]}"), own[1], own[0])
                 cache[num, p, kind] = (lab, eff)
                 return cache[num, p, kind]
             if not own and eff and u and (faces.get(eff) in (None, "@AA")):
@@ -549,6 +562,9 @@ def build(sync, meta_path):
     _dt = score.get("DamageTaken") or []
     HU = EH.hero_units(recs, players, {p: _dt[p - 1] for p in players if p - 1 < len(_dt) and _dt[p - 1]},
                        _not_heroes() if not quick else ())
+    for r in recs:
+        if 1 <= r["src"][1] <= 10:
+            mapu[r["effect"], r["src"][1]] += 1 if r["src"] in HU else -1
     HD = HU | _rag_core(recs, HU, {p: v["hero"] for p, v in players.items()}, {p: v["team"] for p, v in players.items()})   # hero damage dealt: + Ragnaros's Molten Core
     # estimated breakdown (base x level / talents / attacker / target / rest) of each hero-vs-hero hit and hero heal:
     # rows carry it as an extra item the viewer shows when "보정" is on (none: an old pack without the table)
@@ -592,7 +608,9 @@ def build(sync, meta_path):
     CCT = None if quick else GD.cc(build_no)
     for r in recs:
         s, t = r["src"][1], r["tgt"][1]
-        if r["kind"] == 0 and r["amt"].get(96, 0) > 0:
+        if r["kind"] == 0 and r["amt"].get(96, 0) > 0.01:
+            # (a "dummy" hit of 1/4096 does nothing; scaled up to the score it took Chen's whole siege
+            # total once - HeroGenericDummyInterruptDamageCaster 9,832, 2026-12-10)
             v = _dmg(r["amt"])
             lab, eff = skill(r["effect"], s, r["kind"])
             note(lab, r["effect"], s, r["kind"], v)
@@ -628,7 +646,13 @@ def build(sync, meta_path):
     RAW_SK = {"VehicleDragonKnightBullRushDamage": ("용기사 · 맹렬한 돌진", "Dragon Knight · Savage Charge", "abilitytalents/storm_ui_icon_dragonknight_savagecharge.png"),
               "DragonFireBreathDamage": ("용기사 · 화염 숨결", "Dragon Knight · Flame Breath", "abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"),
               "VehicleDragonDragonFireBreathNapalmDamage": ("용기사 · 화염 숨결 (불길)", "Dragon Knight · Flame Breath (burn)", "abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"),
-              "VehicleDragonKnightAttackDamage": ("용기사 · 평타", "Dragon Knight · Basic attack", "abilitytalents/storm_ui_icon_talent_autoattack_base.png")}
+              "VehicleDragonKnightAttackDamage": ("용기사 · 평타", "Dragon Knight · Basic attack", "abilitytalents/storm_ui_icon_talent_autoattack_base.png"),
+              # older builds' strings have no name for these (2026-12-10 audit)
+              "ZagaraRoachAttackDamage": ("감염된 강하 · 바퀴 평타", "Infested Drop · Roach attack", "abilitytalents/storm_ui_icon_zagara_infesteddrop.png"),
+              "TassadarArchonSplashDamage": ("집정관 · 평타 (튀는 피해)", "Archon · Basic attack (splash)", "abilitytalents/storm_ui_icon_tassadar_archon.png"),
+              "TassadarArchonWeaponDamage": ("집정관 · 평타", "Archon · Basic attack", "abilitytalents/storm_ui_icon_tassadar_archon.png"),
+              # 97605: a basic attack (root AnubarakWeaponDamage, no ability) read one number off
+              "AnubarakShieldRefreshDummyDamage": ("평타", "Basic attack", "abilitytalents/storm_ui_icon_talent_autoattack_base.png")}
 
     def pic(rel):
         """icon file (relative to the image library); the page embeds it, the .hsd viewer loads it"""

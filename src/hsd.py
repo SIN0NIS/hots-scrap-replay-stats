@@ -316,7 +316,11 @@ function decodeHsd(o){
  const RAWSK={VehicleDragonKnightBullRushDamage:["용기사 · 맹렬한 돌진","Dragon Knight · Savage Charge","abilitytalents/storm_ui_icon_dragonknight_savagecharge.png"],
   DragonFireBreathDamage:["용기사 · 화염 숨결","Dragon Knight · Flame Breath","abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"],
   VehicleDragonDragonFireBreathNapalmDamage:["용기사 · 화염 숨결 (불길)","Dragon Knight · Flame Breath (burn)","abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"],
-  VehicleDragonKnightAttackDamage:["용기사 · 평타","Dragon Knight · Basic attack","abilitytalents/storm_ui_icon_talent_autoattack_base.png"]};   // effects the game files give no name: shown by their raw id before (Dragon Knight, 2026-12-09)
+  VehicleDragonKnightAttackDamage:["용기사 · 평타","Dragon Knight · Basic attack","abilitytalents/storm_ui_icon_talent_autoattack_base.png"],
+  ZagaraRoachAttackDamage:["감염된 강하 · 바퀴 평타","Infested Drop · Roach attack","abilitytalents/storm_ui_icon_zagara_infesteddrop.png"],
+  TassadarArchonSplashDamage:["집정관 · 평타 (튀는 피해)","Archon · Basic attack (splash)","abilitytalents/storm_ui_icon_tassadar_archon.png"],
+  TassadarArchonWeaponDamage:["집정관 · 평타","Archon · Basic attack","abilitytalents/storm_ui_icon_tassadar_archon.png"],
+  AnubarakShieldRefreshDummyDamage:["평타","Basic attack","abilitytalents/storm_ui_icon_talent_autoattack_base.png"]};   // effects the game files give no name: shown by their raw id before (Dragon Knight, 2026-12-09)
  d.sk.forEach(s=>{const r=RAWSK[s.n];if(r){s.n=r[0];s.e=r[1];if(!s.i)s.i=r[2]}});
  d.heroes=o.heroes.map(h=>{const x=Object.assign({},h);x.icon=ic(h.icon);x.m={};
   for(const k in h.m){const v=Object.assign({},h.m[k]);v.rows=rows(v.r,v.c,v.j);if(v.raw)v.raw=rows(v.raw.r,v.raw.c);delete v.r;delete v.c;delete v.j;x.m[k]=v}

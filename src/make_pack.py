@@ -42,7 +42,8 @@ def effects(build):
     for n, hero in t["owner"].items():
         if n in pos:
             owner.setdefault(hero, []).append(pos[n])
-    return {"order": order, "anchors": t["anchors"], "unsure": t["unsure"], "type_names": names,
+    return {"order": order, "anchors": t["anchors"], "unsure": t["unsure"], "borrowed": t.get("borrowed", {}),
+            "type_names": names,
             "types": "".join(code.get(t["types"].get(n), ".") for n in order), "owner": owner}
 
 
@@ -121,9 +122,17 @@ def main(build):
             "names_en": GD.strings(build, "en")["strings"],
             "herodata": hd, "buttons": buttons, "portraits": portraits, "cc": cc(build), "units": units(build),
             "adjust": __import__("adjust").table(build),      # estimated damage / healing breakdown (added later)
-            "quests": __import__("quest_table").table(build),  # quest talent -> token behavior (2026-12-10; not in NEED:
-            # a pack without it borrows the nearest pack's, quest_table.quests)
-            "questrules": __import__("quest_table").rules(build)}  # quest stacks counted from hits (same fallback)
+            "labels2": 1}   # effect naming of 2026-12-10 (borrowed anchors): in NEED, so older packs are fetched again
+    try:    # quest talent -> token behavior (2026-12-10; not in NEED: a pack without it borrows the nearest pack's,
+        # quest_table.quests). A patch with no extracted XML (97039-98285) has none of its own.
+        data["quests"] = __import__("quest_table").table(build)
+        data["questrules"] = __import__("quest_table").rules(build)   # quest stacks counted from hits
+    except (StopIteration, SystemExit):
+        data.pop("quests", None)
+    try:
+        __import__("save_labels").save(build)        # this patch's labelling, kept apart (hots_archive/donut_labels)
+    except Exception as e:
+        print("labels not saved:", e)
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     GD.PACKS.mkdir(exist_ok=True)
     out = GD.PACKS / f"{build}.pack.gz"
