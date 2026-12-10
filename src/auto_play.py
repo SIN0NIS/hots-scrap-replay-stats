@@ -236,6 +236,25 @@ def clean_game_temp():
     return n
 
 
+def clean_agents():
+    """Battle.net's update helper (C:/ProgramData/Battle.net/Agent/Agent.exe): one more is left running each time
+    Battle.net starts the game and none of them quits (147 piled up over 5 days, ~26 MB each, and Battle.net then
+    stopped starting the game, 2026-12-10). Keeps the newest one (Battle.net starts another when it needs it),
+    stops the rest -> how many. Only with the game closed."""
+    if game_running():
+        return 0
+    ps = ("Get-CimInstance Win32_Process -Filter \"name='Agent.exe'\" | "
+          "Where-Object { $_.ExecutablePath -like '*\\Battle.net\\Agent\\*' } | Sort-Object CreationDate | "
+          "Select-Object -SkipLast 1 | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; "
+          "$_.ProcessId }")
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
+                             text=True, timeout=60, creationflags=0x08000000).stdout
+        return sum(1 for x in out.split() if x.isdigit())
+    except Exception:
+        return 0
+
+
 def clean_maps():
     """Maps\\Heroes\\SinonisReplayMaps 의 맵 사본 (게임이 꺼진 뒤라야 지워짐)"""
     try:
@@ -325,6 +344,7 @@ def run(files, A, say, stop, on_progress=None, prog=None, force=False, single=Fa
             A.made_clean()
             clean_maps()
             clean_game_temp()
+            clean_agents()
             log(st, f.name, note)
             out.append((f.name, st, note))
             prog["results"][str(f)] = (st, note)
