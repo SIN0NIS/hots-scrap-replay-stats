@@ -978,6 +978,7 @@ class App:
         ttk.Label(rh, text=L("처리된 결과 (.hsd)", "Results (.hsd)"), style="H.TLabel").pack(side="left")
         ttk.Button(rh, text=L("폴더", "Folder"), command=lambda: os.startfile(OUT_DIR) if OUT_DIR.exists() else None).pack(side="right")
         ttk.Button(rh, text=L("열기", "Open"), command=self.open_result).pack(side="right", padx=4)
+        ttk.Button(rh, text=L("제보 파일 만들기", "Make a report"), command=self.report).pack(side="right", padx=(0, 4))
         self.res = ttk.Treeview(rf, columns=("kind", "code", "when"), selectmode="browse")
         self.res.heading("#0", text=L("경기", "Game"), anchor="w")
         self.res.heading("kind", text=L("종류", "Kind"), anchor="w")
@@ -1245,6 +1246,67 @@ class App:
                 _, (m,), tg = self.row(k, 0, p, self.tree.parent(iid) == "")
             self.tree.item(iid, values=(m,), tags=tg)
         self.fill_results()
+
+    def report(self):
+        """a bug / data report made easy (2026-12-11): the chosen result's .hsd + its replay in one zip (GitHub takes
+        no .StormReplay as is), the folder opened with it picked, and a GitHub issue page opened with the title and
+        the versions filled in — the reporter only drops the zip on the page and posts it"""
+        import zipfile, subprocess, hsd
+        sel = self.res.selection()
+        if not sel or sel[0] == "-":
+            messagebox.showinfo(title(), L("오른쪽 [처리된 결과] 목록에서 제보할 경기를 먼저 고르세요.",
+                                           "Pick the game to report in the results list on the right first."))
+            return
+        f = OUT_DIR / sel[0]
+        stem = f.name[:-4].replace(" (간이)", "")
+        rep, src = None, OUT_DIR / "원본" / stem
+        try:
+            m = json.loads((src / "meta.json").read_text(encoding="utf-8"))
+            rep = src / m["replay"]
+        except Exception:
+            pass
+        if not rep or not rep.exists():
+            rep = next((r for _, items in accounts() for _, r in items if r.stem == stem), None)
+        try:
+            o = hsd.load(f)
+        except Exception:
+            o = {}
+        out = OUT_DIR / "제보" / f"{stem}.zip"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            z.write(f, f.name)
+            if rep and rep.exists():
+                z.write(rep, rep.name)
+        c = o.get("check") or [None, ""]
+        gd = o.get("gd") or [None, None]
+        lines = [L("자동으로 채운 정보입니다. 아래에 zip 파일을 끌어다 놓고 [Submit new issue]를 눌러 주세요.",
+                   "Filled in for you. Drop the zip file below and press [Submit new issue]."), "",
+                 f"- {L('경기', 'Game')}: {stem}",
+                 f"- {L('히오스', 'HotS')}: {o.get('ver') or '?'}",
+                 f"- {L('세부 통계 코드', 'Stats code')}: {o.get('cv') or L('개발판', 'dev')}",
+                 f"- {L('게임 자료', 'Game data')}: {gd[0] or '?'} {gd[1] or ''}",
+                 f"- {L('프로그램', 'Program')}: v{os.environ.get('HOTSDONUT_EXE') or '?'}",
+                 f"- {L('판정', 'Check')}: {(c[1] or '')[:120]}", "",
+                 L("(있으면) 이상하게 보인 곳:", "(optional) What looked wrong:"), ""]
+        if not (rep and rep.exists()):
+            lines.insert(2, L("※ 리플레이 파일을 찾지 못해 .hsd 만 묶었습니다. 리플레이(.StormReplay)를 zip 으로 묶어 함께 올려 주세요.",
+                              "※ The replay wasn't found: only the .hsd is in the zip. Please zip the replay (.StormReplay) and add it too."))
+        url = ("https://github.com/SIN0NIS/hots-scrap-replay-stats/issues/new?" +
+               urllib.parse.urlencode({"title": L("[제보] ", "[report] ") + stem, "body": "\n".join(lines)}))
+        try:
+            subprocess.Popen(["explorer", "/select,", str(out)])
+        except Exception:
+            pass
+        webbrowser.open(url)
+        self.status.set(L(f"제보 파일을 만들었습니다: {out.name} — 열린 GitHub 창에 끌어다 놓고 올려 주세요",
+                          f"Report file made: {out.name} — drop it on the GitHub page that opened and post"))
+        messagebox.showinfo(title(), L(
+            f"제보 파일을 만들었습니다.\n\n{out}\n\n1. 방금 열린 GitHub 창(로그인 필요)의 본문 칸에 이 zip 파일을 끌어다 놓으세요.\n"
+            "2. 올라가기를 기다린 뒤 [Submit new issue]를 누르면 끝입니다.\n\n"
+            "리플레이에는 경기에 나온 선수들의 배틀태그가 들어 있습니다. 공개 게시판에 올라가니 괜찮을 때만 올려 주세요.",
+            f"The report file is ready.\n\n{out}\n\n1. Drop this zip into the text box of the GitHub page that just opened (sign-in needed).\n"
+            "2. Wait for the upload, then press [Submit new issue].\n\n"
+            "Replays hold the BattleTags of the players in the game. The page is public: post only if that's fine."))
 
     def open_result(self):
         sel = self.res.selection()
