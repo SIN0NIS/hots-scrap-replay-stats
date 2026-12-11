@@ -1176,15 +1176,19 @@ function stair(){if(typeof hideTip==="function")hideTip();
 }
 // quest stacks (h.quest, "fullposq" playbacks): [talent id, target, cap, [[loop, count], ...changes]]
 const QOF=(h,x)=>(h.quest||[]).find(q=>q[0]===x.id),QAT=(ch,lp)=>{let v=0;for(const [l,n] of ch){if(l>lp)break;v=n}return v};
-function QSTAT(q){const ch=q[3],fin=ch.length?ch[ch.length-1][1]:0,mx=Math.max(0,...ch.map(c=>c[1])),tg=q[1],done=tg?ch.find(c=>c[1]>=tg):null;return {fin,mx,tg,done}}
+// done = an exact completion only (the replay records it: q[5].x, quest_table.exact_done); reach = the estimate
+// got to the target (shown "≈", never ✔) (2026-12-11)
+function QSTAT(q){const ch=q[3]||[],fin=ch.length?ch[ch.length-1][1]:0,mx=Math.max(0,...ch.map(c=>c[1])),tg=q[1],x=q[5]&&q[5].x,done=x?[x,tg]:null,reach=!x&&tg?ch.find(c=>c[1]>=tg):null;return {fin,mx,tg,done,reach}}
 const QNO=q=>q[4]===3||!q[3];   // a quest we can't count
 const QQ=`<span class="qno" title="${tr("추적 못 하는 퀘스트 — 리플레이 기록으로 스택을 셀 수 없음","quest we can't track — the replay's records can't count its stacks")}">?</span>`;
-function QCELL(h,x){const q=QOF(h,x);if(!q)return "";if(QNO(q))return `<div class="qst">${QQ}<span>${tr("추적 못 함","not tracked")}</span></div>`;const s=QSTAT(q),w=win(h);
- let t=s.done?`✔ ${clock(s.done[0])}`:s.tg?`${s.fin}/${s.tg}`:`${s.fin}`+(s.mx>s.fin?` (${tr("최대","max")} ${s.mx})`:"");
+function QCELL(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
+ if(QNO(q))return s.done?`<div class="qst ok"><i style="width:100%"></i><span>✔ ${clock(s.done[0])}</span></div>`:`<div class="qst">${QQ}<span>${tr("추적 못 함","not tracked")}</span></div>`;const w=win(h);
+ let t=s.done?`✔ ${clock(s.done[0])}`:s.reach?`${s.fin}/${s.tg} · ${tr("도달","reached")} ${clock(s.reach[0])}`:s.tg?`${s.fin}/${s.tg}`:`${s.fin}`+(s.mx>s.fin?` (${tr("최대","max")} ${s.mx})`:"");
  if(w){const a=QAT(q[3],D.gates+w[0]*16),b=QAT(q[3],D.gates+Math.min(w[1],D.end)*16);t+=` · ${tr("구간","range")} ${b-a>=0?"+":""}${b-a}`}
  const f=s.tg?Math.min(1,s.mx/s.tg):1;return `<div class="qst${s.done?" ok":""}"><i style="width:${Math.round(f*100)}%"></i><span>${q[4]?"≈ ":""}${t}</span></div>`}
-function QTIP(h,x){const q=QOF(h,x);if(!q)return "";if(QNO(q))return " — "+tr("퀘스트: 추적 못 함 (리플레이 기록으로 셀 수 없음)","Quest: not tracked (the replay's records can't count it)");const s=QSTAT(q);
- return " — "+tr("퀘스트","Quest")+": "+(s.done?tr(`${clock(s.done[0])}에 완료(${s.tg})`,`completed at ${clock(s.done[0])} (${s.tg})`):s.tg?tr(`${s.fin}/${s.tg} 진행, 미완료`,`${s.fin}/${s.tg}, not completed`):tr(`끝 ${s.fin} · 최대 ${s.mx}`,`end ${s.fin} · max ${s.mx}`))
+function QTIP(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
+ if(QNO(q))return " — "+tr("퀘스트: 스택은 셀 수 없음","Quest: stacks can't be counted")+(s.done?tr(` · ${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,` · completed at ${clock(s.done[0])} (in the replay, exact)`):"");
+ return " — "+tr("퀘스트","Quest")+": "+(s.done?tr(`${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,`completed at ${clock(s.done[0])} (in the replay, exact)`):s.reach?tr(`${clock(s.reach[0])}에 목표 ${s.tg} 도달 (추정 — 완료 시점은 리플레이에 기록되지 않음)`,`reached ${s.tg} at ${clock(s.reach[0])} (estimate — the replay doesn't record completion)`):s.tg?tr(`${s.fin}/${s.tg} 진행, 미완료`,`${s.fin}/${s.tg}, not completed`):tr(`끝 ${s.fin} · 최대 ${s.mx}`,`end ${s.fin} · max ${s.mx}`))
  +(q[4]?" — "+tr("맞힌 횟수로 센 추정","estimated from the hits")+(q[4]===2?tr(" (죽으면 줄어드는 몫은 빠짐)"," (stacks lost on death not taken off)"):""):"")}
 // life / CC once a second (h.vit, "passq" playbacks): one row a hero, over the range (or the whole game)
 function VITT(ix){let t=document.getElementById("vitb");
@@ -1233,7 +1237,7 @@ function TALFX(ix){let t=document.getElementById("talfx");
 // quest stacks by section (2026-12-11): one row a quest, a column a section — every 5 minutes or the team's talent
 // tiers (1·4·7·10·13·16·20). Cell = stacks gained in it (big) and held at its end (small); ✔ = completed there
 function QSEG(ix){let t=document.getElementById("questseg");
- const rows=[];D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;(h.quest||[]).forEach(q=>{if(!QNO(q)&&!q[3].length)return;const x=h.talents.find(y=>y.id===q[0]);rows.push([h,i,q,x])})});
+ const rows=[];D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;(h.quest||[]).forEach(q=>{if(!QNO(q)&&!q[3].length&&!(q[5]&&q[5].x))return;const x=h.talents.find(y=>y.id===q[0]);rows.push([h,i,q,x])})});
  if(!rows.length){if(t)t.remove();return}
  if(!t){t=document.createElement("table");t.id="questseg";t.className="board vitb";const v=document.getElementById("talfx")||document.getElementById("vitb");(v||document.getElementById("board")).after(t)}
  const md=cur.qseg||"time",end=D.end;   // D.end: seconds from the gates
@@ -1242,14 +1246,15 @@ function QSEG(ix){let t=document.getElementById("questseg");
   return T.map((l,k)=>{const n=T[k+1];return [l===1?0:at[l],n!==undefined?at[n]:end,n!==undefined?`Lv ${l}~${n-1}`:`Lv ${l}~`]})};
  const ncol=Math.max(...rows.map(r=>cuts(r[0].team).length));
  const btn=(k,ko,en)=>`<button class="mini${md===k?" on":""}" data-qseg="${k}">${tr(ko,en)}</button>`;
- let html=`<tr><td colspan="${4+ncol}" class="tsh">${tr("퀘스트 스택 구간별","Quest stacks by section")} ${btn("time","5분마다","every 5 min")} ${btn("lv","레벨 구간","level tiers")} <small style="font-weight:400">${tr("큰 숫자 = 그 구간에 쌓은 스택, 작은 숫자 = 구간 끝에 가진 스택, ✔ = 그 구간에 완료. 레벨 구간은 그 팀이 특성 레벨에 닿은 때로 나눔. ≈ = 맞힌 횟수로 센 추정","big = stacks gained in the section, small = held at its end, ✔ = completed there. Level tiers: when the team reached each talent level. ≈ = estimated from the hits")}</small></td></tr>`;
+ let html=`<tr><td colspan="${4+ncol}" class="tsh">${tr("퀘스트 스택 구간별","Quest stacks by section")} ${btn("time","5분마다","every 5 min")} ${btn("lv","레벨 구간","level tiers")} <small style="font-weight:400">${tr("큰 숫자 = 그 구간에 쌓은 스택, 작은 숫자 = 구간 끝에 가진 스택. ✔ = 그 구간에 완료(리플레이에 기록된 정확한 완료만 — 지금은 나지바 대유행뿐), ≈도달 = 추정 스택이 목표에 닿음(완료 시점은 리플레이에 안 남음). 레벨 구간은 그 팀이 특성 레벨에 닿은 때로 나눔. ≈ = 맞힌 횟수로 센 추정, ? = 셀 수 없음","big = stacks gained in the section, small = held at its end. ✔ = completed there (only completions the replay records — now Nazeebo's Pandemic), ≈reached = the estimate reached the target (completion isn't recorded). Level tiers: when the team reached each talent level. ≈ = estimated from the hits, ? = can't be counted")}</small></td></tr>`;
  let last=-1,lt=-1;rows.forEach(([h,i,q,x])=>{const c=cuts(h.team),ic=x&&x.icon?D.icons[x.icon]:null,tg=q[1];
   if(last<0||(md==="lv"&&h.team!==lt))html+=`<tr><th></th><th></th><th>${tr("퀘스트","Quest")}</th><th>${tr("끝","End")}</th>${c.map(z=>`<th>${z[2]}</th>`).join("")}${"<th></th>".repeat(ncol-c.length)}</tr>`;
-  if(QNO(q)){html+=`<tr class="hr t${h.team}">${who(h,i)}<td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${QQ} ${x?(LANG==="en"&&x.ne?x.ne:x.name):q[0]}${x&&x.lv?` <small>(${x.lv})</small>`:""}</td><td>${QQ}</td><td colspan="${ncol}" class="dash" style="text-align:left">${tr("추적 못 함 — 리플레이 기록으로 스택을 셀 수 없는 퀘스트","not tracked — the replay's records can't count this quest")}</td></tr>`;last=i;lt=h.team;return}
+  const X=q[5]&&q[5].x?(q[5].x-D.gates)/16:null;   // exact completion, game seconds
+  if(QNO(q)){html+=`<tr class="hr t${h.team}">${who(h,i)}<td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${QQ} ${x?(LANG==="en"&&x.ne?x.ne:x.name):q[0]}${x&&x.lv?` <small>(${x.lv})</small>`:""}</td><td>${QQ}</td>${X!=null?c.map(([a,b])=>`<td${X>=a&&X<b?"":' class="dash"'}>${X>=a&&X<b?`✔ ${mmss(X)}`:"-"}</td>`).join("")+'<td></td>'.repeat(ncol-c.length):`<td colspan="${ncol}" class="dash" style="text-align:left">${tr("추적 못 함 — 리플레이 기록으로 스택을 셀 수 없는 퀘스트","not tracked — the replay's records can't count this quest")}</td>`}</tr>`;last=i;lt=h.team;return}
   const S=sec=>QAT(q[3],D.gates+sec*16),fin=S(end);
   html+=`<tr class="hr t${h.team}">${who(h,i)}<td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${q[4]?"≈ ":""}${x?(LANG==="en"&&x.ne?x.ne:x.name):q[0]}${x&&x.lv?` <small>(${x.lv})</small>`:""}</td><td><b>${fmt(fin)}</b>${tg?`<small>/${tg}</small>`:""}</td>`
-   +c.map(([a,b])=>{if(x&&D.gates+b*16<x.loop)return '<td class="dash">-</td>';const va=S(a),vb=S(b),g=vb-va,dn=tg&&va<tg&&vb>=tg;
-    return `<td${g?"":' class="dash"'}>${g?`<b>${g>0?"+":""}${fmt(g)}</b>`:"0"}${dn?" ✔":""}<br><small>${fmt(vb)}</small></td>`}).join("")+'<td></td>'.repeat(ncol-c.length)+"</tr>";last=i;lt=h.team});
+   +c.map(([a,b])=>{if(x&&D.gates+b*16<x.loop)return '<td class="dash">-</td>';const va=S(a),vb=S(b),g=vb-va,dn=X!=null&&X>=a&&X<b,rc=X==null&&tg&&va<tg&&vb>=tg;
+    return `<td${g||dn?"":' class="dash"'}>${g?`<b>${g>0?"+":""}${fmt(g)}</b>`:"0"}${dn?` ✔`:rc?` <span title="${tr("추정 스택이 목표에 닿음 (완료 시점은 리플레이에 기록되지 않음)","the estimate reached the target (completion isn't recorded)")}">≈${tr("도달","reached")}</span>`:""}<br><small>${fmt(vb)}</small></td>`}).join("")+'<td></td>'.repeat(ncol-c.length)+"</tr>";last=i;lt=h.team});
  t.innerHTML=html;t.querySelectorAll("[data-qseg]").forEach(b=>b.onclick=()=>{cur.qseg=b.dataset.qseg;QSEG(ix)})}
 function talents(){
  const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20];tb.className="board tal";

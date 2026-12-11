@@ -419,3 +419,26 @@ if __name__ == "__main__":
     d = table(b)
     out.write_text(json.dumps(d, ensure_ascii=True, indent=0), encoding="utf-8")
     print(out, len(d))
+
+
+# quest completions the replay itself records (2026-12-11 research, 칸 "조사_퀘스트완료"): of the 154 quests only
+# Nazeebo's Pandemic leaves an upgrade at the moment it completes. Every other completion only changes the game's
+# data, so it is known only from the stack estimate (shown as "≈", never as an exact completion)
+EXACT_UPGRADE = {"WitchDoctorPlagueofToadsPandemicTalentCompletion": "WitchDoctorPandemic"}
+
+
+def exact_done(replay):
+    """{(player, talent): game loop} — the quest completions the replay's tracker events record"""
+    import mpyq, importlib
+    out = {}
+    try:
+        P = importlib.import_module("protocol91756")
+        a = mpyq.MPQArchive(str(replay))
+        for e in P.decode_replay_tracker_events(a.read_file("replay.tracker.events")):
+            if e["_event"].endswith("SUpgradeEvent"):
+                tal = EXACT_UPGRADE.get(e["m_upgradeTypeName"].decode("utf-8", "replace"))
+                if tal and e.get("m_count", 1) > 0:
+                    out.setdefault((e["m_playerId"], tal), e["_gameloop"])
+    except Exception:
+        pass
+    return out
