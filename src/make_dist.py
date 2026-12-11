@@ -6,7 +6,7 @@
 # when a new exe is released (a launcher change: also LAUNCHER in launcher.py and MIN_LAUNCHER here).
 # Only the files the pack-mode pipeline needs are staged (no game extraction, no calibration tools); the replay
 # writer comes from the published camera tool (hots_replay_view/tools: convert_replay, mpqwrite, StormLib.dll).
-import sys, json, time, shutil, hashlib, zipfile, pathlib, subprocess
+import sys, re, json, time, shutil, hashlib, zipfile, pathlib, subprocess
 
 HERE = pathlib.Path(__file__).resolve().parent
 VIEWER = HERE if (HERE / "mpqwrite.py").exists() else HERE.parents[1] / "hots_replay_view" / "tools"   # repo: alongside
@@ -98,6 +98,15 @@ def stage():
     for rel in SOURCES:
         (STAGE / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(HERE / rel, STAGE / rel)
+    # the newest game-data pack of each build (its "made"): the viewer marks a .hsd made with an older pack (2026-12-11)
+    import gzip as _gz
+    made = {}
+    for f in sorted((HERE / "packs").glob("*.pack.gz")):
+        with _gz.open(f) as g:
+            m = re.search(rb'"made":\s*"([^"]+)"', g.read(4000))
+        if m:
+            made[f.name.split(".")[0]] = m.group(1).decode()
+    (STAGE / "packs_made.json").write_text(json.dumps(made), encoding="utf-8")
     for rel in FROM_VIEWER:                       # the viewer's versions win (stats_replay imports these)
         (STAGE / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(VIEWER / rel, STAGE / rel)

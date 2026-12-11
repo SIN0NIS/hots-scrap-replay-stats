@@ -1769,7 +1769,7 @@ class App:
             elif f in pr["results"]:
                 st = pr["results"][f][0]
                 m, t = ((L("✔ 같음", "✔ matched"), "full") if st == "완료" else
-                        (L("🐞 버그(신고)", "🐞 bug (report)"), "quick") if st == "다르게 재생됨" else
+                        (L("버그·자료 수집(신고)", "bug / data (report)"), "quick") if st == "다르게 재생됨" else
                         ("✖ " + st, "bad"))
                 lt.item(iid, values=(m,), tags=tg + (t,))
             elif f in pr["todo"] and not pr.get("done"):

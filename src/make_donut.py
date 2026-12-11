@@ -1596,7 +1596,11 @@ def build(sync, meta_path):
     events = map_events(trk, gates)
     end = max([0] + [r[3] for h in heroes for m in h["m"].values() for r in m["rows"]])
     end_s = max((end + 1) * SLOT, (meta.get("total_loops", 0) - gates) / 16)
-    return {"replay": pathlib.Path(meta.get("replay", "")).stem, "ver": game_version(meta.get("replay")), "gates": gates, "slot": SLOT, "end": end_s, "quick": quick, **({"mn": XPS["mn"]} if XPS.get("mn") else {}),
+    try:      # the game-data pack used (its build and "made"): the viewer compares it with the newest (2026-12-11)
+        gd = [build_no, GD.pack(build_no).get("made")] if GD.mode() == "pack" else [build_no, None]
+    except Exception:
+        gd = [build_no, None]
+    return {"gd": gd, "replay": pathlib.Path(meta.get("replay", "")).stem, "ver": game_version(meta.get("replay")), "gates": gates, "slot": SLOT, "end": end_s, "quick": quick, **({"mn": XPS["mn"]} if XPS.get("mn") else {}),
             "heroes": heroes, "teams": teams, "events": events, "sk": SK, "who": WHO, "whoE": [hero_en.get(n) or term_en(n) for n in WHO],
             "whoIcon": who_icon, "why": {k: {"t": t, "why": w, "how": h} for k, (t, w, h) in WHY.items()},
             "whyE": {k: {"t": t, "why": w, "how": h} for k, (t, w, h) in WHY_EN.items()}, "icons": sorted(pics)}
@@ -3292,11 +3296,11 @@ def check(sync, meta_path, detail=None):
             elif not g_off:
                 why = "게임은 실제 경기대로 재생했지만 통계가 기록을 덜 모았거나 잘못 읽었습니다(통계 쪽 문제)"
                 why_en = "The game played the real game but the stats missed or misread records (a stats-side problem)"
-    bug = "" if same else "🐞 버그(신고 바람) · "     # rare now: the viewer shows a report box, the program's list shows this
+    bug = "" if same else "버그 또는 자료 수집용(신고 바람) · "     # rare now: the viewer shows a report box, the program's list shows this
     text = bug + f"오차율 {100 - rel}% · " + (f"실제 경기와 같음 — 영웅 {len(ratios)}명 중 {good}명의 영웅 피해가 리플레이 기록 점수와 10% 안" if same else
             f"실제 경기와 다르게 재생됨 — 영웅 피해가 기록 점수와 맞는 영웅이 {len(ratios)}명 중 {good}명뿐. "
             f"{why}. 아래 값은 재생된 경기 기준") + kcheck
-    en = ("" if same else "🐞 Bug (please report) · ") + f"Error rate {100 - rel}% · " + (f"Same as the real game — hero damage of {good} of {len(ratios)} heroes within 10% of the replay's recorded score" if same else
+    en = ("" if same else "Bug or data collection (please report) · ") + f"Error rate {100 - rel}% · " + (f"Same as the real game — hero damage of {good} of {len(ratios)} heroes within 10% of the replay's recorded score" if same else
           f"Played back differently from the real game — hero damage matches the recorded score for only {good} of {len(ratios)} heroes. "
           f"{why_en}. Values below are of the game played back") + kcheck_en
     return same, text, en
