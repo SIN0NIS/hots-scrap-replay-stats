@@ -1,0 +1,738 @@
+{
+ "note": "learned by quest_learn.py from playbacks that read the true count",
+ "rules": {
+  "AlarakNegativelyCharged": {
+   "k": 0,
+   "d": [
+    "AlarakLightningSurgeHeroDamage"
+   ],
+   "t": "HC",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.0101,
+   "xml": 1,
+   "val": 0.009,
+   "vmax": 0.06
+  },
+  "AlexstraszaFlamesOfFuryFlameBuffet": {
+   "k": 0,
+   "d": [
+    "AlexstraszaFlameBuffetImpactBonusDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 6,
+   "err": 0.0106,
+   "xml": 1,
+   "dd": [
+    "cap",
+    20
+   ],
+   "lk": 50,
+   "val": 0.002,
+   "vmax": 0.052
+  },
+  "AmazonThunderstroke": {
+   "k": 0,
+   "d": [
+    "@AmazonLightningFuryInitialSet"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.0293,
+   "xml": 1,
+   "val": 0.03,
+   "vmax": 0.047
+  },
+  "AnaShrikeVampiricRounds": {
+   "k": 0,
+   "d": [
+    "AnaShrikeDotDamage"
+   ],
+   "t": "HC",
+   "m": "n",
+   "v": 0.1,
+   "drop": 0,
+   "games": 6,
+   "err": 0.0916,
+   "xml": 1,
+   "val": 0.093,
+   "vmax": 0.251
+  },
+  "ArthasMasteryFrostPresenceHowlingBlast": {
+   "k": 0,
+   "d": [
+    "ArthasHowlingBlastDamage"
+   ],
+   "t": "H",
+   "m": "t",
+   "v": 1,
+   "drop": 0,
+   "games": 9,
+   "err": 0.0065,
+   "xml": 1,
+   "val": 0.004,
+   "vmax": 0.041
+  },
+  "ChromieDragonsBreathDeepBreathing": {
+   "k": 0,
+   "d": [
+    "ChromieDragonsBreathDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.0138,
+   "xml": 1,
+   "val": 0.028,
+   "vmax": 0.057
+  },
+  "DeckardScrollOfIdentify": {
+   "k": 0,
+   "d": [
+    "DeckardScrollOfSealingDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 6,
+   "err": 0.0107,
+   "xml": 1,
+   "val": 0.016,
+   "vmax": 0.02
+  },
+  "DemonHunterCreedoftheHunter": {
+   "k": 0,
+   "d": [
+    "DemonHunterHeroWeaponDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 5,
+   "err": 0.0144,
+   "xml": 1,
+   "val": 0.014,
+   "vmax": 0.129
+  },
+  "DemonHunterMasteryPuncturingArrow": {
+   "k": 0,
+   "d": [
+    "DemonHunterHungeringArrowHeroDamage1"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 3,
+   "err": 0.0085,
+   "xml": 1,
+   "val": 0.033,
+   "vmax": 0.033
+  },
+  "DemonHunterMultishotFireAtWill": {
+   "k": 0,
+   "d": [
+    "MultishotDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 6,
+   "err": 0.006,
+   "xml": 1,
+   "val": 0.006,
+   "vmax": 0.03
+  },
+  "DiabloDevastatingCharge": {
+   "k": 0,
+   "d": [
+    "DiabloShadowChargeTerrainImpactDamage"
+   ],
+   "t": "HC",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 3,
+   "err": 0.0123,
+   "xml": 1,
+   "val": 0.012,
+   "vmax": 0.012
+  },
+  "FalstadHammerangGatheringStorm": {
+   "k": 0,
+   "d": [
+    "HammerangDamage"
+   ],
+   "t": "H",
+   "m": "u",
+   "v": 3,
+   "drop": 0,
+   "games": 9,
+   "err": 0.0683,
+   "xml": 1,
+   "dd": [
+    "sub",
+    8
+   ],
+   "val": 0.095,
+   "vmax": 0.279
+  },
+  "FalstadLightningRodDishonorableDischarge": {
+   "k": 0,
+   "d": [
+    "FalstadLightningRodDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 0.5,
+   "drop": 0,
+   "games": 6,
+   "err": 0.0652,
+   "xml": 1,
+   "val": 0.069,
+   "vmax": 0.15
+  },
+  "FenixAdvancedTargeting": {
+   "k": 0,
+   "d": [
+    "@FenixPlasmaCutterInitialSet"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 5,
+   "err": 0.0368,
+   "xml": 1,
+   "val": 0.037,
+   "vmax": 0.045
+  },
+  "FirebatOilSpillGrillandKill": {
+   "k": 0,
+   "d": [
+    "FirebatOilSpillIgnitedDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 2,
+   "err": 0.0122,
+   "xml": 1,
+   "val": 0.002,
+   "vmax": 0.002
+  },
+  "GenjiShurikenShurikenMastery": {
+   "k": 0,
+   "d": [
+    "@GenjiShurikenLaunchPersistent"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 3,
+   "err": 0.0072,
+   "xml": 1,
+   "val": 0.011,
+   "vmax": 0.011
+  },
+  "GuldanCorruptionEchoedCorruption": {
+   "k": 0,
+   "d": [
+    "HeroGenericDummyInterruptDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.0014,
+   "xml": 1,
+   "val": 0.064,
+   "vmax": 0.064
+  },
+  "GuldanFelFlamePursuitOfFlame": {
+   "k": 0,
+   "d": [
+    "@GuldanFelFlameInitialPersistent"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 3,
+   "err": 0.0219,
+   "xml": 1,
+   "val": 0.005,
+   "vmax": 0.005
+  },
+  "HoggerBruteForce": {
+   "k": 0,
+   "d": [
+    "HoggerStaggeringBlowDamage"
+   ],
+   "t": "*",
+   "m": "n",
+   "v": 2,
+   "drop": 0,
+   "games": 3,
+   "err": 0.0938,
+   "xml": 1,
+   "val": 0.092,
+   "vmax": 0.092
+  },
+  "HoggerJourneymanCooking": {
+   "k": 0,
+   "d": [
+    "HoggerEzThroDynamiteDamage"
+   ],
+   "t": "H",
+   "m": "u",
+   "v": 2,
+   "drop": 0,
+   "games": 10,
+   "err": 0.0839,
+   "xml": 1,
+   "val": 0.09,
+   "vmax": 0.135
+  },
+  "IllidanMasteryUnboundSweepingStrike": {
+   "k": 0,
+   "d": [
+    "IllidanSweepingStrikeDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 3,
+   "err": 0.0021,
+   "xml": 1,
+   "val": 0.002,
+   "vmax": 0.002
+  },
+  "JunkratFragLauncherTasteForExplosions": {
+   "k": 0,
+   "d": [
+    "JunkratFragLauncherExplosionDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.007,
+   "xml": 1,
+   "val": 0.013,
+   "vmax": 0.031
+  },
+  "KaelthasFlamestrikeConvection": {
+   "k": 0,
+   "d": [
+    "KaelthasFlamestrikeDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 18,
+   "err": 0.029,
+   "xml": 1,
+   "dd": [
+    "floor",
+    20
+   ],
+   "val": 0.027,
+   "vmax": 0.09
+  },
+  "MaievFanOfKnivesPinDown": {
+   "k": 0,
+   "d": [
+    "MaievFanOfKnivesDamage"
+   ],
+   "t": "H",
+   "m": "m3",
+   "v": 1,
+   "drop": 0,
+   "games": 3,
+   "err": 0.0022,
+   "xml": 1,
+   "val": 0.002,
+   "vmax": 0.002
+  },
+  "MaievUmbralBindBondsOfJustice": {
+   "k": 0,
+   "d": [
+    "MaievWeaponUmbralBindDamage"
+   ],
+   "t": "H",
+   "m": "t",
+   "v": 1,
+   "drop": 0,
+   "games": 5,
+   "err": 0.0538,
+   "xml": 1,
+   "val": 0.054,
+   "vmax": 0.195
+  },
+  "MalthaelBlackHarvest": {
+   "k": 0,
+   "d": [
+    "@MalthaelWeaponAttackSet"
+   ],
+   "t": "*",
+   "m": "u",
+   "v": 2,
+   "drop": 0,
+   "games": 4,
+   "err": 0.0587,
+   "xml": 1,
+   "val": 0.059,
+   "vmax": 0.079
+  },
+  "MedicClear": {
+   "k": 0,
+   "d": [
+    "MedicDisplacementGrenadeDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 5,
+   "err": 0.0395,
+   "xml": 1,
+   "val": 0.014,
+   "vmax": 0.046
+  },
+  "MephistoSkullMissileUnyieldingPower": {
+   "k": 0,
+   "d": [
+    "MephistoSkullMissileDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.0194,
+   "xml": 1,
+   "val": 0.016,
+   "vmax": 0.026
+  },
+  "MurkySlimeTime": {
+   "k": 0,
+   "d": [
+    "MurkySlimeBonusDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 4,
+   "err": 0.0015,
+   "xml": 1,
+   "val": 0.001,
+   "vmax": 0.001
+  },
+  "OrpheaRavenousHunger": {
+   "k": 3,
+   "d": [
+    "@OrpheaChompInitialSet"
+   ],
+   "t": "A",
+   "m": "u",
+   "v": 3,
+   "drop": 0,
+   "games": 1,
+   "err": 0.0179,
+   "xml": 1,
+   "val": 0.034,
+   "vmax": 0.034
+  },
+  "ProbiusWarpResonanceWarpRiftQuest": {
+   "k": 0,
+   "d": [
+    "ProbiusWarpRiftDetonationDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 2,
+   "err": 0.0639,
+   "xml": 1,
+   "val": 0.064,
+   "vmax": 0.064
+  },
+  "RagnarosLivingMeteorShiftingMeteor": {
+   "k": 0,
+   "d": [
+    "@RagnarosLivingMeteorInitialPersistent"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 9,
+   "err": 0.0073,
+   "xml": 1,
+   "val": 0.003,
+   "vmax": 0.017
+  },
+  "RagnarosSulfurasSmash": {
+   "k": 0,
+   "d": [
+    "RagnarosSulfurasSmashEpicenterDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.0046,
+   "xml": 1,
+   "val": 0.002,
+   "vmax": 0.13
+  },
+  "RaynorBehemothArmor": {
+   "k": 0,
+   "d": [
+    "@RaynorHeroWeaponInitialSet"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 0.25,
+   "drop": 0,
+   "games": 7,
+   "err": 0.0919,
+   "xml": 1,
+   "val": 0.086,
+   "vmax": 0.205
+  },
+  "RaynorVeteranMarksman": {
+   "k": 0,
+   "d": [
+    "@RaynorHeroWeaponInitialSet"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 0.25,
+   "drop": 0,
+   "games": 9,
+   "err": 0.0584,
+   "xml": 1,
+   "val": 0.064,
+   "vmax": 0.108
+  },
+  "StitchesSavortheFlavorDevour": {
+   "k": 0,
+   "d": [
+    "StitchesDevourHeroDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 6,
+   "err": 0.0011,
+   "xml": 1,
+   "val": 0.001,
+   "vmax": 0.027
+  },
+  "StitchesUnderPressure": {
+   "k": 0,
+   "d": [
+    "StitchesVileGasDamage"
+   ],
+   "t": "H",
+   "m": "u",
+   "v": 0.2,
+   "drop": 0,
+   "games": 4,
+   "err": 0.0512,
+   "xml": 1,
+   "val": 0.033,
+   "vmax": 0.042
+  },
+  "StukovFetidTouch": {
+   "k": 0,
+   "d": [
+    "StukovWeightedPustuleImpactDamage"
+   ],
+   "t": "HC",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 5,
+   "err": 0.0021,
+   "xml": 1,
+   "val": 0.001,
+   "vmax": 0.001
+  },
+  "TassadarStaticCharge": {
+   "k": 0,
+   "d": [
+    "TassadarShockRayDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 5,
+   "drop": 0,
+   "games": 11,
+   "err": 0.049,
+   "xml": 1,
+   "val": 0.05,
+   "vmax": 0.198
+  },
+  "TychusInTheRhythm": {
+   "k": 0,
+   "d": [
+    "TychusMinigunDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 4,
+   "err": 0.0062,
+   "xml": 0,
+   "val": 0.005,
+   "vmax": 0.005
+  },
+  "ValeeraBladeFlurryFatalFinesse": {
+   "k": 0,
+   "d": [
+    "ValeeraBladeFlurryDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 2,
+   "err": 0.0157,
+   "xml": 1,
+   "val": 0.015,
+   "vmax": 0.015
+  },
+  "ValeeraVigor": {
+   "k": 0,
+   "d": [
+    "ValeeraBladeFlurryDamage"
+   ],
+   "t": "HC",
+   "m": "n",
+   "v": 0.5,
+   "drop": 0,
+   "games": 3,
+   "err": 0.0763,
+   "xml": 0,
+   "val": 0.078,
+   "vmax": 0.078
+  },
+  "VarianLionsFangLionsMawQuest": {
+   "k": 0,
+   "d": [
+    "VarianLionsFangDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 8,
+   "err": 0.0394,
+   "xml": 1,
+   "val": 0.015,
+   "vmax": 0.05
+  },
+  "WitchDoctorPandemic": {
+   "k": 0,
+   "d": [
+    "HeroGenericDummyInterruptDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.0211,
+   "xml": 1,
+   "val": 0.006,
+   "vmax": 0.073
+  },
+  "WitchDoctorWidowmakers": {
+   "k": 0,
+   "d": [
+    "WitchDoctorCorpseSpidersWeaponDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 6,
+   "err": 0.0159,
+   "xml": 1,
+   "val": 0.002,
+   "vmax": 0.032
+  },
+  "ZagaraMasteryBileDrop": {
+   "k": 0,
+   "d": [
+    "ZagaraInfestedDropDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.0037,
+   "xml": 1,
+   "val": 0.002,
+   "vmax": 0.086
+  },
+  "ZagaraMasterySerratedSpines": {
+   "k": 0,
+   "d": [
+    "ZagaraWeaponDamage"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.036,
+   "xml": 1,
+   "val": 0.036,
+   "vmax": 0.05
+  },
+  "ZaryaParticleGrenadeDemolitionsExpertQuest": {
+   "k": 0,
+   "d": [
+    "@ZaryaParticleGrenadeInitialSet"
+   ],
+   "t": "H",
+   "m": "n",
+   "v": 1,
+   "drop": 0,
+   "games": 7,
+   "err": 0.0082,
+   "xml": 1,
+   "val": 0.002,
+   "vmax": 0.007
+  }
+ }
+}

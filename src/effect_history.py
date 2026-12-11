@@ -24,7 +24,26 @@ import re, json, struct, bisect, pathlib, pickle, collections
 HERE = pathlib.Path(__file__).parent
 CAL = HERE / "catalog_cal"
 NONE = 65535
-OK_TYPES = {0: {"CEffectDamage"}, 2: {"CEffectCreateHealer", "CEffectModifyUnit", "CEffectDamage"}}
+OK_TYPES = {0: {"CEffectDamage"}, 2: {"CEffectCreateHealer", "CEffectModifyUnit", "CEffectDamage"},
+            3: {"CEffectCreateHealer", "CEffectModifyUnit"}}
+# kind 3 = a heal record that is not life steal (no damage record of the same hit): a damage effect can't make it,
+# nor a healer the game scores nowhere (mana: MonkComboWeaponInsightRegenMana took Kharazim's heals; score_rules.json
+# heal_none, 2026-12-10 score audit: Deckard's potion read as DeckardHealingPotionSuicide, Rehgar's Chain Heal as
+# RehgarGhostWolfHungerOfTheWolfDamage)
+_RULES = None
+
+
+def score_rules():
+    """score_rules.json (score_flow.py): which score the game's XML gives heals, shields and life steal buffs"""
+    global _RULES
+    if _RULES is None:
+        try:
+            _RULES = json.loads((HERE / "score_rules.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _RULES = {}
+        _RULES["_none"] = set(_RULES.get("heal_none", ()))
+        _RULES["_self"] = set(_RULES.get("heal_self", ()))
+    return _RULES
 # a ModifyUnit is a heal only when its name says so (else cooldowns, dummies, turret turns): 98348 named Johanna's
 # Laws of Hope heal CrusaderFallingSwordInitailStasisExpireDummy, one off (2026-12-10)
 HEALISH = re.compile(r"Heal|Life|Regen|Leech|Vamp|Restore", re.I)
@@ -34,7 +53,11 @@ def type_ok(name, typ, kind):
     allowed = OK_TYPES.get(kind)
     if allowed is None:
         return True
-    return typ in allowed and (kind != 2 or typ != "CEffectModifyUnit" or bool(HEALISH.search(name)))
+    if typ not in allowed:
+        return False
+    if kind in (2, 3) and typ == "CEffectModifyUnit" and not HEALISH.search(name):
+        return False
+    return kind != 3 or name not in score_rules()["_none"]
 
 
 def _u16(b, o):
@@ -147,10 +170,12 @@ class Names:
             here.update(f for f in set(self.owner.values()) if f and len(f) >= 4 and any(x.startswith(f) for x in here))
             self.absent = {f for f in self.owner.values() if f} - here
 
-    def __call__(self, num, hero=None, kind=None):
+    def __call__(self, num, hero=None, kind=None, avoid=None):
         """hero (e.g. "Greymane", the user's unit without "Hero") and kind (0 damage / 2 healing record): between two
         anchors the offset may be a few off, so the candidates near each nearby anchor's guess are weighed: the
-        right effect type for the record (a damage record's effect deals damage), named after the hero, nearest."""
+        right effect type for the record (a damage record's effect deals damage), named after the hero, nearest.
+        avoid(name) -> True: a candidate that can't be it in this game (an effect of a talent the player did not
+        pick) counts as the wrong type."""
         if num == NONE:
             return None
         if num in self.exact:
@@ -174,12 +199,16 @@ class Names:
                 inside = True
                 if self.absent and self.owner.get(n) in self.absent:
                     continue
-                ok = type_ok(n, self.types.get(n), kind)
+                ok = type_ok(n, self.types.get(n), kind) and not (avoid and avoid(n))
                 if d and not ok:
                     continue
                 score = (not ok, not (h and (h in n.lower() or h == self.owner.get(n))), abs(d), rank)
                 if best is None or score < best[0]:
                     best = (score, n)
+        if kind == 3 and best and best[0][0] and avoid and avoid(best[1]):
+            # nothing near fits and the nearest is an effect of a talent he did not pick: a wrong name for sure
+            # (Deckard's heal read as DeckardLorenadoCreateUnit without Lorenado), not a hint
+            return f"?{num}"
         if best and best[0][0] and best[0][1] and self.types.get(best[1]):
             # the only fit can't make this record (a damage record on a "Set" effect) and isn't even the caster
             # hero's: unknown, not a made-up name. A wrong-typed effect of the hero itself is kept - its name still

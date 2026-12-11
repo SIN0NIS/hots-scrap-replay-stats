@@ -67,6 +67,8 @@ def encode(D, check=None):
             "icons": icons, "heroes": heroes, "check": check, **({"quick": 1} if D.get("quick") else {}),
             **({"pos": D["pos"]} if D.get("pos") else {}),
             **({"rv": D["rv"]} if D.get("rv") else {}),
+            **({"mn": D["mn"]} if D.get("mn") else {}),
+            **({"mt": D["mt"]} if D.get("mt") else {}),
             **({"events": D["events"]} if D.get("events") else {})}
 
 
@@ -88,7 +90,7 @@ def decode(o):
                                          **({"e": s[6]} if len(s) > 6 else {})} for s in o["sk"]],
             **({"whoE": o["whoE"]} if "whoE" in o else {}),
             "who": o["who"], "whoIcon": {k: I(v) for k, v in o["whoIcon"].items()}, "icons": o["icons"], "quick": bool(o.get("quick")),
-            **({"events": o["events"]} if o.get("events") else {})}
+            **({"events": o["events"]} if o.get("events") else {}), **({"mn": o["mn"]} if o.get("mn") else {}), **({"mt": o["mt"]} if o.get("mt") else {})}
 
 
 def dumps(D, check=None):
@@ -108,7 +110,9 @@ def save(session, meta, out_dir):
     _add_quest(D, session, meta)
     det = {}
     same, text, en = MD.check(session, meta, det)
-    _add_rv(D, (meta if isinstance(meta, dict) else json.loads(pathlib.Path(meta).read_text(encoding="utf-8")))["replay"], not same)
+    _replay = (meta if isinstance(meta, dict) else json.loads(pathlib.Path(meta).read_text(encoding="utf-8")))["replay"]
+    _add_rv(D, _replay, not same)
+    _add_mt(D, _replay, session)
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(dumps(D, [same, text, en, det]))
@@ -154,6 +158,16 @@ def _add_pos(D, folder):
         live = pos_script.track(store) if store else None
         if live:
             D.setdefault("pos", {})["live"] = live
+    except Exception:
+        pass
+
+
+def _add_mt(D, replay, folder):
+    """every lane minion's and mercenary's known places for the 2D view (minion_track.export): D["mt"]"""
+    try:
+        import minion_track
+        f = pathlib.Path(folder)
+        D["mt"] = minion_track.export(replay, f if f.is_dir() else f.parent, D.get("gates", 0))
     except Exception:
         pass
 
@@ -209,7 +223,7 @@ def keep(session, meta, out_dir, name):
         shutil.copyfile(rp, d / rp.name)
     # a game made again (a newer playback) must not keep the older playback's files: a stale dth.json.gz of a playback
     # that had drifted added another game's hits to the 2026-12-09 Warhead Junction rebuild (4% -> 13%)
-    for extra in ("positions.json.gz", "loops.json.gz", "scores.json.gz", "dth.json.gz"):
+    for extra in ("positions.json.gz", "loops.json.gz", "scores.json.gz", "dth.json.gz", "units.json.gz"):
         if (pathlib.Path(session) / extra).exists():
             shutil.copyfile(pathlib.Path(session) / extra, d / extra)
         elif (d / extra).exists():
@@ -230,6 +244,7 @@ def rebuild(src, out_dir):
     det = {}
     same, text, en = MD.check(src, meta, det)
     _add_rv(D, meta["replay"], not same)
+    _add_mt(D, meta["replay"], src)
     out = pathlib.Path(out_dir) / f"{D['replay']}.hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".hsd.part")

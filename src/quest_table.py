@@ -4,7 +4,7 @@
 # playback reads it with UnitBehaviorCount (pos_script, "fullposq"). Three are counted by script variables instead
 # (Azmodan / Kel'Thuzad / Samuro): no StackBehavior, left out.
 #   python quest_table.py <build>     -> catalog_cal/<build>_quests.json  {talent: [behavior, target or null, max or null]}
-import re, sys, json, pathlib
+import collections, re, sys, json, pathlib
 
 HERE = pathlib.Path(__file__).parent
 TAL = re.compile(r'<CTalent id="([^"]+)"[^>]*?(?:/>|>(.*?)</CTalent>)', re.S)
@@ -201,7 +201,200 @@ def _hits(e, typ, kids, up, depth=3):
 VERIFIED = {"GenjiShurikenShurikenMastery", "DiabloDevastatingCharge", "VarianLionsFangLionsMawQuest"}
 
 
+LEARNED = HERE / "quest_rules.json"     # rules learned from playbacks that read the true count (quest_learn.py)
+
+
+def learned():
+    try:
+        return json.loads(LEARNED.read_text("utf-8")).get("rules", {})
+    except Exception:
+        return {}
+
+
 def rules(build):
+    """the old hit rules (pack / catalog_cal) with the learned ones on top (quest_rules.json wins)"""
+    out = dict(_rules(build))
+    out.update(learned())
+    return out
+
+
+def target(r, players, team):
+    """the target class of a record: H enemy hero side, A ally side, C computer (minions, structures, lane mercs),
+    N neutral (camps)"""
+    tp = r["tgt"][1]
+    if 1 <= tp <= 10:
+        return "H" if tp in players and players[tp]["team"] != team else "A"
+    return "C" if tp in (11, 12) else "N"
+
+
+def _dmg(a):
+    return a.get(96, 0) - a.get(92, 0) if a.get(96, 0) else 0
+
+
+def kills(store, p, players):
+    """{("K"|"T", class): [loops]} from a playback's death history (dth_script store): the units player p got the
+    last hit on (K) or hit at all among the last hits (T: takedown-like). class: H hero (an enemy player's hero),
+    M minion, R mercenary, S structure, O other (summons ...)"""
+    groups = collections.defaultdict(list)
+    for k, e in (store or {}).items():
+        if k.startswith("u") and e.get("died"):
+            groups[(e.get("tag"), e["died"])].append(e)
+    out = collections.defaultdict(list)
+    team = players.get(p, {}).get("team")
+    for (tag, died), es in groups.items():
+        ut = es[0].get("utype") or ""
+        dead = es[0].get("dead")
+        if ut.startswith("Hero") and dead in players:
+            if players[dead]["team"] == team:
+                continue
+            c = "H"
+        elif "Minion" in ut:
+            c = "M"
+        elif ut.startswith("Merc"):
+            c = "R"
+        elif ut.startswith("Town") or "Tower" in ut or "Fort" in ut or "Keep" in ut:
+            c = "S"
+        else:
+            c = "O"
+        lp = round(died / 4096 * 16)
+        last = max(es, key=lambda e: e["t"])
+        if last.get("owner") == p:
+            out[("K", c)].append(lp)
+        if any(e.get("owner") == p for e in es):
+            out[("T", c)].append(lp)
+    return out
+
+
+def count(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths=(), dth=None):
+    """as _count2, plus rule["jb"] = [target, bonus]: the count jumps by bonus once it reaches the target"""
+    ch = _count2(rule, recs, name_of, players, p, since, cap, dmgkey, deaths, dth)
+    jb = rule.get("jb")
+    if not jb:
+        return ch
+    out, add = [], 0
+    for lp, n in ch:
+        if not add and n >= jb[0]:
+            add = jb[1]
+        out.append([lp, n + add])
+    return out
+
+
+def _count2(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths=(), dth=None):
+    """rule["and"]: a second stream adding to the same count (minion kills + takedowns ...);
+    rule["sp"]: a cast that spends the whole count (stream {"k", "d", "t"}, once per cast)"""
+    if "and" not in rule and "sp" not in rule:
+        return _count(rule, recs, name_of, players, p, since, cap, dmgkey, deaths, dth)
+    a = _count({**rule, "dd": None, "and": None, "sp": None}, recs, name_of, players, p, since, None, dmgkey, (), dth)
+    b = _count(rule["and"], recs, name_of, players, p, since, None, dmgkey, (), dth) if rule.get("and") else []
+    sp = []
+    if rule.get("sp"):
+        s_ = _count({**rule["sp"], "m": "u", "v": 1}, recs, name_of, players, p, since, None, dmgkey, (), dth)
+        sp = [lp for lp, _ in s_]
+    # both as rises, merged in time; deaths and the cap applied on the sum
+    ev = []
+    for ch in (a, b):
+        prev = 0
+        for lp, n in ch:
+            ev.append((lp, n - prev))
+            prev = n
+    dd = rule.get("dd")
+    ev += [(x, None) for x in deaths if x >= since] if dd else []
+    ev += [(x, "sp") for x in sp]
+    n, out = 0, []
+    for lp, dv in sorted(ev, key=lambda x: (x[0], isinstance(x[1], (str, type(None))))):
+        if dv == "sp":
+            n = 0
+        elif dv is None and rule.get("lk") and n >= rule["lk"]:
+            pass
+        elif dv is None:
+            n = 0 if dd[0] == "reset" else max(0, n - dd[1]) if dd[0] == "sub" else min(n // dd[1] * dd[1], dd[2] if len(dd) > 2 else n) if dd[0] == "floor" else min(n, dd[1]) if dd[0] == "cap" else int(n * dd[1])
+        else:
+            n = min(n + dv, cap) if cap else n + dv
+        if not out or out[-1][1] != n:
+            out.append([lp, n])
+    return out
+
+
+def _count(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths=(), dth=None):
+    """[[loop, count], ...changes] of a learned rule for player p from loop since:
+    rule = {"k": record kind (0 damage, 2 life steal heal, 3 heal), "d": [effect names, "@root" for a cast's root],
+    "t": target (H / A / O allies but oneself / C / N / HC / *), "m": n per record | u once per cast (root + loop) | t once per cast and target | m2 / m3 once per cast hitting 2 / 3 targets | w the amount,
+    "v": stacks per event, "dd": what a death costs - ["sub", n] / ["keep", fraction] / ["floor", step, top] (back to the last step reached, at most top) / ["cap", c] (keeps at most c) / ["reset"], "lk": n - no loss at death once the count is n (the quest done)}.
+    Names as quest_learn read them: name_of(number, hero, kind), no other hints. deaths: the player's death loops."""
+    hero = players[p]["hero"][4:]
+    team = players[p]["team"]
+    want, k, t, m, v = set(rule["d"]), rule.get("k", 0), rule.get("t", "*"), rule.get("m", "n"), rule["v"]
+    if k in ("K", "T"):         # kills / takedown-like from the death history: d = [class]
+        evs = sorted(x for c in want for x in kills(dth, p, players).get((k, c), ()) if x >= since)
+        recs = [{"kind": "K", "loop": x} for x in evs]
+    if dmgkey is None and k in (2, 3):
+        dmgkey = {(r["effect"], r["loop"], r["src"]) for r in recs if r["kind"] == 0}
+    n, ch, seen, hit = 0.0, [], set(), {}
+    dd = rule.get("dd")
+    dq = sorted(x for x in deaths if x >= since) if dd else []
+
+    def die(n, lp):
+        if rule.get("lk") and n >= rule["lk"]:      # a quest done keeps its count at death
+            return n
+        n = 0.0 if dd[0] == "reset" else max(0.0, n - dd[1]) if dd[0] == "sub" else float(min(n // dd[1] * dd[1], dd[2] if len(dd) > 2 else n)) if dd[0] == "floor" else float(min(n, dd[1])) if dd[0] == "cap" else float(int(n * dd[1]))
+        if not ch or ch[-1][1] != int(n):
+            ch.append([int(lp), int(n)])
+        return n
+    for r in sorted((r for r in recs if r["kind"] == "K" or (r["src"][1] == p and r["loop"] >= since)),
+                    key=lambda r: r["loop"]):
+        while dq and dq[0] <= r["loop"]:
+            n = die(n, dq.pop(0))
+        if r["kind"] == "K":
+            n += v
+            if cap:
+                n = min(n, cap)
+            if not ch or ch[-1][1] != int(n):
+                ch.append([int(r["loop"]), int(n)])
+            continue
+        if k == 0:
+            if r["kind"] != 0:
+                continue
+        else:
+            if r["kind"] != 2 or (2 if (r["effect"], r["loop"], r["src"]) in dmgkey else 3) != k:
+                continue
+        if t != "*":
+            tg = target(r, players, team)
+            if not (tg == t or (t == "HC" and tg in "HC") or (t == "O" and tg == "A" and r["tgt"][1] != p)):
+                continue
+        e = name_of(r["effect"], hero, k)
+        if e not in want:
+            rt = r.get("root")
+            if rt in (None, 65535) or "@" + str(name_of(rt, hero, None)) not in want:
+                continue
+        if m == "u":
+            u = (r["root"], r["loop"])
+            if u in seen:
+                continue
+            seen.add(u)
+        elif m == "t":                  # once per cast and target
+            u = (r["root"], r["loop"], r["tgt"][0])
+            if u in seen:
+                continue
+            seen.add(u)
+        elif m in ("m2", "m3"):         # once per cast that has hit 2 (3) different targets
+            u = (r["root"], r["loop"])
+            hit.setdefault(u, set()).add(r["tgt"][0])
+            if len(hit[u]) != int(m[1]):
+                continue
+        w = (_dmg(r["amt"]) if k == 0 else r["amt"].get(44, 0)) if m == "w" else 1
+        if m == "w" and w <= 0.01:
+            continue
+        n += w * v
+        if cap:
+            n = min(n, cap)
+        if not ch or ch[-1][1] != int(n):
+            ch.append([int(r["loop"]), int(n)])
+    while dq:
+        n = die(n, dq.pop(0))
+    return ch
+
+
+def _rules(build):
     """dev: catalog_cal/<build>_questrules.json (made once); shipped: the pack's "questrules" (nearest pack if absent)"""
     import gamedata
     build = int(build)

@@ -289,6 +289,7 @@ class Collector:
         self.loops = {}                                 # per-loop position blocks (pos_script, "fullpos")
         self.dth = {}                                   # death history entries (dth_script)
         self.scores = {}                                # keyframe loop -> per-player game scores (kf_score)
+        self.units = {}                                 # keyframe loop -> every unit's place (minion_track.kf_units)
         KS.reset()
         self.started = time.time()
         threading.Thread(target=self.run, daemon=True).start()
@@ -312,6 +313,11 @@ class Collector:
                             KP.add(self.pos, f.name[:10], data)
                             PS.add(self.loops, data)
                             DS.add(self.dth, data)
+                        except Exception:
+                            traceback.print_exc()
+                        try:                         # minions / mercenaries on the 2D view (2026-12-11)
+                            import minion_track as MT
+                            self.units[int(f.name[:10])] = MT.kf_units(data)
                         except Exception:
                             traceback.print_exc()
                         try:
@@ -339,6 +345,9 @@ class Collector:
                 DS.save(self.dth, self.session)
             if self.scores:
                 KS.save(self.scores, self.session)
+            if self.units:
+                import minion_track as MT
+                MT.kf_save(self.units, self.session)
         except Exception:
             traceback.print_exc()
 

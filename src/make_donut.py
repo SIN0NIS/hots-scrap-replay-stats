@@ -40,6 +40,8 @@ BOARD = ["SoloKill", "Assists", "Deaths", "SiegeDamage", "HeroDamage", "Healing"
          "CreepDamage", "DamageTaken", "TimeCCdEnemyHeroes", "TimeSpentDead"]   # from CreepDamage on: extra columns, not on the game's board
 OBJ = "전장 오브젝트 (탑승 등)"
 RECAP = 15 * 16       # death recap window: the last 15 s before a death (game loops)
+XP_WHO = {"lh": "돌격병", "globe": "돌격병", "camp": "용병", "obj": "기타 (전장 오브젝트 등)", "struct": "건물", "hero": "적 영웅",
+          "time": "시간", "team": "팀"}     # experience: where it came from (the donut's second split)
 SLOT = 5               # seconds per time slot of the rows (the page's time / level range filter; 15 before 2026-12-10)
 # what is not read straight off the game's records: shown hatched (slice) or flagged (whole measure), with why and how
 WHY = {
@@ -80,6 +82,16 @@ WHY = {
                 "아님: 12-08 용의 둥지 그레이메인 자가 치유 0, 11-28 블랙하트 항만 레가르 치유 점수 − 기록 = 아군·자신 흡혈 합과 같음).",
                 "회복량은 흡혈 기록 그대로(정확). 리플레이 명령 기록에서 시전 시각을 찾고 지속시간 안에 아군 평타로 생긴 회복 기록을 "
                 "시전자 쪽으로 옮김, 대상 = 흡혈한 아군. 그 시간에 아군이 원래 가진 흡혈(특성 등)도 같이 옮겨질 수 있음."),
+    "leechfit": ("남에게 준 흡혈 (XML 규칙)",
+                 "게임 데이터(XML)가 이 버프의 흡혈을 거는 사람의 치유 점수로 정해 둠(VitalDamageLeechScoreArray = Healing: 아나 "
+                 "나노 강화제, 말가니스 흡혈 오라). 흡혈 기록은 흡혈한 아군 이름으로 남음.",
+                 "10초 칸마다, 아군의 평타 흡혈 기록 중 그 아군의 자가 치유 점수를 넘는 몫이면서 거는 사람의 치유 점수에 빈자리가 "
+                 "있는 만큼만 옮김. 대상 = 흡혈한 아군."),
+    "ashield": ("아군에게 건 보호막",
+                "게임 데이터(XML)가 이 보호막이 막은 피해를 거는 사람의 치유 점수로 정해 둠(ModifyScoreArray = Healing). 자기에게 "
+                "써도 치유 점수. 보호막은 기록을 남기지 않고, 맞은 기록에 막힌 양만 남음.",
+                "팀원이 맞을 때 보호막에 막힌 양을 10초 칸마다 더해, 그 칸의 치유 점수 중 기록으로 설명 안 되는 몫까지만 넣음. "
+                "누구의 보호막인지는 기록에 없어서, 같은 팀에 보호막 주는 영웅이 둘이면 서로 섞일 수 있음."),
     "shield": ("자기 보호막 (막은 피해)",
                "게임은 자기 보호막이 막은 피해를 자가 치유 점수에 넣지만, 보호막은 치유 기록을 남기지 않음. 아군이 걸어 준 보호막은 "
                "받은 쪽 자가 치유에 들어가지 않음(받기만 한 영웅은 자가 치유 0).",
@@ -95,7 +107,9 @@ LEECH_GIVERS = {"RehgarBloodlust": ("RehgarBloodlust", 6, 0.3, 90)}
 CC_KINDS = [("TimeStunningEnemyHeroes", "기절"), ("TimeRootingEnemyHeroes", "속박"), ("TimeSilencingEnemyHeroes", "침묵")]
 # English: the .hsd carries both languages (the viewer switches); game names come from the enus strings, the tool's
 # own labels from here
-TERM_EN = {"자신": "Self", "돌격병·건물": "Minions·Structures", "용병·중립": "Mercs·Neutral", "기타": "Other",
+TERM_EN = {"돌격병 막타": "Minion last hits", "경험치 구슬": "XP globes", "용병 캠프": "Merc camps", "오브젝트": "Objectives",
+           "영웅 처치": "Hero kills", "시간 흐름 (팀 공통)": "Over time (whole team)", "팀 몫 (아무도 없음)": "Team share (nobody there)",
+           "시간": "Time", "팀": "Team", "자신": "Self", "돌격병·건물": "Minions·Structures", "용병·중립": "Mercs·Neutral", "기타": "Other",
            "적 영웅": "Enemy heroes", "건물": "Structures", "돌격병": "Minions", "라인 용병": "Lane mercs",
            "용병": "Mercenaries", "기타 유닛": "Other units", "소환수": "Summons", "기타 (전장 오브젝트 등)": "Other (objectives etc.)",
            "전체": "All", AA_BASE: "Basic attack", AA_PLUS: "Basic attack bonus (est.)", OBJ: "Battleground objective (mounts etc.)",
@@ -144,6 +158,16 @@ WHY_EN = {
                 "Amounts are the life steal records as they are (exact). Cast times from the replay's commands; heal records "
                 "from allied basic attacks during the buff are moved to the caster, target = the ally who stole. An ally's "
                 "own life steal (talents) in that time moves too."),
+    "leechfit": ("Life steal given to allies (XML rule)",
+                 "The game data (XML) scores this buff's life steal as the caster's healing (VitalDamageLeechScoreArray = "
+                 "Healing: Ana's Nano Boost, Mal'Ganis's Vampiric Aura). The life steal records carry the ally's name.",
+                 "Per 10 s window: the ally's basic attack life steal past his self healing score, as far as the caster's "
+                 "healing score has room. Target = the ally who stole."),
+    "ashield": ("Shields on allies",
+                "The game data (XML) scores the damage this shield absorbs as the caster's healing (ModifyScoreArray = "
+                "Healing), also on himself. Shields leave no record; the hits keep the amount they absorbed.",
+                "What the team's shields absorbed, per 10 s window, up to the healing the records leave unexplained there. "
+                "Whose shield it was is not recorded: two shield givers on a team can mix."),
     "shield": ("Own shields (damage absorbed)",
                "The game counts damage absorbed by the hero's own shields as self healing, but shields leave no heal "
                "record. Shields from allies do not count for the one who got them.",
@@ -404,6 +428,7 @@ def build(sync, meta_path):
     players = {int(k): v for k, v in meta["players"].items()}
     build_no = int(str(meta["build"]).rsplit(".", 1)[-1])
     name_of = None if quick else EH.Names(build_no, [v["hero"] for v in players.values() if v["hero"]])
+    RULES = EH.score_rules()
     N = GD.strings(build_no)
     NE = GD.strings(build_no, "en")["strings"]
     talents = set(N["talent_faces"].values())
@@ -459,6 +484,56 @@ def build(sync, meta_path):
 
     ucode = {}
 
+    # effects of talents a player did not pick can't be his: the effect-number guess avoids them (score audit
+    # 2026-12-10: Ana with Nano Boost had "Eye of Horus" hero damage, Deckard without it "Rejuvenation Potion")
+    abil_faces = {}
+    for h in GD.herodata(build_no).values():
+        if h.get("unitId") in {x["hero"] for x in players.values()}:
+            abil_faces[h["unitId"]] = {a.get("buttonId") for g, lst in (h.get("abilities") or {}).items()
+                                       if isinstance(lst, list) and g != "Heroic" for a in lst}
+    picked_faces = collections.defaultdict(set)
+    for t in trk.get("talents", []):
+        info = tal_by_id.get(t["talent"]) or {}
+        picked_faces[t["player"]].add(info.get("buttonId") or t["talent"])
+    avoid_of = {}
+
+    def avoid(p):
+        if p not in avoid_of:
+            hero = (players.get(p) or {}).get("hero")
+            mine, base = picked_faces.get(p, set()), abil_faces.get(hero, set())
+            keys = tal_keys.get(hero)
+            hn = hero[4:] if hero else ""
+            st = lambda x: re.sub(r"(Talent|Passive|Active|Hotbar)$", "", x[len(hn):] if x.startswith(hn) else x)
+            took = {t["talent"] for t in trk.get("talents", []) if t["player"] == p}
+            okst = {st(x) for t in took for x in (t, (tal_by_id.get(t) or {}).get("buttonId") or "")} | \
+                {st(b) for b in base if b}
+            notst = set()
+            for h_ in GD.herodata(build_no).values():
+                if h_.get("unitId") == hero:
+                    for lst in (h_.get("talents") or {}).values():
+                        for t in lst if isinstance(lst, list) else []:
+                            if t.get("talentId") not in took:
+                                notst |= {st(x) for x in (t.get("talentId") or "", t.get("buttonId") or "")}
+            notst = {x for x in notst if len(x) >= 7 and not any(x in y for y in okst)}
+            basest = {st(b) for b in base if b and len(st(b)) >= 5}
+
+            def bad(n):
+                f = faces.get(n)
+                bs = [y for y in basest if y in n]
+                if f in talents and f not in mine and f not in base:
+                    # the face guess says an unpicked talent - but a name that is plainly his own ability's
+                    # (ThrallFrostwolfResilienceCreateHealer, faced as a talent upgrading it) stays
+                    sf = st(f)
+                    if not bs or (sf in n and not any(sf in y for y in bs)):
+                        return True
+                # named after a talent of his he did not take (MonkComboWeaponTranscendence...: Kharazim with Iron
+                # Fists) - unless that name is just his own ability's (ThrallFrostwolfResilience, a trait several
+                # talents upgrade under the same name)
+                hit = [k for k, b, t in keys or () if t and k in n and b not in mine] + [x for x in notst if x in n]
+                return any(not any(x in y for y in bs) for x in hit)
+            avoid_of[p] = bad if hero and p in picked_faces else None
+        return avoid_of[p]
+
     SUMMON_HIT = re.compile(r"(Weapon\w*|Attack)Damage\d?$")
     SUMMON_HINT = {"AnubarakCarrionBeetle": "ScarabHostTrait", "AnubarakPassiveCarrionBeetle": "ScarabHostTrait"}
 
@@ -511,7 +586,7 @@ def build(sync, meta_path):
         if (num, p, kind) not in cache:
             ucode[num, p, kind] = None if num in name_of.exact else "nm"
             u = players.get(p, {}).get("hero") or ""
-            eff = name_of(num, u[4:] if u.startswith("Hero") else None, kind)
+            eff = name_of(num, u[4:] if u.startswith("Hero") else None, kind, avoid(p) if kind in (2, 3) else None)
             if eff and eff[0] == "?" and mapu[num, p] < 0:
                 eff = "#" + eff[1:]    # an unknown number used by a unit of his that isn't his hero: a battleground
                 # unit he holds (97771 Volskaya's Triglav, where the list has Xal'atath's effects the build hadn't)
@@ -585,6 +660,15 @@ def build(sync, meta_path):
     except Exception as e:
         print("heal evidence:", e)
         hev = {}
+    XPS = {}
+    if not quick:      # experience by source + minion last hits / took part (minion_stats)
+        try:
+            import minion_stats as MS_
+            _r = MS_.analyze(meta["replay"], _sf if _sf.is_dir() else _sf.parent, {q: players[q]["team"] for q in players}, gates)
+            XPS = {"xp": _r["xp"], "mn": _r["mn"], "tab": MS_.table(_r["mn"], players)}
+        except Exception as e:
+            print("minion stats:", e)
+            XPS = {}
     cand_en = {}
 
     def bk(loop):
@@ -600,6 +684,7 @@ def build(sync, meta_path):
     recs = [] if quick else EH.records(sync)
     if not quick:   # hits lost when a hero died between keyframes, read at the death
         recs, DTH_REP = _with_dth(recs, sync, build_no)
+    dmgkey = {(r["effect"], r["loop"], r["src"]) for r in recs if r["kind"] == 0}   # heal records with one: life steal
     _dt = score.get("DamageTaken") or []
     HU = EH.hero_units(recs, players, {p: _dt[p - 1] for p in players if p - 1 < len(_dt) and _dt[p - 1]},
                        _not_heroes() if not quick else ())
@@ -622,7 +707,7 @@ def build(sync, meta_path):
             tal_at[t["player"]].setdefault(t["talent"], t["loop"])
 
         def eff_id(r):
-            return skill(r["effect"], r["src"][1], r["kind"])[1]
+            return skill(r["effect"], r["src"][1], 0 if r["kind"] == 0 or (r["effect"], r["loop"], r["src"]) in dmgkey else 3)[1]
         lv_of = lambda r: level(players[r["src"][1]]["team"], r["loop"])
         dm = [r for r in recs if r["kind"] == 0 and r["amt"].get(96, 0) > 0 and r["tgt"] in HU
               and r["src"][1] in players and r["tgt"][1] in players
@@ -643,6 +728,13 @@ def build(sync, meta_path):
     except Exception:
         QR, QT = {}, {}
     qhits = collections.defaultdict(list)
+    QDTH = None
+    if QR and not quick:
+        try:
+            import dth_script as DS
+            QDTH = DS.load(sync)
+        except Exception:
+            QDTH = None
     if QR:
         for r in sorted((r for r in recs if r["kind"] == 0), key=lambda r: r["loop"]):
             qhits[r["src"][1]].append(r)
@@ -679,8 +771,11 @@ def build(sync, meta_path):
                 for i, x in enumerate(comp[id(r)]):
                     row[i] += x
         elif r["kind"] == 2 and (v := r["amt"].get(44, 0)) > 0 and s in agg:
-            lab, eff = skill(r["effect"], s, r["kind"])
-            note(lab, r["effect"], s, r["kind"], v)
+            # life steal has a damage record of the same hit (named as damage); any other heal record is a healer
+            # effect (kind 3: no damage effect, no mana healer)
+            hk = 0 if (r["effect"], r["loop"], r["src"]) in dmgkey else 3
+            lab, eff = skill(r["effect"], s, hk)
+            note(lab, r["effect"], s, hk, v)
             heals[s].append((lab, eff, t, v, r["loop"], comp.get(id(r))))
 
     # Bloodlust: the life steal it gives IS in the records (a heal by the ally's own basic attack, target = the enemy
@@ -881,6 +976,106 @@ def build(sync, meta_path):
                 out[ok] += x * f
         return out
 
+    # buffs the XML scores as the CASTER's healing (score_rules.json): shields an ally (or the caster) soaks with, and
+    # life steal it grants allies. Active for a player when his hero defines it and, if a talent's, he picked it.
+    hero_tal = {}
+    for h in GD.herodata(build_no).values():
+        if h.get("unitId") in {x["hero"] for x in players.values()}:
+            hero_tal[h["unitId"]] = {t.get("talentId"): t.get("buttonId") for lst in (h.get("talents") or {}).values()
+                                     if isinstance(lst, list) for t in lst if t.get("talentId")}
+
+    def folder_of(unit):
+        k = unit[4:] if unit.startswith("Hero") else unit
+        got = collections.Counter(f for n, f in (name_of.owner if name_of else {}).items() if f and n.startswith(k))
+        return got.most_common(1)[0][0] if got else k.lower()
+
+    def xml_sources(p, key):
+        """[(behavior, button)] of score_rules[key] active for player p"""
+        u = (players.get(p) or {}).get("hero")
+        if quick or not u:
+            return []
+        fo, tals = folder_of(u), hero_tal.get(u, {})
+        picked = {t["talent"] for t in trk.get("talents", []) if t["player"] == p}
+        out = []
+        for f, bid, *_ in RULES.get(key, ()):
+            if f and f != fo:
+                continue
+            if not f:            # a shared talent (Storm Shield): picked under any hero's name
+                st = re.sub(r"^(TalentBucket|Talent)", "", bid)
+                t = next((t for t in picked if st in t), None)
+                if t:
+                    out.append((bid, (tal_by_id.get(t) or {}).get("buttonId") or t))
+                continue
+            gate = max((t for t in tals if len(re.sub(r"Talent$", "", t)) > 8 and re.sub(r"Talent$", "", t) in bid),
+                       key=len, default=None)
+            if gate:
+                if gate in picked:
+                    out.append((bid, tals[gate] or gate))
+                continue
+            base = max((b for b in abil_faces.get(u, ()) if b and bid.startswith(re.sub(r"(Hotbar|Talent)$", "", b))),
+                       key=len, default=None)
+            out.append((bid, base))
+        return out
+
+    def src_label(src, what):
+        btns = list(dict.fromkeys(b for _, b in src if b))
+        ko = [N["strings"].get(f"Button/Name/{b}", b) for b in btns[:3]]
+        en = [NE.get(f"Button/Name/{b}", b) for b in btns[:3]]
+        lab = (f"{what[0]}: " + " · ".join(ko)) if ko else what[0]
+        cand_en[lab] = (f"{what[1]}: " + " · ".join(en)) if en else what[1]
+        return lab, bool(btns) and any(b in talents for b in btns), btns[0] if btns else None
+
+    # life steal granted to allies (Ana's Nano Boost, Mal'Ganis's Vampiric Aura; Bloodlust has its cast times above):
+    # the ally's own basic attack heal records, scored to the caster. Moved window by window, only as far as both
+    # sides show it: the ally's records go past his self healing score there, the caster's healing score has room
+    leech_moved = collections.Counter()
+    for p in ([] if quick or not kfl else players):
+        src = [x for x in xml_sources(p, "ally_leech") if not any(x[0].startswith(LEECH_GIVERS[k][0]) for k in LEECH_GIVERS)]
+        if not src:
+            continue
+        lab = src_label(src, ("흡혈 부여", "Life steal granted"))
+        team = players[p]["team"]
+        room = collections.Counter({i: x for i, x in enumerate(wdelta("Healing", p) or [])})
+        for h in heals[p]:
+            if h[2] in players and players[h[2]]["team"] == team and h[2] != p:
+                room[win(h[4])] -= h[3]
+        moved = []
+        for a_ in players:
+            if a_ == p or players[a_]["team"] != team:
+                continue
+            ws = wdelta("SelfHealing", a_) or []
+            own = collections.Counter()
+            aa = collections.defaultdict(list)
+            for j, h in enumerate(heals[a_]):
+                if not (h[2] in players and players[h[2]]["team"] == team and h[2] != a_):
+                    own[win(h[4])] += h[3]
+                if h[0][2] == "@AA" and not (h[2] in players and players[h[2]]["team"] == team):
+                    aa[win(h[4])].append(j)
+            cut = {}
+            for i, js in aa.items():
+                tot = sum(heals[a_][j][3] for j in js)
+                over = own[i] - (ws[i] if i < len(ws) else 0)
+                m = min(tot, max(0.0, over), max(0.0, room[i]))
+                if m > 0.5:
+                    room[i] -= m
+                    for j in js:
+                        cut[j] = m / tot
+            if cut:
+                keep = []
+                for j, h in enumerate(heals[a_]):
+                    f = cut.get(j, 0)
+                    if f > 0:
+                        moved.append((lab, h[1], a_, h[3] * f, h[4], None))
+                        if h[3] * (1 - f) > 0.01:
+                            keep.append(h[:3] + (h[3] * (1 - f),) + h[4:])
+                    else:
+                        keep.append(h)
+                heals[a_] = keep
+        if moved:
+            heals[p] += moved
+            ul[lab]["leechfit"] += sum(h[3] for h in moved)
+            leech_moved[p] += sum(h[3] for h in moved)
+
     heroes, who_icon, hero_en = [], {}, {}
     for p in sorted(players):
         v = players[p]
@@ -1003,9 +1198,39 @@ def build(sync, meta_path):
         ally = {lab for lab, _, t, _, _, _ in heals[p] if t != p and t in players and players[t]["team"] == v["team"]}
         hl, sl, hln, sln = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
         hlw, slw = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
+        def xml_side(lab, eff):
+            if eff in RULES["_self"]:
+                return "S"
+            if name_of and name_of.types.get(eff) == "CEffectCreateHealer" and eff not in RULES["_none"]:
+                return "H"
+            return None
+        # where the XML and "ever healed an ally" disagree, the 10 s scores decide: the side whose score had room for
+        # it in the windows it came (a misnamed record: Alexstrasza's Abundance read as Life-Binder's self heal)
+        side = {}
+        wh_, ws_ = wdelta("Healing", p), wdelta("SelfHealing", p)
+        conf = collections.defaultdict(collections.Counter)
+        base_ = {"H": collections.Counter(), "S": collections.Counter()}
+        for lab, eff, t, x, loop, cp in heals[p]:
+            xs, hs = xml_side(lab, eff), ("H" if lab in ally else "S")
+            if xs and xs != hs and wh_ and ws_:
+                conf[eff][win(loop)] += x
+            else:
+                base_[xs or hs][win(loop)] += x
+        for eff, w_ in conf.items():
+            fitn = {}
+            for S_, wt_ in (("H", wh_), ("S", ws_)):
+                fitn[S_] = sum(min(x, max(0.0, (wt_[i] if i < len(wt_) else 0) - base_[S_][i])) for i, x in w_.items())
+            side[eff] = max(fitn, key=lambda k: (fitn[k], k == xml_side(None, eff)))
+            for i, x in w_.items():
+                base_[side[eff]][i] += x
         for lab, eff, t, x, loop, cp in heals[p]:
             ids[lab].add(eff)
-            if lab in ally:
+            # the XML says where a healer effect scores (score_rules.json): self-only spells -> self healing even on a
+            # skill that also heals allies (Uther's Holy Light keeps a self heal of its own), any other healer ->
+            # healing even when it lands on the caster. Life steal and other records: a skill that ever heals an ally
+            # counts as healing (score audit 2026-12-10: the XML rule agrees with the 10 s scores where they differ)
+            xs = side.get(eff) or xml_side(lab, eff)
+            if xs == "H" or (xs is None and lab in ally):
                 k = lab, (who(t, p) if t in players and players[t]["team"] == v["team"] else "자신", bk(loop))
                 hl[k] += x
                 hln[k] += 1
@@ -1063,7 +1288,14 @@ def build(sync, meta_path):
                 un = {None: total - sum(sum(ws.values()) for ws in cntw.values())}
             picked = {t["talent"] for t in trk.get("talents", []) if t["player"] == p}
             recb = {k[0][2] for k in cntw if k[0][2]}
-            got = HC.rank(un, v["hero"], picked, recb, ally, hev.get(p), sc("RegenGlobes", p), skip)
+            got = HC.rank(un, v["hero"], picked, recb, ally, hev.get(p), sc("RegenGlobes", p), skip) or []
+            if not ally and sum(max(0, x) for x in un.values()) > 0.5:
+                # regeneration / life steal buffs the XML scores as self healing: they never leave a heal record
+                have = {x[1:] for x, _ in got if x.startswith("@")}
+                for _, b_ in xml_sources(p, "norec_self"):
+                    if b_ and b_ not in have and b_ not in recb and len(got) < 3:
+                        got.append(("@" + b_, 0))
+                        have.add(b_)
             if not got:
                 return None
             ko = [x if not x.startswith("@") else N["strings"].get(f"Button/Name/{x[1:]}", x[1:]) for x, _ in got]
@@ -1072,6 +1304,39 @@ def build(sync, meta_path):
             cand_en[lab] = "(no record) likely: " + " · ".join(en)
             return lab, False, None
 
+        # shields the XML scores as the caster's healing (Medivh's Force of Will, Rehgar's Earth Shield, Lucio's
+        # Sound Barrier ...; also on himself): what his team soaked, per 10 s window up to the healing the records
+        # leave unexplained (score audit 2026-12-10: Medivh 95%, Alexstrasza 79%, Probius 91% of it fits)
+        ahc, ahn = collections.Counter(), collections.Counter()
+        ahw = collections.defaultdict(collections.Counter)
+        a_src = xml_sources(p, "ally_shield")
+        tot_h, wt_h = sc("Healing", p), wdelta("Healing", p)
+        if a_src and wt_h and sum(wt_h) > 0 and tot_h > 0:
+            recw = collections.Counter()
+            for ws in hlw.values():
+                for i, x in ws.items():
+                    recw[i] += x
+            mates = [q for q in players if players[q]["team"] == v["team"]]
+            sw = collections.Counter()
+            for q in mates:
+                for L, x in soaked.get(q, ()):
+                    sw[win(L)] += x
+            wt_ = [x * tot_h / sum(wt_h) for x in wt_h]
+            fit = {i: min(1.0, max(0.0, wt_[i] - recw[i]) / x) if i < len(wt_) else 0 for i, x in sw.items()}
+            alab = src_label(a_src, ("보호막", "Shields"))
+            for q in mates:
+                for L, x in soaked.get(q, ()):
+                    y = x * fit.get(win(L), 0)
+                    if y > 0:
+                        k = alab, (who(q, p), bk(L))
+                        ahc[k] += y
+                        ahn[k] += 1
+                        ahw[k][win(L)] += y
+            if ahc:
+                ul[alab]["ashield"] += 1
+        hlw = collections.defaultdict(collections.Counter, {**hlw, **ahw})
+        hl_rec, hln_rec = hl, hln                 # [보정 끔]: the records only
+        hl, hln = hl + ahc, hln + ahn
         nl_h = norec_label(sc("Healing", p), hlw, wdelta("Healing", p), True, tuple(LEECH_GIVERS[k][0] for k in LEECH_GIVERS))
         # own shields (see soaked above): per 10 s window up to the self healing the records leave unexplained
         shc, shn = collections.Counter(), collections.Counter()
@@ -1116,9 +1381,11 @@ def build(sync, meta_path):
         nl_s = norec_label(sc("SelfHealing", p), slw_all, wdelta("SelfHealing", p), False, sh_btn)
         d["m"]["healed"] = {"rows": rowsn(exact(sc("Healing", p), hl + lust, hln, hlw, wdelta("Healing", p), nl_h), adj[p]["healed"]), "note": (
             f"합계 = 리플레이 기록 치유 점수 {sc('Healing', p):,}. 기술·대상별 값은 치유 기록 그대로(실제 들어간 양, 넘친 치유 제외). "
+            f"게임 데이터가 거는 사람 치유로 정한 보호막이 막은 피해는 '보호막' 조각, 아군에게 준 흡혈은 '흡혈 부여' 조각. "
             f"버프로 차는 지속 회복은 기록이 없어 '기록 없음' 조각"),
             "ne": f"Total = replay healing score {sc('Healing', p):,}. Skill / target values are the heal records as they are "
-                  "(what went in, overhealing left out); regeneration from buffs leaves no record → the '(no record)' slice"}
+                  "(what went in, overhealing left out); damage absorbed by shields the game data scores as the caster's healing → "
+                  "'Shields', life steal given to allies → 'Life steal granted'; regeneration from buffs leaves no record → the '(no record)' slice"}
         d["m"]["self"] = {"rows": rowsn(exact(sc("SelfHealing", p), sl + shc, sln + shn, slw_all, wdelta("SelfHealing", p), nl_s), adj[p]["self"]), "note": (
             f"합계 = 리플레이 기록 자가 치유 점수 {sc('SelfHealing', p):,}. 기술별 값은 기록 그대로. 게임은 자기 보호막이 막은 피해도 자가 치유로 쳐서 "
             f"'자기 보호막' 조각은 맞은 기록의 보호막 몫. 버프로 차는 지속 회복·치유의 샘·회복 구슬과 "
@@ -1171,10 +1438,32 @@ def build(sync, meta_path):
             d["m"]["hero"]["raw"] = rows(hr, cnt=hrn)
             d["m"]["siege"]["raw"] = raw([(a["bs"], an["bs"], "돌격병·건물"), (a["summ"], an["summ"], "소환수")], sc("SiegeDamage", p))
             d["m"]["merc"]["raw"] = raw([(a["merc"], an["merc"], "용병")], sc("CreepDamage", p))
-            d["m"]["healed"]["raw"] = raw([(hl, hln, None)], sc("Healing", p), nl_h)
+            d["m"]["healed"]["raw"] = raw([(hl_rec, hln_rec, None)], sc("Healing", p), nl_h)
             d["m"]["self"]["raw"] = raw([(sl, sln, None)], sc("SelfHealing", p), nl_s)
             d["m"]["cc"] = {"raw": rows(collections.Counter({((f"(점수 합계) ({kind})", False, None), ("적 영웅", None)): total
                                                              for kind, total, _, _ in parts if total > 0}), 2)}
+        if XPS.get("xp") is not None:      # experience by source (minion_stats: the user's rules, 2026-12-11)
+            xr, xn = collections.Counter(), collections.Counter()
+            for xlp, xkey, xv in XPS["xp"].get(p, ()):
+                xl = ((MS_.LAB[xkey][0], False, None), (XP_WHO[xkey], bk(xlp)))
+                xr[xl] += xv
+                xn[xl] += 1
+            if xr:
+                mt = XPS["tab"].get(p) or [0] * 8
+                got = sum(xv for (xl, _), xv in xr.items() if xl[0] != MS_.LAB["time"][0])
+                kn = (f"돌격병: 막타 {mt[0]} · 처치 관여 {mt[1]} (단독 {mt[2]} · 함께 {mt[3]}, 나눈 몫 {mt[4]:.1f}) · 구슬 {mt[7]} · "
+                      f"용병·중립: 막타 {mt[5]} · 처치 관여 {mt[6]}. ")
+                ke = (f"Minions: last hits {mt[0]} · took part {mt[1]} (solo {mt[2]} · shared {mt[3]}, share {mt[4]:.1f}) · globes {mt[7]} · "
+                      f"Mercs / neutral: last hits {mt[5]} · took part {mt[6]}. ")
+                d["m"]["xp"] = {"rows": rows(xr, cnt=xn), "mk": [round(x, 1) for x in mt], "note": kn + (
+                    f"게임의 경험치 기여 점수 {sc('ExperienceContribution', p):,} · 이 규칙 합계(시간 흐름 빼고) {round(got):,}. "
+                    "돌격병 막타 = 막타 친 영웅, 경험치 구슬 = 주운 영웅, 용병 캠프 = 점령 때 캠프 8칸 안 영웅, 오브젝트·건물 = 12.75칸 안 영웅, "
+                    "영웅 처치 = 처치 관여 영웅 (여럿이면 명수로 나눔). 양은 리플레이의 1분마다 팀 출처별 경험치를 그 분의 일에 고르게 나눔. "
+                    "시간 흐름은 팀 전체 공통(5명이 1/5씩)이라 게임의 기여 점수에는 안 들어감"),
+                    "ne": ke + f"Game XP contribution score {sc('ExperienceContribution', p):,} · these rules' total (without over time) {round(got):,}. "
+                          "Minion last hits = the last hitter, XP globes = who picked it up, merc camps = heroes within 8 of the camp when taken, "
+                          "objectives / structures = heroes within 12.75, hero kills = the kill's credited heroes (shared evenly). Amounts: the replay's "
+                          "per-minute team XP by source spread evenly over that minute's events. Over time is the whole team's (1/5 each), not in the game's score"}
         d["m"]["cc"] = {**d["m"].get("cc", {}), "rows": rows(cc, 2, ccn), "unit": "초", "est": "cc", "note": (
             f"추정치. 합계 = 리플레이 기록 CC 점수 {sc('TimeCCdEnemyHeroes', p):,}초(기절·속박·침묵 점수, 나머지는 둔화 등). "
             "적 영웅 적중 기록 × XML 의 CC 지속시간으로 기술·대상 비율을 나눔 — 정화·CC 감소·특성 지속시간 변화는 반영 안 됨"),
@@ -1213,6 +1502,12 @@ def build(sync, meta_path):
                     continue
                 want, n, ch = set(rr["d"]), 0, []
                 info = QT.get(t["id"]) or [None, None, None]
+                if "k" in rr:           # learned from playbacks that read the true count (quest_rules.json)
+                    if name_of:
+                        ch = quest_table.count(rr, recs, name_of, players, p, t["loop"], info[2], dmgkey,
+                                               [x["loop"] for x in trk.get("deaths", []) if x["player"] == p], QDTH)
+                        qs.append([t["id"], info[1], info[2], ch, 1 + int(rr.get("drop", 0))])
+                    continue
                 for r in qhits.get(p, ()):
                     if r["loop"] < t["loop"] or skill(r["effect"], p, 0)[1] not in want:
                         continue
@@ -1272,7 +1567,7 @@ def build(sync, meta_path):
     events = map_events(trk, gates)
     end = max([0] + [r[3] for h in heroes for m in h["m"].values() for r in m["rows"]])
     end_s = max((end + 1) * SLOT, (meta.get("total_loops", 0) - gates) / 16)
-    return {"replay": pathlib.Path(meta.get("replay", "")).stem, "ver": game_version(meta.get("replay")), "gates": gates, "slot": SLOT, "end": end_s, "quick": quick,
+    return {"replay": pathlib.Path(meta.get("replay", "")).stem, "ver": game_version(meta.get("replay")), "gates": gates, "slot": SLOT, "end": end_s, "quick": quick, **({"mn": XPS["mn"]} if XPS.get("mn") else {}),
             "heroes": heroes, "teams": teams, "events": events, "sk": SK, "who": WHO, "whoE": [hero_en.get(n) or term_en(n) for n in WHO],
             "whoIcon": who_icon, "why": {k: {"t": t, "why": w, "how": h} for k, (t, w, h) in WHY.items()},
             "whyE": {k: {"t": t, "why": w, "how": h} for k, (t, w, h) in WHY_EN.items()}, "icons": sorted(pics)}
@@ -1799,13 +2094,13 @@ function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const
  t("zl","글자","Text");t("z0","기본","Reset");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
  document.getElementById("langb").textContent=LANG==="en"?"한국어":"English";document.getElementById("note").innerHTML=LANG==="en"?NOTE_EN:NOTE_KO;
  if(window.loaderLang)loaderLang()}
-const MET=[["hero","영웅 피해","대상","Hero damage","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자가 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","가한 CC","대상","CC dealt","target"]];
+const MET=[["hero","영웅 피해","대상","Hero damage","target"],["xp","경험치","대상","Experience","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자가 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","가한 CC","대상","CC dealt","target"]];
 const COLORS=["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"];
 const css=v=>getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
 const WC={};
 function colorsFor(){for(const k in WC)delete WC[k];let wi=0;D.heroes.forEach(h=>{WC[h.name]=COLORS[wi++%8]});
  ["자신","돌격병·건물","용병·중립","기타","적 영웅"].forEach(n=>WC[n]="--muted")}
-const WCAT={"건물":"--s4","돌격병":"--s1","용병":"--s6","소환수":"--s7","기타 (전장 오브젝트 등)":"--s5"};
+const WCAT={"건물":"--s4","돌격병":"--s1","용병":"--s6","소환수":"--s7","기타 (전장 오브젝트 등)":"--s5","적 영웅":"--s2","시간":"--s8","팀":"--muted"};
 let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,cd2:0,ca:[null,null],keepH:null,adj:true,sc:4,scum:false,more:[],side:{}};
 // more donuts: other heroes shown under the first one, each with its own clicked slices ({h,a,b}); same stat / range
 const inMore=i=>cur.more.some(s=>s.h===i),addMore=ids=>{ids.forEach(i=>{if(i!==cur.h&&!inMore(i))cur.more.push({h:i,a:null,b:null})})};
@@ -1973,6 +2268,7 @@ function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.q
  try{localStorage.setItem("donut.zoom",Z)}catch(e){}if(D){board();show()}}
 document.getElementById("zoom").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=+b.dataset.z;setZoom(d?Z+d*0.1:1)};
 try{const z=+localStorage.getItem("donut.zoom");if(z)setTimeout(()=>setZoom(z))}catch(e){}
+const SKD=()=>cur.m==="xp"&&cur.tab!=="death"?tr("출처","source"):tr("기술","skill");
 const H=()=>D.heroes[cur.h], M=()=>cur.tab==="death"?H().deaths[cur.dj]:H().m[cur.m], MT=()=>{if(cur.tab==="death")return ["d",tr("죽은 원인","Death recap"),tr("때린 쪽","attacker")];const x=MET.find(x=>x[0]===cur.m);return [x[0],tr(x[1],x[3]),tr(x[2],x[4])]},
  CMP=()=>cur.tab!=="death"&&cur.view==="cmp"&&(cur.sel.size>0||cur.tab==="stat"),CMPT=()=>cur.tab==="stat"&&cur.view==="cmp", unit=()=>{if(VM()==="n")return tr("회"," hits");const m=CMP()?D.heroes[0].m[cur.m]:M();return m.unit?" "+(m.unit==="초"?tr("초","s"):m.unit):""};
 // "보정" (estimates) on: rows as estimated (score-scaled, split), the breakdown strip; off: the plain rows ("raw")
@@ -2007,7 +2303,7 @@ const AVGOFF=()=>{try{const m=M();return !m||m.est==="scaled"||cur.tab==="death"
  tipv=(v,t)=>VM()==="pct"?`${ps(v,t)} · ${av(v)}`:`${av(v)} (${ps(v,t)})`;
 const ALL=[0,Infinity],rel=()=>cur.rel&&cur.rg.mode!=="all",pct=(v,f)=>f>0?(v/f*100).toFixed(v/f<0.1?1:0)+"%":"-";
 // board cell under a window: counts from the death / revive events, amounts from the rows (null = not kept over time)
-const BM={3:"siege",4:"hero",5:"healed",6:"self",8:"merc",9:"taken",10:"cc"};
+const BM={3:"siege",4:"hero",5:"healed",6:"self",7:"xp",8:"merc",9:"taken",10:"cc"};
 function cellv(h,c,w){
  if(!w)return h.sc[c]||0;
  if(c===7&&h.xpw)return h.xpw.reduce((s,[b,v])=>s+(inW([0,0,0,b],w)?v:0),0);
@@ -2677,10 +2973,10 @@ function head(cmp){
   if(who.length&&!ok(k)){b.disabled=true;b.className="none";b.textContent+=" ✕";b.title=tr("기록 없음 (이 범위)","Nothing recorded (in this range)")}
   b.onclick=()=>{cur.m=k;cur.a=cur.b=null;const c=Object.keys(BM).find(x=>BM[x]===k);if(c!==undefined&&cur.tab!=="death")cur.sc=+c;if(cur.tab==="death")draw();else{show();save();if(!document.getElementById("stairbox").hidden)stair()}};m.appendChild(b)});
  const lab=MT()[2],ds=document.getElementById("dims");ds.innerHTML='<span class="team">'+(cmp?tr("나누기","Split"):tr("먼저","First"))+'</span>';
- (cmp?[[By(tr("영웅","hero")),2],[By(tr("기술","skill")),0],[By(lab),1]]:[[By(tr("기술","skill")),0],[By(lab),1]]).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===(cmp?cur.cdim:cur.dim))b.className="on";
+ (cmp?[[By(tr("영웅","hero")),2],[By(SKD()),0],[By(lab),1]]:[[By(SKD()),0],[By(lab),1]]).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===(cmp?cur.cdim:cur.dim))b.className="on";
   b.onclick=()=>{if(cmp)cur.cdim=d;else cur.dim=d;cur.a=cur.b=null;cur.ca=[null,null];if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
  if(cmp){if(cur.cd2===cur.cdim)cur.cd2=cur.cdim===0?1:0;ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("그다음","Then")+'</span>');
-  [[By(tr("영웅","hero")),2],[By(tr("기술","skill")),0],[By(lab),1]].filter(([_,d])=>d!==cur.cdim).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===cur.cd2)b.className="on";
+  [[By(tr("영웅","hero")),2],[By(SKD()),0],[By(lab),1]].filter(([_,d])=>d!==cur.cdim).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===cur.cd2)b.className="on";
    b.onclick=()=>{cur.cd2=d;show()};ds.appendChild(b)})}
  ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("값","Value")+'</span>');
  [["abs",tr("절대값","Amount")],["pct",tr("비율","Share")],["n",tr("횟수","Count")],["avg",tr("평균","Average")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===VM())b.className="on";
@@ -2723,7 +3019,7 @@ function dsize(mn){const mh=mn.clientHeight,mw=mn.clientWidth,cl=(v,a,b)=>Math.r
  return {one,S1,D1,S2,D2}}
 // one hero's two donuts and bars into a .main box; st = {h, a, b} (the first panel's is cur itself)
 function drawOne(mn,st,z){const sh=cur.h;cur.h=st.h;try{
- const met=MT(),d1=cur.dim,d2=1-d1,dl=[tr("기술","skill"),met[2]],q=s=>mn.querySelector(s),i1=ann(group(d1),group(d1,null,true));
+ const met=MT(),d1=cur.dim,d2=1-d1,dl=[SKD(),met[2]],q=s=>mn.querySelector(s),i1=ann(group(d1),group(d1,null,true));
  if(st.a!==null&&!i1.some(x=>x.k===st.a))st.a=null;
  q(".big h2").textContent=hn(H())+" · "+met[1]+" · "+by(dl[d1]);
  donut(q(".big .donut"),q(".big .legend"),i1,d1,st.a,k=>{st.a=st.a===k?null:k;st.b=null;draw()},met[1],z.S1,z.D1);
@@ -2742,7 +3038,7 @@ function cgroup(t,dim,all,filt){const m=new Map(),key=(r,i,d)=>d===2?i:r[d];[...
  return [...m].map(([k,v])=>({k,v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
 function drawCmp(){
  panel();head(true);
- const met=MT(),d=cur.cdim,dl=[tr("기술","skill"),met[2],tr("영웅","hero")],cm=document.getElementById("cmp"),cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
+ const met=MT(),d=cur.cdim,dl=[SKD(),met[2],tr("영웅","hero")],cm=document.getElementById("cmp"),cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
  const ids=t=>[...cur.sel].filter(i=>SD(i)===t).sort((a,b)=>a-b),S=[0,1].map(t=>({t,ids:ids(t),it:ann(cgroup(t,d),cgroup(t,d,true))}));
  S.forEach(x=>x.tot=x.it.reduce((s,y)=>s+y.v,0));
  const nm=x=>x.ids.map(i=>hn(D.heroes[i])).join(" · ")||tr("고른 영웅 없음","no heroes picked"),sum=S[0].tot+S[1].tot,R=rel();
