@@ -522,7 +522,14 @@ class App:
         self.f_scope, self.f_patch, self.f_kind = tk.StringVar(), tk.StringVar(), tk.StringVar()
         self.f_order = tk.StringVar()
         self._after = None
+        self.closing = False
         self.ui()
+        try:
+            SHOW_REQ.unlink()
+        except OSError:
+            pass
+        root.after(1000, self.show_req_poll)
+        root.protocol("WM_DELETE_WINDOW", self.on_close)
         threading.Thread(target=self.renew, daemon=True).start()
         threading.Thread(target=self.index_all, daemon=True).start()
         threading.Thread(target=self.cache_back, args=(False,), daemon=True).start()   # a random-hero map left in the cache
@@ -1682,6 +1689,7 @@ class App:
         self.busy(True)
         self.bar.configure(value=0)
         self.auto_tick()
+        self.run_win_show(note="")
 
         def go():
             try:
@@ -1745,6 +1753,7 @@ class App:
             return
         try:
             self.auto_render()
+            self.run_win_update()
         except RuntimeError:            # the run's thread changed a dict meanwhile: next second
             pass
         if not pr.get("done"):
@@ -1837,12 +1846,149 @@ class App:
             elif f in pr["todo"] and not pr.get("done"):
                 lt.item(iid, values=(L("대기", "waiting"),), tags=tg + ("done",))
 
+    # --- one copy at a time · progress window · closing while a run is going
+    def running(self):
+        return bool(self.job or getattr(self, "auto_stop", None))
+
+    def show_req_poll(self):
+        """a second start of the program asked this one to come forward"""
+        try:
+            if SHOW_REQ.exists():
+                SHOW_REQ.unlink()
+                r = self.root
+                r.deiconify()
+                r.lift()
+                r.attributes("-topmost", True)
+                r.after(400, lambda: r.attributes("-topmost", False))
+                r.focus_force()
+                if self.running() or getattr(self, "auto_prog", None):
+                    self.run_win_show(note=L("프로그램은 하나만 켜집니다 — 이미 켜진 이 창으로 왔습니다",
+                                             "Only one copy of the program runs — this is the one already open"))
+        except OSError:
+            pass
+        self.root.after(1000, self.show_req_poll)
+
+    def run_win_show(self, note=""):
+        """the progress window: what runs now, each step with its time (starting the game … closing it, tidying),
+        elapsed / left and [Stop]. Opened when a run starts; closing it keeps the run going"""
+        w = getattr(self, "run_win", None)
+        if w is None or not w.winfo_exists():
+            w = self.run_win = tk.Toplevel(self.root)
+            w.title(L("진행 상황", "Progress") + " · HotS Scrap")
+            w.configure(bg=PAL["bg"])
+            w.transient(self.root)
+            f = ttk.Frame(w, padding=14)
+            f.pack(fill="both", expand=True)
+            self.rw = {k: tk.StringVar() for k in ("head", "now", "time", "note")}
+            ttk.Label(f, textvariable=self.rw["head"], font=(UI_FONT, 12, "bold")).pack(anchor="w")
+            ttk.Label(f, textvariable=self.rw["now"], wraplength=520, foreground=MUTED).pack(anchor="w", pady=(2, 8))
+            self.rw_steps = tk.Text(f, width=62, height=12, relief="flat", wrap="word", font=(UI_FONT, 10),
+                                    bg=PAL["field"], fg=PAL["fg"], highlightthickness=0, padx=8, pady=6, cursor="arrow")
+            self.rw_steps.tag_configure("done", foreground=MUTED)
+            self.rw_steps.tag_configure("now", foreground=PAL["title"], font=(UI_FONT, 10, "bold"))
+            self.rw_steps.tag_configure("bad", foreground=BAD_FG)
+            self.rw_steps.pack(fill="both", expand=True)
+            self.rw_bar = ttk.Progressbar(f, maximum=100)
+            self.rw_bar.pack(fill="x", pady=(8, 2))
+            ttk.Label(f, textvariable=self.rw["time"]).pack(anchor="w")
+            ttk.Label(f, textvariable=self.rw["note"], wraplength=520, foreground=QUICK_FG).pack(anchor="w", pady=(4, 0))
+            row = ttk.Frame(f)
+            row.pack(fill="x", pady=(10, 0))
+            self.rw_stop = ttk.Button(row, text=L("■ 중단", "■ Stop"), style="Big.TButton", command=self.cancel)
+            self.rw_stop.pack(side="left")
+            ttk.Button(row, text=L("창 닫기 (하던 일은 계속)", "Close (the run goes on)"), command=w.withdraw).pack(side="right")
+            w.protocol("WM_DELETE_WINDOW", w.withdraw)
+        if note:
+            self.rw["note"].set(note)
+        w.deiconify()
+        w.lift()
+        self.run_win_update()
+
+    def run_win_update(self):
+        w = getattr(self, "run_win", None)
+        pr = getattr(self, "auto_prog", None)
+        if w is None or not w.winfo_exists() or not pr:
+            return
+        now, done = time.time(), pr.get("done")
+        n, i, cur = pr.get("total") or 1, pr.get("i") or 0, pr.get("cur")
+        head = (L("통계 만들기", "Make stats") if pr.get("single") else L(f"연속 재생 {max(i, 1)} / {n}판", f"Auto play {max(i, 1)} of {n}"))
+        if self.closing:
+            head = L("프로그램 끄는 중 — ", "Closing the program — ") + head
+        self.rw["head"].set(head + ("  ·  " + L("끝", "done") if done else ""))
+        md = self.idx.get(cur) or {} if cur else {}
+        self.rw["now"].set((f"[{md['hero']}]  " if md.get("hero") else "") + pathlib.Path(cur).stem if cur else
+                           (L("기다리는 중", "Waiting") if not done else ""))
+        # the steps of the replay now (or the last one), each with how long it took
+        hist = [h for h in pr.get("hist", []) if not cur or h[2] == cur] or pr.get("hist", [])[-12:]
+        if hist and hist[0][2] != (cur or hist[-1][2]):
+            hist = [h for h in hist if h[2] == hist[-1][2]]
+        lines = []
+        for k, (t, text, _) in enumerate(hist):
+            last = k == len(hist) - 1
+            t2 = hist[k + 1][0] if not last else (pr.get("t_end") or now)
+            dur = mins(t2 - t) if t2 - t >= 60 else f"{int(t2 - t)}{L('초', 's')}"
+            extra = ""
+            if last and not done and text in (L("재생 중", "Playing"),) and pr.get("end"):
+                lp, e = (pr.get("loop") or 0) // 16, pr["end"] // 16
+                extra = f"   {lp // 60}:{lp % 60:02d} / {e // 60}:{e % 60:02d}"
+            tag = "now" if last and not done else "done"
+            lines.append((("▶ " if tag == "now" else "✔ ") + text + extra + f"   ({dur})", tag))
+        if self.closing and self.running():
+            lines.append(("… " + L("중단하고 게임을 끈 뒤 임시 파일을 지우면 프로그램이 닫힙니다",
+                                   "Stopping, closing the game and removing the temp files, then the program closes"), "now"))
+        if done:
+            same, diff, fail = self.auto_counts(pr)
+            lines.append((L(f"■ 끝 — 같음 {same} · 다르게 재생 {diff} · 실패·중단 {fail}",
+                            f"■ Finished — matched {same} · differed {diff} · failed / stopped {fail}"), "bad" if fail else "done"))
+        t = self.rw_steps
+        t.configure(state="normal")
+        t.delete("1.0", "end")
+        for text, tag in lines:
+            t.insert("end", text + "\n", tag)
+        t.configure(state="disabled")
+        frac = min(1.0, (pr.get("loop") or 0) / pr["end"]) if pr.get("end") and cur else 0.0
+        self.rw_bar.configure(value=100 if done else 100 * (len(pr.get("results", {})) + frac) / max(1, n))
+        el = (pr.get("t_end") or now) - pr["t0"]
+        self.rw["time"].set(L(f"지난 시간 {mins(el)}", f"Elapsed {mins(el, True)}") + (
+            "" if done else L(f"  ·  남은 예상 약 {mins(self.auto_left(pr))}", f"  ·  about {mins(self.auto_left(pr), True)} left")))
+        self.rw_stop.configure(state="disabled" if done or not self.running() else "normal")
+
+    def on_close(self):
+        """closing the window while a run goes: ask, then stop it, close the game and tidy (shown step by step in the
+        progress window) and only then close"""
+        if self.closing:
+            return
+        if not self.running():
+            self.root.destroy()
+            return
+        if not messagebox.askyesno(L("진행 중", "A run is going"), L(
+                "통계 만들기가 진행 중입니다.\n중단하고 프로그램을 끌까요?\n\n(게임을 끄고 임시 파일을 지운 뒤 닫힙니다 — 진행 상황 창에 과정이 보입니다)",
+                "Stats are being made.\nStop and close the program?\n\n(the game is closed and the temp files removed first — the progress window shows each step)"),
+                parent=self.root):
+            return
+        self.closing = True
+        self.cancel()
+        self.run_win_show()
+        t0 = time.time()
+
+        def wait():
+            if self.running() and time.time() - t0 < 90:
+                self.run_win_update()
+                self.root.after(500, wait)
+            else:
+                self.root.destroy()
+        wait()
+
     def busy(self, on):
         self.go.configure(state="disabled" if on else "normal")
         self.cancel_btn.configure(state="normal" if on else "disabled")
 
     def cancel(self):
         if getattr(self, "auto_stop", None):
+            pr = getattr(self, "auto_prog", None)
+            if pr is not None and not self.auto_stop.is_set():
+                pr.setdefault("hist", []).append((time.time(), L("중단 요청 — 지금 단계를 정리하는 중", "Stop asked — tidying the step now"), pr.get("cur")))
+                pr["phase"] = pr["hist"][-1][1]
             self.auto_stop.set()
             self.status.set(L("연속 재생을 멈추는 중… (지금 판을 정리하고 끝냄)", "Stopping auto play… (tidying up the current replay)"))
             return
@@ -1910,6 +2056,7 @@ class App:
                    "Make stats: starts the game (signed in at once if the Battle.net app is), opens the replay, plays it to the "
                    "end at top speed and closes the game by itself. Don't use the computer meanwhile — [Stop] ends it"))
         self.auto_tick()
+        self.run_win_show(note="")
 
         def go():
             out = []
@@ -2294,6 +2441,44 @@ def selftest(replay, session, meta, ref=None):
     return log
 
 
+SHOW_REQ = pathlib.Path(os.environ["LOCALAPPDATA"]) / "SinonisReplay" / "show.req"   # "come forward" from a 2nd start
+_MUTEX = None
+
+
+def single_instance():
+    """True when no other copy of the program runs. Otherwise the running one is asked to come forward (it watches
+    SHOW_REQ and then also opens its progress window if a run is going) and False is returned: only one copy at a time"""
+    global _MUTEX
+    import ctypes
+    k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
+    k32.SetLastError(0)
+    _MUTEX = k32.CreateMutexW(None, False, "Local\\SinonisHotSDonutApp")
+    if k32.GetLastError() != 183:          # ERROR_ALREADY_EXISTS
+        return True
+    try:
+        SHOW_REQ.parent.mkdir(parents=True, exist_ok=True)
+        SHOW_REQ.write_text(str(time.time()), encoding="utf-8")
+    except OSError:
+        pass
+    heads, found = ("리플레이 세부 통계", "Replay Detailed Stats"), []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def each(h, _):
+        n = u32.GetWindowTextLengthW(h)
+        if n and u32.IsWindowVisible(h):
+            t, c = ctypes.create_unicode_buffer(n + 1), ctypes.create_unicode_buffer(64)
+            u32.GetWindowTextW(h, t, n + 1)
+            u32.GetClassNameW(h, c, 64)
+            if c.value == "TkTopLevel" and t.value.startswith(heads):
+                found.append(h)
+        return True
+    u32.EnumWindows(each, 0)
+    for h in found[:1]:
+        u32.ShowWindow(h, 9)               # SW_RESTORE
+        u32.SetForegroundWindow(h)
+    return False
+
+
 def main():
     if "--selftest" in sys.argv:
         i = sys.argv.index("--selftest")
@@ -2310,6 +2495,8 @@ def main():
             log.write_text(traceback.format_exc(), encoding="utf-8")
         return
     global LANG
+    if not single_instance():              # already running: that window comes forward instead
+        return
     dpi_aware()
     root = tk.Tk()
     style_ui(root)

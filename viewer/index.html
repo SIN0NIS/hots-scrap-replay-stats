@@ -19,7 +19,7 @@
 #stairbox svg text{font-size:11px;fill:var(--text-secondary)}#stairbox .slg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin:4px 0}#stairbox .slg i{display:inline-block;width:22px;margin-right:5px;vertical-align:middle}
 .mform{font-size:12px;color:var(--text-secondary);margin:0 0 4px;line-height:1.5}.mform b{color:var(--pu);font-weight:700}.mform:empty{display:none}.mform .same{color:var(--hi)}.mform details.fx{margin-top:2px}.mform details.fx summary{cursor:pointer;color:var(--pu);width:max-content}.mform details.fx>div{margin:4px 0 2px 4px}.mform details.fx ul{margin:2px 0 4px 18px;padding:0}.mform details.fx b.y{color:var(--good,#5ec27a)}.mform details.fx b.n{color:var(--text-secondary)}
 body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b20}
-#zoom{position:absolute;right:10px;top:8px;z-index:5;display:flex;gap:4px;align-items:center;font-size:12px;color:var(--text-secondary)}#zoom button{padding:2px 9px}
+#undob:disabled{opacity:.4;cursor:default}#zoom{position:absolute;right:10px;top:8px;z-index:5;display:flex;gap:4px;align-items:center;font-size:12px;color:var(--text-secondary)}#zoom button{padding:2px 9px}
 .viz-root{position:relative;background:var(--bg);color:var(--text-primary);min-height:100vh;padding:18px 22px;box-sizing:border-box}
 #cov{display:none;position:fixed;inset:0;background:#0009;z-index:50;overflow:auto;padding:24px}
 .cvbox{background:var(--surface-2);color:var(--text-primary);border-radius:10px;padding:14px 16px;max-width:1500px;margin:0 auto}
@@ -172,6 +172,7 @@ path.slice{cursor:pointer;stroke:var(--surface-1);stroke-width:2}
 #cmp{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .vs{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:13px}
 .vs b{font-size:18px;font-variant-numeric:tabular-nums}.vs .t0{color:var(--blueline)}.vs .t1{color:var(--redline);text-align:right}
+.vs .ratio{text-align:center;font-size:13px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums;color:var(--text-secondary)}.vs .ratio .t0{color:var(--blueline)}.vs .ratio .t1{color:var(--redline)}
 .vs .track{display:flex;height:14px;border-radius:4px;overflow:hidden;gap:2px;background:var(--surface-1)}
 .vs .who{font-size:11px;color:var(--text-secondary);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;min-height:0}
@@ -319,7 +320,7 @@ h1#title{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0 0 8px;lin
 }
 </style></head>
 <body><div class="viz-root">
-<div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button><button id="themeb" title="다크/라이트 · Dark/Light">☀</button><button id="snapb">그림 저장</button><button id="covb">집계 범위</button></div>
+<div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button><button id="themeb" title="다크/라이트 · Dark/Light">☀</button><button id="undob" disabled title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button><button id="snapb">그림 저장</button><button id="covb">집계 범위</button></div>
 <h1 id="title">리플레이 세부 통계</h1>
 <div id="checkbox"></div>
 <div id="cov"></div><div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl" class="tlx"></div></div>
@@ -348,7 +349,7 @@ const tr=(k,e)=>LANG==="en"?e:k,hn=h=>LANG==="en"&&h.ne?h.ne:h.name,TN=i=>i?tr("
 const by=x=>LANG==="en"?"by "+x:x+"별",By=x=>LANG==="en"?"By "+x:x+"별",OFW=p=>tr("전체의 "+p,p+" of whole"),WHYD=()=>LANG==="en"&&D.whyE?D.whyE:D.why;
 const NOTE=m=>LANG==="en"&&m.ne?m.ne:m.note,KL=d=>LANG==="en"&&d.ke?d.ke:d.killers,TLN=x=>LANG==="en"&&x.ne?x.ne:x.name;
 const NOTE_KO=document.getElementById("note").innerHTML,NOTE_EN="Values from the engine's effect records (the source of the death recap), kept for the whole game. Clicking a slice of the left donut splits it the other way (skill ↔ target) in the middle donut; clicking a middle slice lists the records where both meet on the right. <b>Estimates on</b>: the thin strip under a bar = the estimated split (XML base × level / picked talents / attacker buffs / target armor etc. / other; hatched = cut) — hero-vs-hero damage and hero healing only. <b>Off</b>: the game's records only. (Older files: \"Basic attack bonus (est.)\" = what went past the hero's base attack damage, an estimate.) \"Talent\" marks damage started by a talent. Skill names come from an effect-number table and a few may be off (shown as raw ids).";
-function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};t("snapb","그림 저장","Save picture");t("covb","집계 범위","What is counted");if(document.getElementById("cov")&&document.getElementById("cov").style.display==="block")covShow();
+function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};t("snapb","그림 저장","Save picture");t("undob","↶ 되돌리기","↶ Undo");{const u=document.getElementById("undob");if(u)u.title=tr("되돌리기 (Ctrl+Z)","Undo (Ctrl+Z)")}t("covb","집계 범위","What is counted");if(document.getElementById("cov")&&document.getElementById("cov").style.display==="block")covShow();
  t("zl","글자","Text");t("z0","기본","Reset");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
  document.getElementById("langb").textContent=LANG==="en"?"한국어":"English";document.getElementById("note").innerHTML=LANG==="en"?NOTE_EN:NOTE_KO;
  if(window.loaderLang)loaderLang()}
@@ -622,7 +623,19 @@ addEventListener("message",async e=>{const m=e.data;if(e.origin!==location.origi
  else if(m.donut==="range"&&D){const g=cur.rg;if(!m.r)g.mode="all";else{g.mode="time";g.lo=m.r[0]/60;g.hi=m.r[1]/60}cur.a=cur.b=null;routeQuiet=true;try{refresh()}finally{routeQuiet=false}}});
 function routeTell(){if(routeQuiet||window.parent===window)return;const g=cur.rg;try{window.parent.postMessage({donut:"range",r:g.mode==="all"?null:g.mode==="time"?[g.lo*60,g.hi*60]:undefined},location.origin)}catch(e){}}
 // what the panel shows on the stats tab: one hero (view "one") or the picked heroes of each team side by side ("cmp")
-function show(){if(cur.tab==="death")return;if(CMP())drawCmp();else if(cur.h!==null)draw();save()}
+function show(){if(cur.tab==="death"){undoMark();return}if(CMP())drawCmp();else if(cur.h!==null)draw();save();undoMark()}
+/* undo: every change of the view (picks, metric, tab, range, open panel ...) is remembered as a copy of `cur`;
+   ↶ or Ctrl+Z puts the previous one back. Cleared when another game is opened. */
+const UNDO=[];let UNDO_LAST=null,UNDO_BUSY=false;
+const undoSnap=()=>JSON.stringify(cur,(k,v)=>v instanceof Set?{__set:[...v]}:v);
+function undoBtn(){const b=document.getElementById("undob");if(b)b.disabled=!UNDO.length}
+function undoMark(){if(UNDO_BUSY||!D)return;const s=undoSnap();if(UNDO_LAST!==null&&s!==UNDO_LAST){UNDO.push(UNDO_LAST);if(UNDO.length>100)UNDO.shift()}UNDO_LAST=s;undoBtn()}
+function undoReset(){UNDO.length=0;UNDO_LAST=null;undoBtn()}
+function undo(){const s=UNDO.pop();if(!s||!D)return undoBtn();UNDO_BUSY=true;
+ try{Object.assign(cur,JSON.parse(s,(k,v)=>v&&typeof v==="object"&&Array.isArray(v.__set)?new Set(v.__set):v));board();if(cur.tab!=="death")show();else if(cur.h!==null&&cur.dj!==null)draw()}finally{UNDO_BUSY=false}
+ UNDO_LAST=undoSnap();save();undoBtn()}
+document.getElementById("undob").onclick=undo;
+addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.key==="z"||e.key==="Z")){const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&t.type!=="checkbox"&&t.type!=="range"&&t.type!=="button"))return;e.preventDefault();undo()}});
 // the open panel is kept: across tabs, other games (same player, else same hero) and page reloads
 const keyOf=h=>({p:h.player||"",n:h.name,t:h.team});
 function findHero(k){if(!k)return null;let j=k.p?D.heroes.findIndex(h=>h.player===k.p):-1;if(j<0)j=D.heroes.findIndex(h=>h.name===k.n&&h.team===k.t);return j<0?null:j}
@@ -925,7 +938,7 @@ function folds(){const root=document.querySelector(".viz-root");
    b.onclick=()=>{FOLD[k]=!FOLD[k];document.body.classList.toggle("f-"+k,!!FOLD[k]);try{localStorage.setItem("donut.fold",JSON.stringify(FOLD))}catch(e){}if(k==="r"&&FOLD[k])timeline()}}
   document.body.classList.toggle("f-"+k,!!FOLD[k]||k==="c"&&CMPT());document.body.classList.toggle("cmpt",CMPT());b.innerHTML=`<span>${t}</span><small>${sub}</small><i>▾</i>`;
   b.classList.toggle("off",k==="c"&&cur.tab!=="stat"||k==="r"&&cur.tab==="death")})}
-function board(){
+function board(){undoMark();
  LAY=layKey();folds();
  const t=document.getElementById("teams");
  t.innerHTML=D.teams.map((x,i)=>`<span class="t${i}">${TN(i)} <b>${x.kills}</b> ${tr("킬","kills")} · ${tr(x.level+" 레벨","level "+x.level)}${x.win?`<em class="win"><i>${tr("승리","Victory")}</i></em>`:""}</span>`).join("");
@@ -1317,7 +1330,7 @@ function head(cmp){
   fv.onclick=()=>{FOLD.v=!FOLD.v;document.body.classList.toggle("f-v",!!FOLD.v);try{localStorage.setItem("donut.fold",JSON.stringify(FOLD))}catch(e){}}}
  document.body.classList.toggle("f-v",!!FOLD.v);fv.innerHTML=`<span>${tr("보기 설정","View options")}</span><small>${[...ds.querySelectorAll("button.on")].map(b=>b.textContent).join(" · ")}</small><i>▾</i>`;
 }
-function draw(){
+function draw(){if(cur.tab==="death")undoMark();
  head();
  const multi=cur.tab!=="death"&&!MOB()&&cur.more.length>0;document.getElementById("panel").classList.toggle("multi",multi);
  const mn=document.querySelector("#panel>.main"),z=dsize(mn);drawOne(mn,cur,z);drawMore(multi,z)}
@@ -1358,6 +1371,8 @@ function drawOne(mn,st,z){const sh=cur.h;cur.h=st.h;try{
 function cgroup(t,dim,all,filt){const m=new Map(),key=(r,i,d)=>d===2?i:r[d];[...cur.sel].filter(i=>SD(i)===t).forEach(i=>{const h=D.heroes[i],w=all?null:win(h);
  RW(h.m[cur.m]).forEach(r=>{if(!inW(r,w)||filt&&key(r,i,filt[0])!==filt[1])return;const k=key(r,i,dim);m.set(k,(m.get(k)||0)+V(r))})});
  return [...m].map(([k,v])=>({k,v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
+/* the two totals as a split of 100 ("43 : 57"); a side above 0 but under 0.5% shows "<1" so it never reads as nothing */
+function RAT(a,b){const n=a+b,x=Math.round(a/n*100),f=(v,w)=>v>0&&w===0?"<1":v<n&&w===100?">99":String(w);return `<div class="ratio" title="${tr("두 합계를 100으로 놓은 비율","the two totals as a split of 100")}"><span class="t0">${f(a,x)}</span> : <span class="t1">${f(b,100-x)}</span></div>`}
 function drawCmp(){
  panel();head(true);
  const met=MT(),d=cur.cdim,dl=[SKD(),met[2],tr("영웅","hero")],cm=document.getElementById("cmp"),cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
@@ -1366,7 +1381,7 @@ function drawCmp(){
  const nm=x=>x.ids.map(i=>hn(D.heroes[i])).join(" · ")||tr("고른 영웅 없음","no heroes picked"),sum=S[0].tot+S[1].tot,R=rel();
  const tv=x=>(VM()==="pct"?ps(x.tot,sum):`${fmt(Math.round(x.tot))}${unit()}`)+(R&&x.it.full?` <small>(${OFW(pct(x.tot,x.it.full))})</small>`:"");
  cm.innerHTML=`<div class="vs"><div class="t0"><b>${tv(S[0])}</b><div class="who">${SN(0)} ${nm(S[0])}</div></div>
-  <div class="track">${sum?S.map(x=>`<div style="flex:${x.tot||0.0001};background:${css(x.t?"--redline":"--blueline")}" title="${SN(x.t)} ${(x.tot/sum*100).toFixed(1)}%"></div>`).join(""):""}</div>
+  <div class="tw"><div class="track">${sum?S.map(x=>`<div style="flex:${x.tot||0.0001};background:${css(x.t?"--redline":"--blueline")}" title="${SN(x.t)} ${(x.tot/sum*100).toFixed(1)}%"></div>`).join(""):""}</div>${sum?RAT(S[0].tot,S[1].tot):""}</div>
   <div class="t1"><b>${tv(S[1])}</b><div class="who">${SN(1)} ${nm(S[1])}</div></div></div><div class="cgrid">`+
   S.map(x=>`<div class="cside t${x.t}"><h2>${SN(x.t)} · ${met[1]} · ${by(dl[d])}${sum?` <span style="color:var(--text-secondary);font-weight:400">${(x.tot/sum*100).toFixed(0)}%</span>`:""}</h2><div class="donut"></div><div class="legend"></div><h3 class="c2t"></h3><div class="donut d2"></div><div class="legend l2"></div></div>`).join("")+"</div>";
  const g=cm.querySelector(".cgrid"),one=g.clientWidth<720;if(one){g.style.gridTemplateColumns="minmax(0,1fr)";g.style.overflow="auto"}const gw=one?g.clientWidth:g.clientWidth/2-14,gh=one?g.clientHeight/1.4:g.clientHeight,s=MOB()?cl(Math.min(g.clientWidth-2*50-8,innerHeight*0.5),140,230):cl(Math.min(gh-140,gw/1.9),130,320),sd=MOB()?50:cl(s*0.45,80,150),s2=MOB()?s:cl(s*0.8,130,260),sd2=MOB()?50:cl(s2*0.5,80,140);
@@ -1392,7 +1407,7 @@ function splitSelf(){D.heroes.forEach(h=>{const m=h.m&&h.m.self;if(!m||!m.rows||
   Object.entries(sh).forEach(([w,f])=>{const n=r.slice();n[1]=+w;n[2]=r[2]*f;if(n.length>4&&n[4]!=null)n[4]=r[4]*f;out.push(n)})});
  if(moved>0){m.split=out;m.moved=moved}})}
 function start(){colorsFor();splitSelf();D._cnt=D.heroes.some(h=>Object.values(h.m).some(m=>m.rows.some(r=>r.length>4&&r[4]!=null)));cur=Object.assign(cur,{h:null,dj:null,a:null,b:null,ca:[null,null],tab:"stat",more:[]});restore();
- if(D.quick&&!CMP()){cur.sel=new Set(D.heroes.map((_,i)=>i));cur.view="cmp";cur.cdim=2}board();show()}
+ if(D.quick&&!CMP()){cur.sel=new Set(D.heroes.map((_,i)=>i));cur.view="cmp";cur.cdim=2}undoReset();board();show()}
 addEventListener("resize",()=>{if(!D)return;if(!document.getElementById("stairbox").hidden)stair();timeline();if(cur.tab!=="death")show();else if(cur.h!==null&&cur.dj!==null)draw()});
 if(D)start();
 </script>

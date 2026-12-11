@@ -334,13 +334,15 @@ def run(files, A, say, stop, on_progress=None, prog=None, force=False, single=Fa
                 kill_game()
                 break
             head = f.stem if single else f"[{i}/{len(todo)}] {f.stem}"
-            prog.update(i=i, cur=str(f), item_t0=time.time(), phase=L("준비", "Preparing"), loop=0, end=0)
+            prog.update(i=i, cur=str(f), item_t0=time.time(), loop=0, end=0)
+            phase(prog, L("준비", "Preparing"))
             try:
                 st, note = one(f, A, lambda t: say(head + "\n" + t), stop, on_progress, prog)
             except Exception as e:
                 traceback.print_exc()
                 kill_game()
                 st, note = "실패", f"{type(e).__name__}: {e}"
+            phase(prog, L("임시 파일 정리 중", "Tidying the temp files"))
             A.made_clean()
             clean_maps()
             clean_game_temp()
@@ -348,6 +350,7 @@ def run(files, A, say, stop, on_progress=None, prog=None, force=False, single=Fa
             log(st, f.name, note)
             out.append((f.name, st, note))
             prog["results"][str(f)] = (st, note)
+            phase(prog, L("이 판 끝", "This replay done"))
             if st != "그만둠":
                 prog["durs"].append((prog["lens"].get(str(f), 0), time.time() - prog["item_t0"]))
             no_start = no_start + 1 if note in NO_START else 0
@@ -364,6 +367,14 @@ def run(files, A, say, stop, on_progress=None, prog=None, force=False, single=Fa
     return out
 
 
+def phase(prog, text):
+    """the step now (shown in the program's progress window); every change is kept in prog["hist"] with its time
+    and replay, so a short step (closing the game, tidying) is listed even if the window looked away meanwhile"""
+    if prog.get("phase") != text:
+        prog.setdefault("hist", []).append((time.time(), text, prog.get("cur")))
+    prog["phase"] = text
+
+
 def one(f, A, say, stop, on_progress, prog=None):
     import stats_replay, hsd
     L = A.L
@@ -377,7 +388,7 @@ def one(f, A, say, stop, on_progress, prog=None):
     if missing or not ok:
         return "자료없음", f"빌드 {build} 자료 없음"
     variant = "fullpos" if A.PS.ready(build) is None else "full"
-    prog["phase"] = L("통계용 사본 만드는 중", "Making the stats copy")
+    phase(prog, L("통계용 사본 만드는 중", "Making the stats copy"))
     say(L("통계용 사본을 만드는 중…", "Making the stats copy…"))
     sys.argv = ["donut_app"]
     try:
@@ -394,20 +405,21 @@ def one(f, A, say, stop, on_progress, prog=None):
     def on_loop(loop):
         if loop > st["loop"]:
             st["loop"], st["at"] = loop, time.time()
-            prog["loop"], prog["phase"] = loop, L("재생 중", "Playing")
+            prog["loop"] = loop
+            phase(prog, L("재생 중", "Playing"))
 
     try:
         col = A.Collector(on_loop)
         run["session"] = col.session
         bnet = game_running() or bnet_ready()
-        prog["phase"] = L("게임 켜는 중 (배틀넷)", "Starting the game (Battle.net)") if bnet else \
-            L("게임 켜는 중 — 히오스 로그인 화면에서 로그인해 주세요", "Starting the game — sign in on its login screen")
+        phase(prog, L("게임 켜는 중 (배틀넷)", "Starting the game (Battle.net)") if bnet else
+              L("게임 켜는 중 — 히오스 로그인 화면에서 로그인해 주세요", "Starting the game — sign in on its login screen"))
         mode = launch_game(say, L, stop, direct=copy)
         if not mode:
             col.stop.set()
             return "실패", NO_GAME
         if mode != "direct":
-            prog["phase"] = L("게임에서 리플레이 여는 중", "Opening the replay in the game")
+            phase(prog, L("게임에서 리플레이 여는 중", "Opening the replay in the game"))
             os.startfile(str(copy))
         say(L("게임에서 사본을 여는 중…", "Opening the copy in the game…"))
         # signed in by hand on the game's login screen: no restarting it meanwhile, and longer to wait
@@ -448,13 +460,14 @@ def one(f, A, say, stop, on_progress, prog=None):
         if result:
             return result
         col.save()
-        prog["phase"] = L("결과 계산 중", "Computing the result")
+        phase(prog, L("결과 계산 중", "Computing the result"))
         say(L("결과를 계산하는 중…", "Computing the result…"))
         out = hsd.save(col.session, meta, A.OUT_DIR)
         run["kept"] = out.stem
         same, text = check_of(out)
         return ("완료" if same else "다르게 재생됨"), f"{out.name} | {str(text)[:160]}"
     finally:
+        phase(prog, L("게임 끄는 중", "Closing the game"))
         kill_game()
         try:
             A.drop_run(run["session"], run["meta"], kept=run["kept"])    # records / meta / built map of this replay
