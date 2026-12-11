@@ -238,6 +238,13 @@ def rebuild(src, out_dir):
     src = pathlib.Path(src)
     meta = json.loads((src / "meta.json").read_text(encoding="utf-8"))
     meta["replay"] = str(src / meta["replay"])
+    try:      # a pack downloaded before newer tables (quests…) were added: renew it first (2026-12-11; renew() never
+        import gamedata as GD          # fetched, so kept games were rebuilt without quests)
+        if GD.mode() == "pack" and meta.get("build"):
+            GD.fetch(meta["build"], timeout=15)
+            GD.pack.cache_clear()
+    except Exception:
+        pass
     D = MD.build(src, meta)
     _add_pos(D, src)
     _add_quest(D, src, meta)
