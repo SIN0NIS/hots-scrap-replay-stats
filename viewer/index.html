@@ -52,7 +52,7 @@ body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b2
 .board tr.hr.t0:hover td{background:var(--blue2)}.board tr.hr.t1:hover td{background:var(--red2)}
 .board tr.hr td:first-child{border-left:4px solid var(--blueline);padding:0;width:66px}
 .board tr.hr.t1 td:first-child{border-left-color:var(--redline)}
-#tstat{margin-bottom:10px}#tstat:empty{display:none}#tstat td.tsh{text-align:left;color:var(--text-secondary);font-size:13px;padding:6px 2px 2px;background:none!important}
+#tstat{margin-bottom:10px}#tstat:empty{display:none}#tstat td.tsh{text-align:left;color:var(--text-secondary);font-size:13px;padding:6px 2px 2px;background:none!important}.tsh button.mini{font-size:12px;padding:1px 8px;margin-left:4px}.qno{display:inline-block;width:16px;height:16px;line-height:16px;border-radius:50%;background:#e8b64c;color:#1b1b1b;font-weight:700;font-size:11px;text-align:center;vertical-align:middle;margin-right:4px}
 .board td.who{text-align:left;font-weight:700}
 .board td.who small{display:block;font-size:12px;font-weight:400;color:var(--bsub)}
 .board tr.t1 td.who small{color:var(--rsub)}
@@ -937,7 +937,7 @@ function board(){
   pb.querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=b.dataset.p;let s=PN().filter(x=>x!==k);if(s.length===PN().length){s.push(k);if(s.length>2)s.shift()}if(!s.length)return;cur.panes=s;save();board();show()})}
  cmpBar();bmbar();for(const id of ["tstat","board"]){const e=document.getElementById(id);e.className="board";e.onclick=null}
  document.getElementById("tstat").innerHTML="";
- {const vb=document.getElementById("vitb");if(vb&&cur.tab!=="tal")vb.remove();const tf=document.getElementById("talfx");if(tf&&cur.tab!=="tal")tf.remove()}
+ {const vb=document.getElementById("vitb");if(vb&&cur.tab!=="tal")vb.remove();const tf=document.getElementById("talfx");if(tf&&cur.tab!=="tal")tf.remove();const qg=document.getElementById("questseg");if(qg&&cur.tab!=="tal")qg.remove()}
  if(cur.tab==="death")return deaths();
  rangeUI();
  if(cur.tab==="tal")return talents();
@@ -1177,11 +1177,13 @@ function stair(){if(typeof hideTip==="function")hideTip();
 // quest stacks (h.quest, "fullposq" playbacks): [talent id, target, cap, [[loop, count], ...changes]]
 const QOF=(h,x)=>(h.quest||[]).find(q=>q[0]===x.id),QAT=(ch,lp)=>{let v=0;for(const [l,n] of ch){if(l>lp)break;v=n}return v};
 function QSTAT(q){const ch=q[3],fin=ch.length?ch[ch.length-1][1]:0,mx=Math.max(0,...ch.map(c=>c[1])),tg=q[1],done=tg?ch.find(c=>c[1]>=tg):null;return {fin,mx,tg,done}}
-function QCELL(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q),w=win(h);
+const QNO=q=>q[4]===3||!q[3];   // a quest we can't count
+const QQ=`<span class="qno" title="${tr("추적 못 하는 퀘스트 — 리플레이 기록으로 스택을 셀 수 없음","quest we can't track — the replay's records can't count its stacks")}">?</span>`;
+function QCELL(h,x){const q=QOF(h,x);if(!q)return "";if(QNO(q))return `<div class="qst">${QQ}<span>${tr("추적 못 함","not tracked")}</span></div>`;const s=QSTAT(q),w=win(h);
  let t=s.done?`✔ ${clock(s.done[0])}`:s.tg?`${s.fin}/${s.tg}`:`${s.fin}`+(s.mx>s.fin?` (${tr("최대","max")} ${s.mx})`:"");
  if(w){const a=QAT(q[3],D.gates+w[0]*16),b=QAT(q[3],D.gates+Math.min(w[1],D.end)*16);t+=` · ${tr("구간","range")} ${b-a>=0?"+":""}${b-a}`}
  const f=s.tg?Math.min(1,s.mx/s.tg):1;return `<div class="qst${s.done?" ok":""}"><i style="width:${Math.round(f*100)}%"></i><span>${q[4]?"≈ ":""}${t}</span></div>`}
-function QTIP(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
+function QTIP(h,x){const q=QOF(h,x);if(!q)return "";if(QNO(q))return " — "+tr("퀘스트: 추적 못 함 (리플레이 기록으로 셀 수 없음)","Quest: not tracked (the replay's records can't count it)");const s=QSTAT(q);
  return " — "+tr("퀘스트","Quest")+": "+(s.done?tr(`${clock(s.done[0])}에 완료(${s.tg})`,`completed at ${clock(s.done[0])} (${s.tg})`):s.tg?tr(`${s.fin}/${s.tg} 진행, 미완료`,`${s.fin}/${s.tg}, not completed`):tr(`끝 ${s.fin} · 최대 ${s.mx}`,`end ${s.fin} · max ${s.mx}`))
  +(q[4]?" — "+tr("맞힌 횟수로 센 추정","estimated from the hits")+(q[4]===2?tr(" (죽으면 줄어드는 몫은 빠짐)"," (stacks lost on death not taken off)"):""):"")}
 // life / CC once a second (h.vit, "passq" playbacks): one row a hero, over the range (or the whole game)
@@ -1208,21 +1210,47 @@ function VITT(ix){let t=document.getElementById("vitb");
 // talent effects (2026-12-11): what each talent's own effects did, every measure at once — the records whose skill is
 // a talent (D.sk[k].t), summed per hero over the range, with the hits; matched to the picked talent by name for its level
 function TALFX(ix){let t=document.getElementById("talfx");
- const ms=MET.filter(m=>m[0]!=="xp"&&m[0]!=="taken"),rows=[];   // taken: the skills are the attackers'
+ // cast = times it went off (its records stopping for over 1.5 s = a new one; h.tf), hit = its records on enemies
+ // (heroes, structures / minions, mercs: each target, each tick), given = its records on allies or itself (heals)
+ const ms=MET.filter(m=>m[0]!=="xp"&&m[0]!=="taken"),ENEMY=["hero","siege","merc"],ALLY=["healed","self"],rows=[];
  D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const w=win(h),acc=new Map();
   for(const m of ms){const mm=h.m[m[0]];if(!mm)continue;for(const r of (mm.raw||mm.rows)){const sk=D.sk[r[0]];if(!sk||!sk.t||!inW(r,w)||!(r[2]>0))continue;
    const a=acc.get(r[0])||{};const c=a[m[0]]||[0,0];c[0]+=r[2];c[1]+=r[4]||0;a[m[0]]=c;acc.set(r[0],a)}}
   const tOf=k=>{const n=D.sk[k].n;return h.talents.find(y=>y.name===n||n.startsWith(y.name)||y.name.startsWith(n))},lvOf=k=>{const x=tOf(k);return x?x.lv:99};
-  [...acc.keys()].sort((a,b)=>lvOf(a)-lvOf(b)).forEach(k=>rows.push([h,i,k,acc.get(k),lvOf(k),tOf(k)]))});
+  [...acc.keys()].sort((a,b)=>lvOf(a)-lvOf(b)).forEach(k=>{const f=(h.tf||{})[D.sk[k].n],a=acc.get(k),n=ks=>ks.reduce((s,x)=>s+(a[x]?a[x][1]:0),0);
+   rows.push([h,i,k,a,lvOf(k),tOf(k),f?f.filter(lp=>!w||(lp-D.gates)/16>=w[0]&&(lp-D.gates)/16<w[1]).length:null,n(ENEMY),n(ALLY)])})});
  const used=ms.filter(m=>rows.some(r=>r[3][m[0]]));
  if(!rows.length){if(t)t.remove();return}
  if(!t){t=document.createElement("table");t.id="talfx";t.className="board vitb";const v=document.getElementById("vitb");(v||document.getElementById("board")).after(t)}
- let html=`<tr><td colspan="${4+used.length}" class="tsh">${tr("특성 효과","Talent effects")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""} <small style="font-weight:400">${tr("특성이 직접 일으킨 효과의 양 (괄호 = 발동·맞힌 횟수). 기본 기술을 키우는 특성은 그 기술 기록에 섞여 여기 안 나올 수 있음","what the talents' own effects did (in brackets: times it fired / hit). Talents that only boost a basic ability stay in that ability's records")}</small></td></tr>`
-  +`<tr><th></th><th></th><th>${tr("레벨","Lv")}</th><th>${tr("효과","Effect")}</th>${used.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}</tr>`;
- let last=-1;rows.forEach(([h,i,k,a,lv,tx])=>{const sk=D.sk[k],ic=tx&&tx.icon?D.icons[tx.icon]:null;
+ const cnt=x=>x?`<b>${fmt(x)}</b>`:'<span class="dash">-</span>';
+ let html=`<tr><td colspan="${7+used.length}" class="tsh">${tr("특성 효과","Talent effects")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""} <small style="font-weight:400">${tr("시전 = 특성이 발동한 횟수(추정: 기록이 1.5초 넘게 끊기면 새 시전, 아무것도 못 맞힌 시전은 안 셈) · 적중 = 적(영웅·건물·돌격병·용병)에게 터진 횟수(대상마다·틱마다) · 부여 = 아군이나 자신에게 준 횟수(치유 틱마다). 기본 기술을 키우는 특성은 그 기술 기록에 섞여 여기 안 나올 수 있음","Cast = times the talent went off (estimate: its records stopping for over 1.5 s = a new cast; casts that touched nothing are not seen) · Hit = times it landed on enemies (heroes, structures, minions, mercs; each target, each tick) · Given = times it went to allies or itself (each heal tick). Talents that only boost a basic ability stay in that ability's records")}</small></td></tr>`
+  +`<tr><th></th><th></th><th>${tr("레벨","Lv")}</th><th>${tr("효과","Effect")}</th><th>${tr("시전","Cast")}</th><th>${tr("적중","Hit")}</th><th>${tr("부여","Given")}</th>${used.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}</tr>`;
+ let last=-1;rows.forEach(([h,i,k,a,lv,tx,nf,ne,na])=>{const sk=D.sk[k],ic=tx&&tx.icon?D.icons[tx.icon]:null;
   html+=`<tr class="hr t${h.team}">${i!==last?who(h,i):"<td></td><td></td>"}<td>${lv<99?lv:"-"}</td><td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${LANG==="en"&&sk.e?sk.e:sk.n}</td>`
-   +used.map(m=>{const c=a[m[0]];return c?`<td>${m[0]==="cc"?(Math.round(c[0]*10)/10)+tr("초","s"):fmt(Math.round(c[0]))}${c[1]?` <small>(${fmt(c[1])}${tr("회","")})</small>`:""}</td>`:'<td class="dash">-</td>'}).join("")+"</tr>";last=i});
+   +`<td>${nf==null?'<span class="dash">-</span>':cnt(nf)}</td><td>${cnt(ne)}</td><td>${cnt(na)}</td>`
+   +used.map(m=>{const c=a[m[0]];return c?`<td>${m[0]==="cc"?(Math.round(c[0]*10)/10)+tr("초","s"):fmt(Math.round(c[0]))}</td>`:'<td class="dash">-</td>'}).join("")+"</tr>";last=i});
  t.innerHTML=html}
+// quest stacks by section (2026-12-11): one row a quest, a column a section — every 5 minutes or the team's talent
+// tiers (1·4·7·10·13·16·20). Cell = stacks gained in it (big) and held at its end (small); ✔ = completed there
+function QSEG(ix){let t=document.getElementById("questseg");
+ const rows=[];D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;(h.quest||[]).forEach(q=>{if(!QNO(q)&&!q[3].length)return;const x=h.talents.find(y=>y.id===q[0]);rows.push([h,i,q,x])})});
+ if(!rows.length){if(t)t.remove();return}
+ if(!t){t=document.createElement("table");t.id="questseg";t.className="board vitb";const v=document.getElementById("talfx")||document.getElementById("vitb");(v||document.getElementById("board")).after(t)}
+ const md=cur.qseg||"time",end=D.end;   // D.end: seconds from the gates
+ const cuts=team=>{if(md==="time"){const c=[];for(let s=0;s<end;s+=300)c.push([s,Math.min(end,s+300),`${s/60}~${Math.min(Math.ceil(end/60),s/60+5)}${tr("분","m")}`]);return c}
+  const at=(D.teams[team]||{}).at||{},T=[1,4,7,10,13,16,20].filter(l=>l===1||at[l]!==undefined);
+  return T.map((l,k)=>{const n=T[k+1];return [l===1?0:at[l],n!==undefined?at[n]:end,n!==undefined?`Lv ${l}~${n-1}`:`Lv ${l}~`]})};
+ const ncol=Math.max(...rows.map(r=>cuts(r[0].team).length));
+ const btn=(k,ko,en)=>`<button class="mini${md===k?" on":""}" data-qseg="${k}">${tr(ko,en)}</button>`;
+ let html=`<tr><td colspan="${4+ncol}" class="tsh">${tr("퀘스트 스택 구간별","Quest stacks by section")} ${btn("time","5분마다","every 5 min")} ${btn("lv","레벨 구간","level tiers")} <small style="font-weight:400">${tr("큰 숫자 = 그 구간에 쌓은 스택, 작은 숫자 = 구간 끝에 가진 스택, ✔ = 그 구간에 완료. 레벨 구간은 그 팀이 특성 레벨에 닿은 때로 나눔. ≈ = 맞힌 횟수로 센 추정","big = stacks gained in the section, small = held at its end, ✔ = completed there. Level tiers: when the team reached each talent level. ≈ = estimated from the hits")}</small></td></tr>`;
+ let last=-1,lt=-1;rows.forEach(([h,i,q,x])=>{const c=cuts(h.team),ic=x&&x.icon?D.icons[x.icon]:null,tg=q[1];
+  if(last<0||(md==="lv"&&h.team!==lt))html+=`<tr><th></th><th></th><th>${tr("퀘스트","Quest")}</th><th>${tr("끝","End")}</th>${c.map(z=>`<th>${z[2]}</th>`).join("")}${"<th></th>".repeat(ncol-c.length)}</tr>`;
+  if(QNO(q)){html+=`<tr class="hr t${h.team}">${who(h,i)}<td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${QQ} ${x?(LANG==="en"&&x.ne?x.ne:x.name):q[0]}${x&&x.lv?` <small>(${x.lv})</small>`:""}</td><td>${QQ}</td><td colspan="${ncol}" class="dash" style="text-align:left">${tr("추적 못 함 — 리플레이 기록으로 스택을 셀 수 없는 퀘스트","not tracked — the replay's records can't count this quest")}</td></tr>`;last=i;lt=h.team;return}
+  const S=sec=>QAT(q[3],D.gates+sec*16),fin=S(end);
+  html+=`<tr class="hr t${h.team}">${who(h,i)}<td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${q[4]?"≈ ":""}${x?(LANG==="en"&&x.ne?x.ne:x.name):q[0]}${x&&x.lv?` <small>(${x.lv})</small>`:""}</td><td><b>${fmt(fin)}</b>${tg?`<small>/${tg}</small>`:""}</td>`
+   +c.map(([a,b])=>{if(x&&D.gates+b*16<x.loop)return '<td class="dash">-</td>';const va=S(a),vb=S(b),g=vb-va,dn=tg&&va<tg&&vb>=tg;
+    return `<td${g?"":' class="dash"'}>${g?`<b>${g>0?"+":""}${fmt(g)}</b>`:"0"}${dn?" ✔":""}<br><small>${fmt(vb)}</small></td>`}).join("")+'<td></td>'.repeat(ncol-c.length)+"</tr>";last=i;lt=h.team});
+ t.innerHTML=html;t.querySelectorAll("[data-qseg]").forEach(b=>b.onclick=()=>{cur.qseg=b.dataset.qseg;QSEG(ix)})}
 function talents(){
  const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20];tb.className="board tal";
  tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+(window.DONUT_SITE?"<th></th>":"")+"</tr>";
@@ -1232,7 +1260,7 @@ function talents(){
    return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})${QTIP(h,x)}">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small>${QCELL(h,x)}</td>`:'<td class="tc dash">-</td>'}).join("")+buildGo(h);
   r.style.cursor="pointer";r.title=tr("눌러서 이 영웅의 세부 통계","Click for this hero's detail stats");if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk");
   r.onclick=e=>{if(e.target.closest("button,a"))return;if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()}});
- VITT(ix.length?ix:D.heroes.map((_,i)=>i));TALFX(ix.length?ix:D.heroes.map((_,i)=>i));
+ VITT(ix.length?ix:D.heroes.map((_,i)=>i));TALFX(ix.length?ix:D.heroes.map((_,i)=>i));QSEG(ix.length?ix:D.heroes.map((_,i)=>i));
  const pick=CMP()?[...cur.sel].sort((a,b)=>a-b):cur.h!==null?[cur.h]:[],ts=document.getElementById("tstat");
  if(pick.length){scores(ts,pick);ts.insertRow(0).innerHTML=`<td colspan="${COLS.length+3}" class="tsh">${tr("통계","Stats")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""}</td>`}
  else ts.innerHTML=`<tr><td class="tsh" style="font-weight:400">${tr("영웅 줄을 누르면 그 영웅의 통계와 도넛이 나옵니다","Click a hero row for their stats and donuts")}</td></tr>`;
@@ -1256,7 +1284,7 @@ function head(cmp){
  if(cur.tab!=="death"&&who.length&&!ok(cur.m)){const f=MET.find(x=>ok(x[0]));if(f){cur.m=f[0];cur.a=cur.b=null}}
  if(cur.tab!=="death")MET.forEach(([k,l,_,le])=>{const b=document.createElement("button");b.textContent=tr(l,le);if(k===cur.m)b.className="on";
   if(who.length&&!ok(k)){b.disabled=true;b.className="none";b.textContent+=" ✕";b.title=tr("기록 없음 (이 범위)","Nothing recorded (in this range)")}
-  b.onclick=()=>{cur.m=k;cur.a=cur.b=null;const c=Object.keys(BM).find(x=>BM[x]===k);if(c!==undefined&&cur.tab!=="death")cur.sc=+c;if(cur.tab==="death")draw();else{show();save();if(!document.getElementById("stairbox").hidden)stair()}};m.appendChild(b)});
+  b.onclick=()=>{cur.m=k;cur.a=cur.b=null;const c=Object.keys(BM).find(x=>BM[x]===k);if(c!==undefined&&cur.tab!=="death")cur.sc=+c;if(cur.tab==="death")draw();else{board();show();save()}};m.appendChild(b)});   // board: the gold box follows the measure
  const lab=MT()[2],ds=document.getElementById("dims");ds.innerHTML='<span class="team">'+(cmp?tr("나누기","Split"):tr("먼저","First"))+'</span>';
  (cmp?[[By(tr("영웅","hero")),2],[By(SKD()),0],[By(lab),1]]:[[By(SKD()),0],[By(lab),1]]).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===(cmp?cur.cdim:cur.dim))b.className="on";
   b.onclick=()=>{if(cmp)cur.cdim=d;else cur.dim=d;cur.a=cur.b=null;cur.ca=[null,null];if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
