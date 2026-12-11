@@ -64,6 +64,7 @@ body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b2
 .tabs{display:flex;gap:6px;margin:0 0 8px}.tabs button{font-size:14px;padding:6px 22px;background:var(--tab);border-color:var(--tabb)}.tabs button.on{background:var(--tabon);border-color:var(--tabonb)}
 .board th.tc,.board td.tc{text-align:center;width:96px}.board td.tc small{display:block;font-size:11px;font-weight:400;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
 .board img.tal{width:36px;height:36px;border-radius:4px;display:block;margin:0 auto 2px}
+.board td.gold,.board th.gold{outline:3px solid #e8b64c;outline-offset:-3px;border-radius:0}
 .board th.tl,.board td.tl{text-align:left}.chip{font-size:13px;padding:3px 10px;margin:2px 4px 2px 0;font-variant-numeric:tabular-nums}.chip.on{background:var(--hi);color:#000;border-color:var(--hi)}
 .teams{display:flex;align-items:center;gap:30px;margin:4px 0 12px;font-size:15px}
 .teams b{font-size:30px}.teams .t0{color:var(--blueline)}.teams .t1{color:var(--redline)}
@@ -950,12 +951,15 @@ function scores(tb,idx){
  const best=COLS.map((_,c)=>Math.max(...val.map(x=>x[c]||0)));
  if(MOB())return (VW()<600&&tb.id==="board"?(BMODE==="one"&&idx.length===1?tcard:tscores):mscores)(tb,idx,val,best,W,R);
  tb.className="board";
- tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}">${c}</th>`).join("")+"<th></th></tr>";
+ // the open donut's measure in the open heroes' rows: gold box, header too (2026-12-11)
+ const GC=cur.tab==="stat"?+(Object.keys(BM).find(c=>BM[c]===cur.m)??-1):-1,GH=i=>GC>=0&&(CMP()?cur.sel.has(i):(cur.h===i||inMore(i)));
+ const gAny=idx.some(GH);
+ tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}${gAny&&i===GC?" gold":""}">${c}</th>`).join("")+"<th></th></tr>";
  idx.forEach(i=>{const h=D.heroes[i];
   const r=tb.insertRow();r.className="hr t"+h.team;
   r.innerHTML=`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`+
-   val[i].map((v,c)=>{const ex=c===NB?" ex1":"";if(v===null)return `<td class="dash${ex}" title="${c===7?tr("경험치 기여는 경기 끝 점수만 있어 범위로 나눌 수 없음","XP is only an end-of-game score: no range split"):tr("전체 0","0 in the whole game")}">-</td>`;if(c>=3&&!v||R&&!v&&!cellv(h,c,ALL))return `<td class="dash${ex}">-</td>`;
-    const hi=c>=3&&c!==11&&v===best[c]?"top":"",bar=c>=3&&c<10&&!R&&best[c]>0?` style="--p:${(100*v/best[c]).toFixed(1)}%"`:"";return `<td class="${hi}${ex}${bar?" db":""}"${bar}>${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):fmt(Math.round(v))}</td>`}).join("")+
+   val[i].map((v,c)=>{const ex=c===NB?" ex1":"";if(v===null)return `<td class="dash${ex}${GH(i)&&c===GC?" gold":""}" title="${c===7?tr("경험치 기여는 경기 끝 점수만 있어 범위로 나눌 수 없음","XP is only an end-of-game score: no range split"):tr("전체 0","0 in the whole game")}">-</td>`;if(c>=3&&!v||R&&!v&&!cellv(h,c,ALL))return `<td class="dash${ex}${GH(i)&&c===GC?" gold":""}">-</td>`;
+    const hi=(c>=3&&c!==11&&v===best[c]?"top":"")+(GH(i)&&c===GC?" gold":""),bar=c>=3&&c<10&&!R&&best[c]>0?` style="--p:${(100*v/best[c]).toFixed(1)}%"`:"";return `<td class="${hi}${ex}${bar?" db":""}"${bar}>${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):fmt(Math.round(v))}</td>`}).join("")+
    `<td><button class="tog" title="${tr("Shift/Ctrl 누르고 누르면 지금 도넛 아래에 같이 띄움","Shift/Ctrl-click: show below the open donuts")}">${!CMP()&&(cur.h===i||inMore(i))?tr("세부 닫기 ◀","Close ◀"):tr("세부 열기 ▶","Detail ▶")}</button><button class="pick${cur.sel.has(i)?" on s"+SD(i):""}" title="${tr("비교에 넣기: 누를 때마다 제 팀 쪽 → 반대쪽 → 빼기","Compare: each click puts it on its team's side → the other side → off")}">${PK(i)}</button></td>`;
   r.querySelector(".tog").onclick=e=>openH(i,e);
   r.querySelector(".pick").onclick=()=>pickH(i);

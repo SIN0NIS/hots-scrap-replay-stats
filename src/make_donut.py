@@ -1455,15 +1455,26 @@ def build(sync, meta_path):
                       f"용병·중립: 막타 {mt[5]} · 처치 관여 {mt[6]}. ")
                 ke = (f"Minions: last hits {mt[0]} · took part {mt[1]} (solo {mt[2]} · shared {mt[3]}, share {mt[4]:.1f}) · globes {mt[7]} · "
                       f"Mercs / neutral: last hits {mt[5]} · took part {mt[6]}. ")
-                d["m"]["xp"] = {"rows": rows(xr, cnt=xn), "mk": [round(x, 1) for x in mt], "chk": [sc('ExperienceContribution', p), round(got)], "note": kn + (
+                # estimates on: the slices scaled so they add up to the game's XP contribution score (the board's number), no
+                # over time (not in the score); off: the rules' own split with over time (2026-12-11)
+                xsc = sc('ExperienceContribution', p)
+                xf = xsc / got if got > 0 and xsc > 0 else 1
+                tl = MS_.LAB["time"][0]
+                xs = collections.Counter({xl: xv * xf for xl, xv in xr.items() if xl[0][0] != tl})   # on: no over time slice
+                tsum = sum(xv for xl, xv in xr.items() if xl[0][0] == tl)
+                d["m"]["xp"] = {"rows": rows(xs, cnt=xn), "raw": rows(xr, cnt=xn), "mk": [round(x, 1) for x in mt], "chk": [sc('ExperienceContribution', p), round(got)], "note": kn + (
                     f"게임의 경험치 기여 점수 {sc('ExperienceContribution', p):,} · 이 규칙 합계(시간 흐름 빼고) {round(got):,}. "
                     "돌격병 막타 = 막타 친 영웅, 경험치 구슬 = 주운 영웅, 용병 캠프 = 점령 때 캠프 8칸 안 영웅, 오브젝트·건물 = 12.75칸 안 영웅, "
                     "영웅 처치 = 처치 관여 영웅 (여럿이면 명수로 나눔). 양은 리플레이의 1분마다 팀 출처별 경험치를 그 분의 일에 고르게 나눔. "
-                    "시간 흐름은 팀 전체 공통(5명이 1/5씩)이라 게임의 기여 점수에는 안 들어감"),
+                    "시간 흐름은 팀 전체 공통(5명이 1/5씩)이라 게임의 기여 점수에는 안 들어감. "
+                    f"[보정 켬] 시간 흐름을 빼고 조각들을 기여 점수에 맞게 늘이거나 줄임(×{xf:.3f}) → 도넛 합계 = 기여 점수 {xsc:,} (왼쪽 표와 같음). "
+                    f"[보정 끔] 규칙 그대로 + 시간 흐름 {round(tsum):,} (팀 공통으로 받은 경험치까지 다 보임)"),
                     "ne": ke + f"Game XP contribution score {sc('ExperienceContribution', p):,} · these rules' total (without over time) {round(got):,}. "
                           "Minion last hits = the last hitter, XP globes = who picked it up, merc camps = heroes within 8 of the camp when taken, "
                           "objectives / structures = heroes within 12.75, hero kills = the kill's credited heroes (shared evenly). Amounts: the replay's "
-                          "per-minute team XP by source spread evenly over that minute's events. Over time is the whole team's (1/5 each), not in the game's score"}
+                          "per-minute team XP by source spread evenly over that minute's events. Over time is the whole team's (1/5 each), not in the game's score. "
+                          f"[Estimates on] over time left out, the slices scaled to the contribution score (×{xf:.3f}) → donut total = score {xsc:,} (as on the board). "
+                          f"[Estimates off] the rules as they are + over time {round(tsum):,} (the whole team's XP too)"}
         d["m"]["cc"] = {**d["m"].get("cc", {}), "rows": rows(cc, 2, ccn), "unit": "초", "est": "cc", "note": (
             f"추정치. 합계 = 리플레이 기록 CC 점수 {sc('TimeCCdEnemyHeroes', p):,}초(기절·속박·침묵 점수, 나머지는 둔화 등). "
             "적 영웅 적중 기록 × XML 의 CC 지속시간으로 기술·대상 비율을 나눔 — 정화·CC 감소·특성 지속시간 변화는 반영 안 됨"),
@@ -1807,6 +1818,7 @@ body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:#0d0b2
 .tabs{display:flex;gap:6px;margin:0 0 8px}.tabs button{font-size:14px;padding:6px 22px;background:var(--tab);border-color:var(--tabb)}.tabs button.on{background:var(--tabon);border-color:var(--tabonb)}
 .board th.tc,.board td.tc{text-align:center;width:96px}.board td.tc small{display:block;font-size:11px;font-weight:400;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
 .board img.tal{width:36px;height:36px;border-radius:4px;display:block;margin:0 auto 2px}
+.board td.gold,.board th.gold{outline:3px solid #e8b64c;outline-offset:-3px;border-radius:0}
 .board th.tl,.board td.tl{text-align:left}.chip{font-size:13px;padding:3px 10px;margin:2px 4px 2px 0;font-variant-numeric:tabular-nums}.chip.on{background:var(--hi);color:#000;border-color:var(--hi)}
 .teams{display:flex;align-items:center;gap:30px;margin:4px 0 12px;font-size:15px}
 .teams b{font-size:30px}.teams .t0{color:var(--blueline)}.teams .t1{color:var(--redline)}
@@ -2693,12 +2705,15 @@ function scores(tb,idx){
  const best=COLS.map((_,c)=>Math.max(...val.map(x=>x[c]||0)));
  if(MOB())return (VW()<600&&tb.id==="board"?(BMODE==="one"&&idx.length===1?tcard:tscores):mscores)(tb,idx,val,best,W,R);
  tb.className="board";
- tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}">${c}</th>`).join("")+"<th></th></tr>";
+ // the open donut's measure in the open heroes' rows: gold box, header too (2026-12-11)
+ const GC=cur.tab==="stat"?+(Object.keys(BM).find(c=>BM[c]===cur.m)??-1):-1,GH=i=>GC>=0&&(CMP()?cur.sel.has(i):(cur.h===i||inMore(i)));
+ const gAny=idx.some(GH);
+ tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}${gAny&&i===GC?" gold":""}">${c}</th>`).join("")+"<th></th></tr>";
  idx.forEach(i=>{const h=D.heroes[i];
   const r=tb.insertRow();r.className="hr t"+h.team;
   r.innerHTML=`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`+
-   val[i].map((v,c)=>{const ex=c===NB?" ex1":"";if(v===null)return `<td class="dash${ex}" title="${c===7?tr("경험치 기여는 경기 끝 점수만 있어 범위로 나눌 수 없음","XP is only an end-of-game score: no range split"):tr("전체 0","0 in the whole game")}">-</td>`;if(c>=3&&!v||R&&!v&&!cellv(h,c,ALL))return `<td class="dash${ex}">-</td>`;
-    const hi=c>=3&&c!==11&&v===best[c]?"top":"",bar=c>=3&&c<10&&!R&&best[c]>0?` style="--p:${(100*v/best[c]).toFixed(1)}%"`:"";return `<td class="${hi}${ex}${bar?" db":""}"${bar}>${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):fmt(Math.round(v))}</td>`}).join("")+
+   val[i].map((v,c)=>{const ex=c===NB?" ex1":"";if(v===null)return `<td class="dash${ex}${GH(i)&&c===GC?" gold":""}" title="${c===7?tr("경험치 기여는 경기 끝 점수만 있어 범위로 나눌 수 없음","XP is only an end-of-game score: no range split"):tr("전체 0","0 in the whole game")}">-</td>`;if(c>=3&&!v||R&&!v&&!cellv(h,c,ALL))return `<td class="dash${ex}${GH(i)&&c===GC?" gold":""}">-</td>`;
+    const hi=(c>=3&&c!==11&&v===best[c]?"top":"")+(GH(i)&&c===GC?" gold":""),bar=c>=3&&c<10&&!R&&best[c]>0?` style="--p:${(100*v/best[c]).toFixed(1)}%"`:"";return `<td class="${hi}${ex}${bar?" db":""}"${bar}>${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):fmt(Math.round(v))}</td>`}).join("")+
    `<td><button class="tog" title="${tr("Shift/Ctrl 누르고 누르면 지금 도넛 아래에 같이 띄움","Shift/Ctrl-click: show below the open donuts")}">${!CMP()&&(cur.h===i||inMore(i))?tr("세부 닫기 ◀","Close ◀"):tr("세부 열기 ▶","Detail ▶")}</button><button class="pick${cur.sel.has(i)?" on s"+SD(i):""}" title="${tr("비교에 넣기: 누를 때마다 제 팀 쪽 → 반대쪽 → 빼기","Compare: each click puts it on its team's side → the other side → off")}">${PK(i)}</button></td>`;
   r.querySelector(".tog").onclick=e=>openH(i,e);
   r.querySelector(".pick").onclick=()=>pickH(i);
