@@ -1455,7 +1455,7 @@ def build(sync, meta_path):
                       f"용병·중립: 막타 {mt[5]} · 처치 관여 {mt[6]}. ")
                 ke = (f"Minions: last hits {mt[0]} · took part {mt[1]} (solo {mt[2]} · shared {mt[3]}, share {mt[4]:.1f}) · globes {mt[7]} · "
                       f"Mercs / neutral: last hits {mt[5]} · took part {mt[6]}. ")
-                d["m"]["xp"] = {"rows": rows(xr, cnt=xn), "mk": [round(x, 1) for x in mt], "note": kn + (
+                d["m"]["xp"] = {"rows": rows(xr, cnt=xn), "mk": [round(x, 1) for x in mt], "chk": [sc('ExperienceContribution', p), round(got)], "note": kn + (
                     f"게임의 경험치 기여 점수 {sc('ExperienceContribution', p):,} · 이 규칙 합계(시간 흐름 빼고) {round(got):,}. "
                     "돌격병 막타 = 막타 친 영웅, 경험치 구슬 = 주운 영웅, 용병 캠프 = 점령 때 캠프 8칸 안 영웅, 오브젝트·건물 = 12.75칸 안 영웅, "
                     "영웅 처치 = 처치 관여 영웅 (여럿이면 명수로 나눔). 양은 리플레이의 1분마다 팀 출처별 경험치를 그 분의 일에 고르게 나눔. "
@@ -2245,11 +2245,12 @@ function relShow(){const el=document.getElementById("cov");el.style.display="blo
   `<tr class="tot"><td class="cvh">${tr("전체 (오차율)","All (error rate)")}</td><td colspan="6"></td>${ecell(all.length?all.reduce((s,x)=>s+x,0)/all.length:null)}${det.kn?"<td colspan=2></td>":""}</tr></table></div>`}
  else hero=`<p class="rlx">${tr("이 결과 파일은 영웅별 값이 들어가기 전 판입니다 — 같은 경기를 다시 만들면 보입니다.","This result file is from before per-hero values were kept — make it again to see them.")}</p>`;
  // per measure: how much of each score the records caught (the rest is the "(no record)" slice / the adjust estimate)
- const MS=MET.filter(m=>["hero","siege","merc","healed","self"].includes(m[0])),nr=r=>D.sk[r[0]]&&/^\((기록 없음|점수 합계)\)/.test(D.sk[r[0]].n);
+ const MS=MET.filter(m=>m[0]!=="xp"&&m[0]!=="cc"&&D.heroes.some(h=>h.m[m[0]]&&h.m[m[0]].raw)),XC=D.heroes.some(h=>h.m.xp&&h.m.xp.chk),nr=r=>D.sk[r[0]]&&/^\((기록 없음|점수 합계)\)/.test(D.sk[r[0]].n);
  const cap=(h,k)=>{const m=h.m[k];if(!m||!m.raw)return null;const T=m.raw.reduce((s,r)=>s+r[2],0);if(!(T>0))return null;return Math.min(1,m.raw.filter(r=>!nr(r)).reduce((s,r)=>s+r[2],0)/T)};
- const tot=MS.map(()=>[0,0]);
- const meas=`<div class="rlw"><table class="rlt"><tr><th></th>${MS.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}</tr>`+D.heroes.map(h=>`<tr class="t${h.team}"><td class="cvh">${hn(h)}</td>`+MS.map((m,i)=>{const x=cap(h,m[0]),mm=h.m[m[0]];if(x!=null){const T=mm.raw.reduce((s,r)=>s+r[2],0);tot[i][0]+=x*T;tot[i][1]+=T}return cell(x)}).join("")+"</tr>").join("")+
-  `<tr class="tot"><td class="cvh">${tr("전체","All")}</td>${tot.map(([a,b])=>cell(b>0?a/b:null)).join("")}</tr></table></div>`;
+ const tot=MS.map(()=>[0,0]),xt=[0,0];
+ const xcell=h=>{const c=h.m.xp&&h.m.xp.chk;if(!c||!(c[0]>0))return "<td>—</td>";const x=sc(c[1],c[0]);xt[0]+=x*c[0];xt[1]+=c[0];return `<td class="${cls(x)}" title="${tr("게임 점수","game score")} ${fmt(c[0])} · ${tr("이 규칙","this rule")} ${fmt(c[1])}">${pc(x)}</td>`};
+ const meas=`<div class="rlw"><table class="rlt"><tr><th></th>${MS.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}${XC?`<th>${tr("경험치 (점수와 맞음)","XP (matches score)")}</th>`:""}</tr>`+D.heroes.map(h=>`<tr class="t${h.team}"><td class="cvh">${hn(h)}</td>`+MS.map((m,i)=>{const x=cap(h,m[0]),mm=h.m[m[0]];if(x!=null){const T=mm.raw.reduce((s,r)=>s+r[2],0);tot[i][0]+=x*T;tot[i][1]+=T}return cell(x)}).join("")+(XC?xcell(h):"")+"</tr>").join("")+
+  `<tr class="tot"><td class="cvh">${tr("전체","All")}</td>${tot.map(([a,b])=>cell(b>0?a/b:null)).join("")}${XC?cell(xt[1]>0?xt[0]/xt[1]:null):""}</tr></table></div>`;
  el.innerHTML=`<div class="cvbox"><div class="cvtop"><b>${tr("오차율 — 어떻게 매기나","Error rate — how it is scored")}</b><button id="covx">${tr("닫기 ✕","Close ✕")}</button></div>
  <div class="check ${c[0]===true?"ok":c[0]===false?"bad":"unk"}" style="cursor:default"><b>${c[0]===true?"✔":c[0]===false?"⚠":"?"}</b>${(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/^신뢰도 (\d+)%/,(m,n)=>"오차율 "+(100-n)+"%").replace(/^Reliability (\d+)%/,(m,n)=>"Error rate "+(100-n)+"%").replace(/</g,"&lt;")}</div>
  <ul class="rlx">${[
@@ -2262,6 +2263,7 @@ function relShow(){const el=document.getElementById("cov");el.style.display="blo
  <div class="rlh"><b>${tr("영웅별","Per hero")}</b></div>${hero}
  <div class="rlh"><b>${tr("항목별 — 기록이 잡은 몫","Per measure — share the records caught")}</b></div>
  <ul class="rlx"><li>${tr("항목 점수 중 효과 기록으로 잡힌 몫. 나머지는 '(기록 없음)' 조각이나 [보정 켬]의 추정으로 채웁니다 — 낮을수록 기술별 나눔에 추정이 많이 섞임. 합계 자체는 언제나 게임 점수.","The share of each score that effect records caught. The rest is the '(no record)' slice or the [Adjust on] estimate — the lower, the more of the per-skill split is estimated. The totals are always the game's scores.")}</li>
+ ${XC?`<li>${tr("<b>경험치</b>는 효과 기록이 아니라 리플레이의 1분마다 팀 출처별 경험치를 이 칸의 규칙(구슬은 주운 사람, 처치 관여는 명수로 나눔, 캠프 8칸·오브젝트 12.75칸 안)으로 나눈 값 — 게임의 경험치 기여 점수와 맞는 정도(100% − |이 규칙 ÷ 점수 − 1|). 팀 합계는 리플레이 값 그대로이고, 차이는 영웅끼리 나누는 방식에서 나옵니다.","<b>XP</b> is not from effect records: the replay's per-minute team XP by source split by this view's rules (globes to the collector, kills shared by the heroes that took part, camps 8 / objectives 12.75 tiles) — how well it matches the game's XP contribution score (100% − |rule ÷ score − 1|). Team totals are the replay's own; the gap is only in how heroes share them.")}</li>`:""}
  <li><span class="rg">&nbsp;95%↑&nbsp;</span> <span class="ry">&nbsp;85~95%&nbsp;</span> <span class="rr">&nbsp;85%↓&nbsp;</span></li></ul>${meas}</div>`;
  document.getElementById("covx").onclick=()=>{el.style.display="none"};el.onclick=e=>{if(e.target===el)el.style.display="none"}}
 function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.querySelector(".viz-root").style.zoom=Z;document.getElementById("zv").textContent=Math.round(Z*100)+"%";
@@ -2297,9 +2299,13 @@ function inR(r){return inW(r,win())}
 // value shown: "abs" amounts, "pct" each slice's share, "n" hit counts (rows' 5th value; old / quick files have none)
 // "avg": the donuts keep the amounts, the bars under them show each item's amount per hit (amount / records caught);
 // not for measures scaled up to the score (siege, mercs: the amounts grow, the counts don't)
-const AVGOFF=()=>{try{const m=M();return !m||m.est==="scaled"||cur.tab==="death"||CMP()}catch(e){return true}},
- VM=()=>(cur.vm==="n"||cur.vm==="avg")&&!(D&&D._cnt)?"abs":cur.vm==="avg"&&AVGOFF()?"abs":cur.vm,V=r=>VM()==="n"?(r[4]||0):r[2],
- ps=(v,t)=>t>0?(v/t*100).toFixed(1)+"%":"-",av=v=>fmt(Math.round(v*10)/10)+unit(),
+const AVGOFF=()=>{try{const m=M();return !m||m.est==="scaled"||CMP()}catch(e){return true}},   // death recap too (2026-12-11)
+ // death recap: the hero's level and life max when it died (h.vit, read once a second while playing; 2026-12-11)
+ DLV=()=>{if(cur.tab!=="death"||cur.h===null||cur.dj===null)return null;const h=H(),d=h.deaths[cur.dj];if(!d)return null;const ts=(d.loop-D.gates)/16,at=D.teams[h.team].at;
+  let lv=1;for(const [L,t] of Object.entries(at))if(t<=ts&&+L>lv)lv=+L;let mx=0;const v=h.vit;if(v){for(let k=0;k<v.l.length&&v.l[k]<=d.loop;k++)if(v.mx[k]>0)mx=v.mx[k]}return {lv,mx}},
+ HPD=()=>{if(cur.vm!=="hp")return 0;const x=DLV();return x&&x.mx>0?x.mx:0},
+ VM=()=>cur.vm==="hp"?(HPD()?"pct":"abs"):(cur.vm==="n"||cur.vm==="avg")&&!(D&&D._cnt)?"abs":cur.vm==="avg"&&AVGOFF()?"abs":cur.vm,V=r=>VM()==="n"?(r[4]||0):r[2],
+ ps=(v,t)=>{const d=HPD();t=d||t;return t>0?(v/t*100).toFixed(1)+"%":"-"},av=v=>fmt(Math.round(v*10)/10)+unit(),
  tipv=(v,t)=>VM()==="pct"?`${ps(v,t)} · ${av(v)}`:`${av(v)} (${ps(v,t)})`;
 const ALL=[0,Infinity],rel=()=>cur.rel&&cur.rg.mode!=="all",pct=(v,f)=>f>0?(v/f*100).toFixed(v/f<0.1?1:0)+"%":"-";
 // board cell under a window: counts from the death / revive events, amounts from the rows (null = not kept over time)
@@ -2369,7 +2375,7 @@ function selSpec(){const full=[0,1].filter(t=>D.heroes.every((h,i)=>h.team!==t||
  return {selTeams:full,sel:[...cur.sel].filter(i=>!full.includes(D.heroes[i].team)).map(i=>keyOf(D.heroes[i])),sw:[...cur.sel].filter(i=>SD(i)!==D.heroes[i].team).map(i=>keyOf(D.heroes[i]))}}
 function restore(){let s=null;try{s=JSON.parse(localStorage.getItem("donut.view")||"null")}catch(e){}
  cur.sel=new Set();cur.side={};cur.h=null;cur.keepH=null;cur.view=null;if(!s)return;
- if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n","avg"].includes(s.vm))cur.vm=s.vm;if(s.adj===false)cur.adj=false;if(Array.isArray(s.panes)&&s.panes.length)cur.panes=s.panes.slice(0,2);if(typeof s.sc==="number")cur.sc=s.sc;cur.scum=!!s.scum;
+ if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n","avg","hp"].includes(s.vm))cur.vm=s.vm;if(s.adj===false)cur.adj=false;if(Array.isArray(s.panes)&&s.panes.length)cur.panes=s.panes.slice(0,2);if(typeof s.sc==="number")cur.sc=s.sc;cur.scum=!!s.scum;
  D.heroes.forEach((h,i)=>{if((s.selTeams||[]).includes(h.team))cur.sel.add(i)});(s.sel||[]).forEach(k=>{const j=findHero(k);if(j!==null)cur.sel.add(j)});(s.sw||[]).forEach(k=>{const j=findHero(k);if(j!==null&&cur.sel.has(j))cur.side[j]=1-D.heroes[j].team});const j=findHero(s.h);if(j!==null)cur.h=j;
  cur.view=s.view==="cmp"&&cur.sel.size?"cmp":cur.h!==null?"one":null;if(MOB()){cur.h=null;cur.view=null}}
 // level timeline: one time bar per team with the talent tiers marked; drag on it to pick a time range (snaps to a
@@ -2673,7 +2679,7 @@ function board(){
   pb.querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=b.dataset.p;let s=PN().filter(x=>x!==k);if(s.length===PN().length){s.push(k);if(s.length>2)s.shift()}if(!s.length)return;cur.panes=s;save();board();show()})}
  cmpBar();bmbar();for(const id of ["tstat","board"]){const e=document.getElementById(id);e.className="board";e.onclick=null}
  document.getElementById("tstat").innerHTML="";
- {const vb=document.getElementById("vitb");if(vb&&cur.tab!=="tal")vb.remove()}
+ {const vb=document.getElementById("vitb");if(vb&&cur.tab!=="tal")vb.remove();const tf=document.getElementById("talfx");if(tf&&cur.tab!=="tal")tf.remove()}
  if(cur.tab==="death")return deaths();
  rangeUI();
  if(cur.tab==="tal")return talents();
@@ -2816,7 +2822,7 @@ const buildGo=h=>{if(!window.DONUT_SITE)return"";const ps=h.talents.map(TLN).fil
 // "레벨 구간": one column of the board by talent tier band (1-3, 4-6 ... 20+), each band = the hero's team's time
 // between reaching its first level and the next band's; "누적" adds the bands up (how a number grows, step by step)
 const BANDS=[[1,3],[4,6],[7,9],[10,12],[13,15],[16,19],[20,99]],bandW=(h,b)=>{const at=D.teams[h.team].at,nx=BANDS[b+1];const a=b===0?0:at[BANDS[b][0]];return a===undefined?null:[a,nx&&at[nx[0]]!==undefined?at[nx[0]]:Infinity]};
-const SCOLS=()=>D.quick?[0,1,2,11]:[0,1,2,3,4,5,6,8,9,10,11];
+const SCOLS=()=>D.quick?[0,1,2,11]:[0,1,2,3,4,5,6,7,8,9,10,11];
 function stairVals(h){const c=cur.sc,v=BANDS.map((_,b)=>{const w=bandW(h,b);return w?cellv(h,c,w)||0:null});
  if(!cur.scum)return v;let s=0;return v.map(x=>x===null?null:(s+=x))}
 const sfmt=v=>v===null?"-":cur.sc===11?mmss(v):cur.sc===10?(Math.round(v*10)/10)+tr("초","s"):fmt(Math.round(v)),
@@ -2938,6 +2944,24 @@ function VITT(ix){let t=document.getElementById("vitb");
    const tip=c[3]?` title="${c[3].map(([k,ko,en])=>tr(ko,en)+" "+sec(d(k)||0)).join(" · ")}"`:"";
    return `<td${tip}>${x===null?"-":x?sec(x):'<span class="dash">0</span>'}</td>`}).join("")}<td title="${tr("움직인 동안의 평균","average while moving")}">${ns?(sp/ns/100).toFixed(2):"-"}</td></tr>`});
  t.innerHTML=html}
+// talent effects (2026-12-11): what each talent's own effects did, every measure at once — the records whose skill is
+// a talent (D.sk[k].t), summed per hero over the range, with the hits; matched to the picked talent by name for its level
+function TALFX(ix){let t=document.getElementById("talfx");
+ const ms=MET.filter(m=>m[0]!=="xp"&&m[0]!=="taken"),rows=[];   // taken: the skills are the attackers'
+ D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const w=win(h),acc=new Map();
+  for(const m of ms){const mm=h.m[m[0]];if(!mm)continue;for(const r of (mm.raw||mm.rows)){const sk=D.sk[r[0]];if(!sk||!sk.t||!inW(r,w)||!(r[2]>0))continue;
+   const a=acc.get(r[0])||{};const c=a[m[0]]||[0,0];c[0]+=r[2];c[1]+=r[4]||0;a[m[0]]=c;acc.set(r[0],a)}}
+  const tOf=k=>{const n=D.sk[k].n;return h.talents.find(y=>y.name===n||n.startsWith(y.name)||y.name.startsWith(n))},lvOf=k=>{const x=tOf(k);return x?x.lv:99};
+  [...acc.keys()].sort((a,b)=>lvOf(a)-lvOf(b)).forEach(k=>rows.push([h,i,k,acc.get(k),lvOf(k),tOf(k)]))});
+ const used=ms.filter(m=>rows.some(r=>r[3][m[0]]));
+ if(!rows.length){if(t)t.remove();return}
+ if(!t){t=document.createElement("table");t.id="talfx";t.className="board vitb";const v=document.getElementById("vitb");(v||document.getElementById("board")).after(t)}
+ let html=`<tr><td colspan="${4+used.length}" class="tsh">${tr("특성 효과","Talent effects")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""} <small style="font-weight:400">${tr("특성이 직접 일으킨 효과의 양 (괄호 = 발동·맞힌 횟수). 기본 기술을 키우는 특성은 그 기술 기록에 섞여 여기 안 나올 수 있음","what the talents' own effects did (in brackets: times it fired / hit). Talents that only boost a basic ability stay in that ability's records")}</small></td></tr>`
+  +`<tr><th></th><th></th><th>${tr("레벨","Lv")}</th><th>${tr("효과","Effect")}</th>${used.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}</tr>`;
+ let last=-1;rows.forEach(([h,i,k,a,lv,tx])=>{const sk=D.sk[k],ic=tx&&tx.icon?D.icons[tx.icon]:null;
+  html+=`<tr class="hr t${h.team}">${i!==last?who(h,i):"<td></td><td></td>"}<td>${lv<99?lv:"-"}</td><td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${LANG==="en"&&sk.e?sk.e:sk.n}</td>`
+   +used.map(m=>{const c=a[m[0]];return c?`<td>${m[0]==="cc"?(Math.round(c[0]*10)/10)+tr("초","s"):fmt(Math.round(c[0]))}${c[1]?` <small>(${fmt(c[1])}${tr("회","")})</small>`:""}</td>`:'<td class="dash">-</td>'}).join("")+"</tr>";last=i});
+ t.innerHTML=html}
 function talents(){
  const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20];tb.className="board tal";
  tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+(window.DONUT_SITE?"<th></th>":"")+"</tr>";
@@ -2947,7 +2971,7 @@ function talents(){
    return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})${QTIP(h,x)}">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small>${QCELL(h,x)}</td>`:'<td class="tc dash">-</td>'}).join("")+buildGo(h);
   r.style.cursor="pointer";r.title=tr("눌러서 이 영웅의 세부 통계","Click for this hero's detail stats");if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk");
   r.onclick=e=>{if(e.target.closest("button,a"))return;if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()}});
- VITT(ix.length?ix:D.heroes.map((_,i)=>i));
+ VITT(ix.length?ix:D.heroes.map((_,i)=>i));TALFX(ix.length?ix:D.heroes.map((_,i)=>i));
  const pick=CMP()?[...cur.sel].sort((a,b)=>a-b):cur.h!==null?[cur.h]:[],ts=document.getElementById("tstat");
  if(pick.length){scores(ts,pick);ts.insertRow(0).innerHTML=`<td colspan="${COLS.length+3}" class="tsh">${tr("통계","Stats")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""}</td>`}
  else ts.innerHTML=`<tr><td class="tsh" style="font-weight:400">${tr("영웅 줄을 누르면 그 영웅의 통계와 도넛이 나옵니다","Click a hero row for their stats and donuts")}</td></tr>`;
@@ -2979,11 +3003,15 @@ function head(cmp){
   [[By(tr("영웅","hero")),2],[By(SKD()),0],[By(lab),1]].filter(([_,d])=>d!==cur.cdim).forEach(([l,d])=>{const b=document.createElement("button");b.textContent=l;if(d===cur.cd2)b.className="on";
    b.onclick=()=>{cur.cd2=d;show()};ds.appendChild(b)})}
  ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("값","Value")+'</span>');
- [["abs",tr("절대값","Amount")],["pct",tr("비율","Share")],["n",tr("횟수","Count")],["avg",tr("평균","Average")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===VM())b.className="on";
+ [["abs",tr("절대값","Amount")],["pct",tr("비율","Share")],["n",tr("횟수","Count")],["avg",tr("평균","Average")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===VM()&&!HPD())b.className="on";
   if(k==="avg"){b.title=tr("도넛은 합계 그대로, 아래 막대는 1회 평균(합계 ÷ 맞힌 횟수)","Donuts keep the totals; the bars below show the amount per hit (total ÷ hits)");
-   if(D._cnt&&AVGOFF()){b.disabled=true;b.title=cur.tab==="death"||CMP()?tr("평균은 영웅 한 명의 통계 화면에서만","Averages only in one hero's stats"):tr("점수에 맞춰 늘린 값이라 평균이 커 보임 — 영웅 피해·치유·자가 치유·받은 피해·CC 에서만","Scaled up to the score, an average would read high: hero damage, healing, self healing, damage taken and CC only")}}
+   if(D._cnt&&AVGOFF()){b.disabled=true;b.title=CMP()?tr("평균은 영웅 한 명의 통계 화면에서만","Averages only in one hero's stats"):tr("점수에 맞춰 늘린 값이라 평균이 커 보임 — 영웅 피해·치유·자가 치유·받은 피해·CC 에서만","Scaled up to the score, an average would read high: hero damage, healing, self healing, damage taken and CC only")}}
   if((k==="n"||k==="avg")&&!D._cnt){b.disabled=true;b.title=D.quick?tr("간이 통계엔 횟수가 없음 — 재생해서 자세한 통계를 만드세요","Quick stats have no counts: make the full stats by playing the replay"):tr("이 파일엔 횟수가 없음 — 다시 만들면 생김","This file has no counts: make it again")}
   b.onclick=()=>{cur.vm=k;if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
+ if(cur.tab==="death"){const x=DLV(),b=document.createElement("button");b.textContent=tr("체력 대비","% of life");if(cur.vm==="hp"&&HPD())b.className="on";
+  b.title=x&&x.mx?tr(`받은 피해 ÷ 죽을 때 최대 체력 (${x.lv}레벨 · ${fmt(Math.round(x.mx))})`,`damage taken ÷ life max when it died (level ${x.lv} · ${fmt(Math.round(x.mx))})`):tr("이 결과엔 체력 기록이 없음 — 새로 재생해서 만든 결과에만 있음","No life record in this result: only in results made by a new playback");
+  if(!(x&&x.mx))b.disabled=true;b.onclick=()=>{cur.vm="hp";draw()};ds.appendChild(b);
+  if(x)ds.insertAdjacentHTML("beforeend",`<span class="team" style="margin-left:14px">${tr(`죽을 때 ${x.lv}레벨`,`Level ${x.lv} at death`)}${x.mx?` · ${tr("최대 체력","life max")} <b>${fmt(Math.round(x.mx))}</b>`:""}</span>`)}
  if(HASADJ()&&cur.tab!=="death"){ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px" title="'+tr("켬: 추정을 넣어 나눔(점수에 맞춤·기본/특성/방어 나눔·CC 기술별). 끔: 게임 기록 그대로만","On: estimates added (scaled to the score, split into base / talents / armor, CC by skill). Off: the game's records only")+'">'+tr("보정","Estimates")+'</span>');
   [[true,tr("켬","On")],[false,tr("끔","Off")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.adj)b.className="on";b.onclick=()=>{cur.adj=k;cur.a=cur.b=null;cur.ca=[null,null];refresh()};ds.appendChild(b)})}
  else if(D.quick&&cur.tab!=="death"){ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("보정","Estimates")+'</span>');const b=document.createElement("button");b.textContent=tr("없음","None");b.disabled=true;b.title=tr("간이 통계는 점수 합계뿐이라 보정할 것이 없음 — 재생해서 자세한 통계를 만들면 켜고 끌 수 있음","Quick stats are score totals only, nothing to estimate: make the full stats to switch estimates on / off");ds.appendChild(b)}

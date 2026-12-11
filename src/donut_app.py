@@ -248,6 +248,30 @@ def readme_fix():
             pass
 
 
+_CV = {}
+
+
+def code_of(f):
+    """the code pack (yyyymmddHHMM) that made a .hsd (its "cv"; 0 = made in development / before codes); cached by
+    the file's time so the list needs no second read"""
+    f = pathlib.Path(f)
+    try:
+        key = (f.name, f.stat().st_mtime_ns)
+        if key not in _CV:
+            import gzip, re
+            with gzip.open(f) as g:            # "cv" sits at the start of the .hsd's JSON: no need to read it all
+                m = re.search(rb'"cv":(\d+)', g.read(200))
+            _CV[key] = int(m.group(1)) if m else 0
+        return _CV[key]
+    except Exception:
+        return 0
+
+
+def code_txt(cv):
+    c = str(cv or "")
+    return f"{c[2:4]}.{c[4:6]}.{c[6:8]} {c[8:10]}:{c[10:]}" if len(c) == 12 else L("개발판", "dev")
+
+
 def kind_of(f):
     return "quick" if pathlib.Path(f).stem.endswith("(간이)") else "full"
 
@@ -954,14 +978,17 @@ class App:
         ttk.Label(rh, text=L("처리된 결과 (.hsd)", "Results (.hsd)"), style="H.TLabel").pack(side="left")
         ttk.Button(rh, text=L("폴더", "Folder"), command=lambda: os.startfile(OUT_DIR) if OUT_DIR.exists() else None).pack(side="right")
         ttk.Button(rh, text=L("열기", "Open"), command=self.open_result).pack(side="right", padx=4)
-        self.res = ttk.Treeview(rf, columns=("kind", "when"), selectmode="browse")
+        self.res = ttk.Treeview(rf, columns=("kind", "code", "when"), selectmode="browse")
         self.res.heading("#0", text=L("경기", "Game"), anchor="w")
         self.res.heading("kind", text=L("종류", "Kind"), anchor="w")
+        self.res.heading("code", text=L("버전", "Version"), anchor="w")
         self.res.heading("when", text=L("만든 때", "Made"), anchor="w")
         self.res.column("#0", width=260, stretch=True)
         self.res.column("kind", width=60, stretch=False, anchor="center")
+        self.res.column("code", width=150, stretch=False)
         self.res.column("when", width=90, stretch=False)
         self.res.tag_configure("full", foreground=OK_FG)
+        self.res.tag_configure("oldcode", foreground="#e8b64c")
         self.res.tag_configure("quick", foreground=QUICK_FG)
         self.res.tag_configure("odd", background=ODD_BG)
         rs = ttk.Scrollbar(rf, orient="vertical", command=self.res.yview)
@@ -1195,11 +1222,15 @@ class App:
         t = self.res
         t.delete(*t.get_children())
         files = sorted(OUT_DIR.glob("*.hsd"), key=lambda f: -f.stat().st_mtime) if OUT_DIR.exists() else []
+        now = int(os.environ.get("HOTSDONUT_CODE") or 0)
         for f in files:
             k = kind_of(f)
             name = f.stem[:-4].rstrip() if k == "quick" else f.stem
-            t.insert("", "end", iid=f.name, text=name, tags=(k,),
+            cv = code_of(f)
+            old = bool(now and cv < now)
+            t.insert("", "end", iid=f.name, text=name, tags=(k,) + (("oldcode",) if old else ()),
                      values=(L("세부", "full") if k == "full" else L("간이", "quick"),
+                             code_txt(cv) + ((L(" ⟳ 옛", " ⟳ older") if old else L(" ✔ 최신", " ✔ latest")) if now else ""),
                              time.strftime("%m-%d %H:%M", time.localtime(f.stat().st_mtime))))
         if not files:
             t.insert("", "end", iid="-", text=L("(아직 없습니다)", "(none yet)"))

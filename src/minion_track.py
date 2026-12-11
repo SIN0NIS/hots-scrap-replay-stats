@@ -365,8 +365,15 @@ def export(replay, folder=None, gates=0):
     types, ti, out = [], {}, []
     for k, m in ms.items():
         died = m["died"]
-        own = [m["born"]] + m["snaps"] + m["kills"] + m.get("kf", []) + ([died] if died else [])
-        own = sorted((l, x + 0.5, y + 0.5) for l, x, y in own if l >= m["born"][0] and (not died or l <= died[0]))
+        melee = m["type"] in ("FootmanMinion",)
+        # hard: its own places (birth, death, the tracker's snapshots, the keyframes); soft: where it killed something
+        # (the victim's tile: right for melee, up to 6 tiles off for ranged) and its wave mates' places
+        hard = [m["born"]] + m["snaps"] + m.get("kf", []) + ([died] if died else [])
+        soft = list(m["kills"]) if melee else []
+        live = lambda l: l >= m["born"][0] and (not died or l <= died[0])
+        own = sorted((l, x + 0.5, y + 0.5, 1) for l, x, y in hard if live(l)) + \
+            [(l, x + 0.5, y + 0.5, 0) for l, x, y in soft if live(l)]
+        own.sort()
         if k in wid:
             extra = []
             for j in groups[wid[k]]:
@@ -375,10 +382,27 @@ def export(replay, folder=None, gates=0):
                 o = ms[j]
                 for l, x, y in o["snaps"] + o["kills"] + o.get("kf", []) + ([o["died"]] if o["died"] else []):
                     if m["born"][0] < l < (died[0] if died else 1 << 30) and min(abs(l - q[0]) for q in own) > 80:
-                        extra.append((l, x + 0.5, y + 0.5))
+                        extra.append((l, x + 0.5, y + 0.5, 0))
             own = sorted(own + extra)
+        # a soft place that would make it run faster than any minion walks (5 tiles/s) is someone else's: drop it
+        while True:
+            drop = None
+            for i, q in enumerate(own):
+                if q[3]:
+                    continue
+                for j in (i - 1, i + 1):
+                    if 0 <= j < len(own):
+                        r = own[j]
+                        if math.hypot(q[1] - r[1], q[2] - r[2]) > 5 * max(abs(q[0] - r[0]), 1) / 16 + 1:
+                            drop = i
+                            break
+                if drop is not None:
+                    break
+            if drop is None:
+                break
+            own.pop(drop)
         pts, last = [], None
-        for l, x, y in own:
+        for l, x, y, _ in own:
             if last is not None and l == last:
                 continue
             pts.append((l, x, y))

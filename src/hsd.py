@@ -350,7 +350,15 @@ async function openBytes(buf){
  gameHead();
  document.getElementById("empty").style.display="none";document.querySelector(".wrap").style.display="";
  start()}
-function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");if(D.ver)document.getElementById("title").insertAdjacentHTML("beforeend",`<small class="ver">${tr("히오스","HotS")} ${D.ver}</small>`);
+// which code made this .hsd (D.cv = yyyymmddHHMM of the code pack) against the newest one: the exe writes its own into
+// the page (DONUT_CODE), the site reads code/latest.json (2026-12-11)
+function cvTxt(c){c=String(c||"");return c.length===12?`${c.slice(2,4)}.${c.slice(4,6)}.${c.slice(6,8)} ${c.slice(8,10)}:${c.slice(10)}`:tr("개발판","dev")}
+let NEWCV=window.DONUT_CODE||0;
+function cvMark(){const t=document.getElementById("title");if(!t||!D)return;let e=document.getElementById("cvmark");if(!e){e=document.createElement("small");e.id="cvmark";e.className="ver";t.append(e)}
+ const c=D.cv||0,old=NEWCV&&c<NEWCV,cur=NEWCV&&c>=NEWCV;
+ e.innerHTML=`${tr("세부 통계","Stats code")} ${cvTxt(c)}`+(cur?` <b style="color:#4fd18b">✔ ${tr("최신","latest")}</b>`:old?` <b style="color:#e8b64c" title="${tr("프로그램을 켜면 남겨 둔 경기는 새 코드로 다시 만들어집니다","Opening the program remakes kept games with the new code")}">⟳ ${tr("옛 버전","older")} (${tr("최신","latest")} ${cvTxt(NEWCV)})</b>`:"");
+ if(!NEWCV&&window.DONUT_SITE&&!cvMark.f){cvMark.f=1;fetch("code/latest.json").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.code){NEWCV=j.code;cvMark()}}).catch(()=>{})}}
+function gameHead(){if(!D)return;document.title=D.replay+tr(" — 영웅별 통계"," — hero stats");document.getElementById("title").textContent=D.replay+tr(" — 영웅별 피해·치유"," — damage & healing by hero");if(D.ver)document.getElementById("title").insertAdjacentHTML("beforeend",`<small class="ver">${tr("히오스","HotS")} ${D.ver}</small>`);cvMark();
  const c=D.check||[null,""],mark=c[0]===true?"✔":c[0]===false?"⚠":"?",txt=(LANG==="en"&&c[2]?c[2]:c[1]||"").replace(/^신뢰도 (\d+)%/,(m,n)=>"오차율 "+(100-n)+"%").replace(/^Reliability (\d+)%/,(m,n)=>"Error rate "+(100-n)+"%");
  document.getElementById("checkbox").innerHTML=txt?`<div class="check ${c[0]===true?"ok":c[0]===false?"bad":"unk"}"><b>${mark}</b></div>`:"";if(txt)document.querySelector("#checkbox .check").append(txt);if(txt&&!D.quick){const r=document.createElement("div");r.className="rely";if(c[0]===false){   // a rare playback bug: ask for a report (2026-12-09)
   const I="https://github.com/SIN0NIS/hots-scrap-replay-stats/issues";r.style.cssText="border:2px solid #e0484f;background:#e0484f1f;color:var(--text-primary);border-radius:8px;padding:10px 14px;margin:6px 0 10px;font-size:14px;line-height:1.6";
@@ -406,8 +414,9 @@ function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일�
 def viewer_html():
     import make_donut as MD
     why = {k: {"t": t, "why": w, "how": h} for k, (t, w, h) in MD.WHY.items()}
+    code = int(os.environ.get("HOTSDONUT_CODE") or 0)
     return (MD.PAGE.replace("__TITLE__", "리플레이 세부 통계").replace("__CHECK__", "").replace("__DATA__", "null").replace("__COVALL__", MD.cov_all_json())
-            .replace("__LOADER__", LOADER.replace("__ICON_BASE__", ICON_BASE)
+            .replace("__LOADER__", (f"<script>window.DONUT_CODE={code};</script>" if code else "") + LOADER.replace("__ICON_BASE__", ICON_BASE)
                      .replace("__WHY__", json.dumps(why, ensure_ascii=False))
                      .replace("__WHYE__", json.dumps({k: {"t": t, "why": w, "how": h} for k, (t, w, h) in MD.WHY_EN.items()}, ensure_ascii=False))))
 
