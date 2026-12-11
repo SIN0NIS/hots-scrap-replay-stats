@@ -442,3 +442,46 @@ def exact_done(replay):
     except Exception:
         pass
     return out
+
+
+# quests whose stacks come only from the regeneration globes the hero picks up (2026-12-11, 조사_퀘스트완료/gx.py):
+# the XML's RegenGlobeImpactSet runs <talent>…ModifyTokenCount (+1 a globe, up to the token's Max; nothing else touches
+# the token, nothing takes it off at death). The replay records every pickup (SStatGameEvent RegenGlobePickedUp,
+# PlayerID) - 46 games, 460 players: the count equals the end score's RegenGlobes every time (globe.py) - so these
+# stacks and the moment they reach the target are exact. Left out: Stitches Hungry for More (target 500 does not fit +1
+# a globe), Tyrael Ardent Restoration (counts healing), Varian High King's Quest (globes are one sub-quest), Zarya
+# Maximum Charge / ETC Prog Rock / Gul'dan Pursuit of Flame (other sources too)
+GLOBE_QUESTS = {"GenericTalentRegenerationMaster", "AlexstraszaCircleOfLifeAbundance", "CrusaderMasteryLawsOfHope",
+                "FirebatNewHabits", "GazloweSelfStealingStemBolts", "GuldanChaoticEnergy", "JainaFingersOfFrost",
+                "KaelthasManaAddict", "KelThuzadPhylactery", "RagnarosCatchingFire", "ValeeraVigor",
+                "ZaryaShieldAllyGiveMeTwentyQuest", "ZeratulShadowHunter"}
+
+
+def globe_pickups(replay):
+    """{player: [game loop of each regeneration globe it picked up]} from the replay's tracker events"""
+    import mpyq, importlib
+    out = {}
+    try:
+        P = importlib.import_module("protocol91756")
+        a = mpyq.MPQArchive(str(replay))
+        for e in P.decode_replay_tracker_events(a.read_file("replay.tracker.events")):
+            if e["_event"].endswith("SStatGameEvent") and e["m_eventName"] == b"RegenGlobePickedUp":
+                pid = {x["m_key"]: x["m_value"] for x in e["m_intData"] or []}.get(b"PlayerID")
+                if pid:
+                    out.setdefault(pid, []).append(e["_gameloop"])
+    except Exception:
+        return {}
+    return out
+
+
+def globe_quest(loops, since, target, cap):
+    """[[loop, count], ...] from the pick on (+1 a pickup, at most cap) and the loop the count reached the target"""
+    ch, n, done = [], 0, None
+    for lp in sorted(loops):
+        if lp < since or (cap and n >= cap):     # full: the token stays at its Max
+            continue
+        n += 1
+        ch.append([int(lp), n])
+        if done is None and target and n >= min(target, cap or target):
+            done = int(lp)
+    return ch, done

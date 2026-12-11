@@ -730,8 +730,9 @@ def build(sync, meta_path):
         import quest_table
         QR, QT = ({}, {}) if quick else (quest_table.rules(build_no), quest_table.quests(build_no))
         QX = {} if quick else quest_table.exact_done(meta["replay"])
+        QG = {} if quick else quest_table.globe_pickups(meta["replay"])     # regeneration globe pickups (exact quests)
     except Exception:
-        QR, QT, QX = {}, {}, {}
+        QR, QT, QX, QG = {}, {}, {}, {}
     qhits = collections.defaultdict(list)
     QDTH = None
     if QR and not quick:
@@ -1524,6 +1525,13 @@ def build(sync, meta_path):
         if QT and not quick:
             qs = []
             for t in d["talents"]:
+                if t["id"] in quest_table.GLOBE_QUESTS and t["id"] in QT and QG:     # QG empty = replay unreadable
+                    # +1 a regeneration globe picked up, from the replay's own records: exact (flag 0, "g")
+                    info = QT[t["id"]]
+                    ch, done = quest_table.globe_quest(QG.get(p, []), t["loop"], info[1], info[2])
+                    tg = min(x for x in (info[1], info[2]) if x) if (info[1] or info[2]) else None
+                    qs.append([t["id"], tg, info[2], ch, 0, {"g": 1, **({"x": done} if done else {})}])
+                    continue
                 rr = QR.get(t["id"])
                 if not rr:
                     if t["id"] in QT:      # a quest we can't count: listed with "?" (3 = not tracked, 2026-12-11)
@@ -1551,7 +1559,7 @@ def build(sync, meta_path):
                 qs.append([t["id"], info[1], info[2], ch, 1 + int(rr.get("drop", 0))])   # 1 = estimated, 2 = + can go down
             if qs:
                 for q in qs:      # an exact completion from the replay (quest_table.exact_done): [.., {"x": loop}]
-                    if (p, q[0]) in QX:
+                    if (p, q[0]) in QX and len(q) < 6:
                         q.append({"x": QX[p, q[0]]})
                 d["quest"] = qs
         # events for the board under a time / level range (game clock seconds): final blows, takedowns, deaths and
@@ -2969,7 +2977,8 @@ function stair(){if(typeof hideTip==="function")hideTip();
 }
 // quest stacks (h.quest, "fullposq" playbacks): [talent id, target, cap, [[loop, count], ...changes]]
 const QOF=(h,x)=>(h.quest||[]).find(q=>q[0]===x.id),QAT=(ch,lp)=>{let v=0;for(const [l,n] of ch){if(l>lp)break;v=n}return v};
-// done = an exact completion only (the replay records it: q[5].x, quest_table.exact_done); reach = the estimate
+// done = an exact completion only (the replay records it: q[5].x, quest_table.exact_done, or the globe count reaching
+// the target: q[5].g, quest_table.globe_quest); reach = the estimate
 // got to the target (shown "≈", never ✔) (2026-12-11)
 function QSTAT(q){const ch=q[3]||[],fin=ch.length?ch[ch.length-1][1]:0,mx=Math.max(0,...ch.map(c=>c[1])),tg=q[1],x=q[5]&&q[5].x,done=x?[x,tg]:null,reach=!x&&tg?ch.find(c=>c[1]>=tg):null;return {fin,mx,tg,done,reach}}
 const QNO=q=>q[4]===3||!q[3];   // a quest we can't count
@@ -2982,6 +2991,7 @@ function QCELL(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
 function QTIP(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
  if(QNO(q))return " — "+tr("퀘스트: 스택은 셀 수 없음","Quest: stacks can't be counted")+(s.done?tr(` · ${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,` · completed at ${clock(s.done[0])} (in the replay, exact)`):"");
  return " — "+tr("퀘스트","Quest")+": "+(s.done?tr(`${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,`completed at ${clock(s.done[0])} (in the replay, exact)`):s.reach?tr(`${clock(s.reach[0])}에 목표 ${s.tg} 도달 (추정 — 완료 시점은 리플레이에 기록되지 않음)`,`reached ${s.tg} at ${clock(s.reach[0])} (estimate — the replay doesn't record completion)`):s.tg?tr(`${s.fin}/${s.tg} 진행, 미완료`,`${s.fin}/${s.tg}, not completed`):tr(`끝 ${s.fin} · 최대 ${s.mx}`,`end ${s.fin} · max ${s.mx}`))
+ +(q[5]&&q[5].g?" — "+tr("재생 구슬 줍기 기록으로 셈 (정확)","counted from the regeneration globes picked up (exact)"):"")
  +(q[4]?" — "+tr("맞힌 횟수로 센 추정","estimated from the hits")+(q[4]===2?tr(" (죽으면 줄어드는 몫은 빠짐)"," (stacks lost on death not taken off)"):""):"")}
 // life / CC once a second (h.vit, "passq" playbacks): one row a hero, over the range (or the whole game)
 function VITT(ix){let t=document.getElementById("vitb");
