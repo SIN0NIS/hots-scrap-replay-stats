@@ -1,0 +1,4439 @@
+{
+"HeroAbathur": {
+"AbathurSymbioteSpikeBurstDamage": [
+"AbathurSymbioteSpikeBurst",
+null,
+"확정(XML)"
+],
+"AbathurSymbioteSpikeBurstDamageHivemind": [
+"AbathurSymbioteSpikeBurst",
+null,
+"확정(XML)"
+],
+"AbathurSymbioteSpikeBurstSomaTransferenceCreateHealer": [
+"AbathurSymbioteSpikeBurst",
+"AbathurSymbioteSpikeBurstSomaTransferenceTalent",
+"확정(XML+엔진)+특성"
+],
+"AbathurSymbioteStabDamage": [
+"AbathurSymbioteStab",
+null,
+"확정(XML)"
+],
+"AbathurSymbioteStabDamageHivemind": [
+"AbathurSymbioteStab",
+null,
+"확정(XML)"
+],
+"AbathurToxicNestEnvenomedNestDamage": [
+"AbathurToxicNest",
+"AbathurToxicNestEnvenomedNestTalent",
+"확정(XML+엔진)+특성"
+],
+"AbathurVolatileMutationDamageUltimateEvolution": [
+"AbathurEvolveMonstrosityHotbar",
+"AbathurVolatileMutationTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"AbathurWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"AzmodanAllShallBurnDamage": [
+"AzmodanAllShallBurn",
+null,
+"확정(XML)"
+],
+"AzmodanGlobeOfAnnihilationDamage": [
+"AzmodanGlobeOfAnnihilation",
+null,
+"확정(XML)"
+],
+"AzmodanHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"BarbarianAncientSpearDamage": [
+"BarbarianAncientSpear",
+null,
+"확정(XML)"
+],
+"BarbarianHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"BarbarianSeismicSlamDamage": [
+"BarbarianSeismicSlam",
+null,
+"확정(XML+엔진)"
+],
+"BarbarianSeismicSlamSecondaryDamage": [
+"BarbarianSeismicSlam",
+null,
+"확정(XML+엔진)"
+],
+"BarbarianWhirlwindDamage": [
+"BarbarianWhirlwind",
+null,
+"확정(XML)"
+],
+"BarbarianWhirlwindHeroDamage": [
+"BarbarianWhirlwind",
+null,
+"확정(XML)"
+],
+"FenixPlasmaCutterDamage": [
+"FenixPlasmaCutter",
+null,
+"확정(XML)"
+],
+"GenjiShurikenDamage": [
+"GenjiShuriken",
+null,
+"확정(XML)"
+],
+"GenjiSwiftStrikeDamage": [
+"GenjiSwiftStrike",
+null,
+"확정(XML)"
+],
+"GenjiWeaponTargetedThrowDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"HanzoHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"MalthaelSoulRipCreateHealer": [
+"MalthaelSoulRip",
+null,
+"확정(XML+엔진)"
+],
+"MalthaelSoulRipDamage": [
+"MalthaelSoulRip",
+null,
+"확정(XML)"
+],
+"MalthaelSoulRipHeroPercentageCreateHealer": [
+"MalthaelSoulRip",
+null,
+"확정(XML+엔진)"
+],
+"MalthaelWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"MalthaelWraithStrikeDamage": [
+"MalthaelWraithStrike",
+null,
+"확정(XML)"
+],
+"MuradinDwarfTossDamage": [
+"MuradinDwarfToss",
+null,
+"확정(XML)"
+],
+"MuradinSecondWindImprovedCriticalCreateHealer": [
+"MuradinSecondWindActiveImproved",
+null,
+"확정(XML, 이름 추정)"
+],
+"MuradinWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"NovaHoloDecoyPinningShotDamage": [
+"NovaPinningShot",
+null,
+"확정(XML+엔진)"
+],
+"NovaHoloDecoySnipeDamage": [
+"NovaSnipe",
+null,
+"확정(XML+엔진)"
+],
+"PinningShotDamage": [
+"NovaPinningShot",
+null,
+"확정(XML+엔진)"
+],
+"RangedAttackNovaDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"SamuroMirrorImageWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"SamuroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"StormBoltDamage": [
+"MuradinStormbolt",
+null,
+"확정(XML)"
+],
+"StormSnipeDamage": [
+"NovaSnipe",
+null,
+"확정(XML+엔진)"
+],
+"ThunderclapDamage": [
+"MuradinThunderclap",
+null,
+"확정(XML)"
+],
+"ToxicNestDamage": [
+"AbathurToxicNest",
+null,
+"확정(XML, 이름 추정)"
+],
+"WitchDoctorCorpseSpidersJarDamage": [
+"WitchDoctorCorpseSpiders",
+null,
+"확정(XML)"
+],
+"WitchDoctorCorpseSpidersWeaponDamage": [
+"WitchDoctorCorpseSpiders",
+null,
+"확정(XML+엔진)"
+],
+"WitchDoctorHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"WitchDoctorPlagueofToadsDamage": [
+"WitchDoctorPlagueOfToads",
+null,
+"확정(XML)"
+],
+"WitchDoctorZombieWallWeaponDamage": [
+"WitchDoctorZombieWall",
+null,
+"확정(XML)"
+],
+"ZeratulCleaveDamage": [
+"ZeratulCleave",
+null,
+"확정(XML)"
+],
+"ZeratulHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"ZeratulSingularitySpikeDamage": [
+"ZeratulSingularitySpike",
+null,
+"확정(XML)"
+]
+},
+"HeroAlarak": {
+"AlarakCounterStrikeDamage": [
+"AlarakCounterStrikeTargeted",
+null,
+"확정(XML)"
+],
+"AlarakDiscordStrikeDamage": [
+"AlarakDiscordStrike",
+null,
+"확정(XML)"
+],
+"AlarakHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"AlarakLastLaughDamage": [
+"AlarakLastLaugh",
+"AlarakLastLaugh",
+"확정(XML)+특성"
+],
+"AlarakLightningSurgeDamage": [
+"AlarakLightningSurge",
+null,
+"확정(XML)"
+],
+"AlarakLightningSurgeHeroDamage": [
+"AlarakLightningSurge",
+null,
+"확정(XML)"
+],
+"AlarakLightningSurgeHeroDamageCreateHealer": [
+"AlarakLightningSurge",
+null,
+"확정(XML, 이름 추정)"
+],
+"AlarakLightningSurgeHeroTargetDamage": [
+"AlarakLightningSurge",
+null,
+"확정(XML)"
+],
+"AlarakLightningSurgeTargetDamage": [
+"AlarakLightningSurge",
+null,
+"확정(XML)"
+]
+},
+"HeroAlexstrasza": {
+"AlexstraszaBreathOfLifeCreateHealer": [
+"AlexstraszaBreathOfLife",
+null,
+"확정(XML, 이름 추정)"
+],
+"AlexstraszaCleansingFlameFireballCreateHealer": [
+"AlexstraszaCleansingFlame",
+null,
+"확정(XML, 이름 추정)"
+],
+"AlexstraszaGiftOfLifeCreateHealer": [
+"AlexstraszaGiftOfLife",
+null,
+"확정(XML, 이름 추정)"
+],
+"AlexstraszaLifeUnboundCreateHealer": [
+"AlexstraszaLifeUnbound",
+"AlexstraszaLifeUnbound",
+"확정(XML+엔진)+특성"
+],
+"AlexstraszaLifeUnboundDamage": [
+"AlexstraszaLifeUnbound",
+"AlexstraszaLifeUnbound",
+"확정(XML)+특성"
+],
+"AlexstraszaLifebinderCreateHealer": [
+null,
+"AlexstraszaLifebinder",
+"특성만 확정"
+],
+"AlexstraszaLifebinderHoTCaster": [
+"AlexstraszaLifebinder",
+null,
+"확정(XML, 이름 추정)"
+],
+"AlexstraszaLifebinderHoTTarget": [
+"AlexstraszaLifebinder",
+"AlexstraszaLifebinder",
+"확정(XML, 이름 추정)+특성"
+],
+"AlexstraszaPreservationCreateHealer": [
+null,
+"AlexstraszaCircleOfLifeAbundance",
+"특성만 확정"
+],
+"AlexstraszaWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroAmazon": {
+"AmazonAvoidanceSurgeOfLightDamage": [
+"AmazonAvoidance",
+"AmazonAvoidanceSurgeOfLight",
+"확정(XML)+특성"
+],
+"AmazonBallLightningBounceToEnemyDamage": [
+"AmazonBallLightning",
+"AmazonBallLightning",
+"확정(XML)+특성"
+],
+"AmazonFendChannelDamage": [
+"AmazonFend",
+null,
+"확정(XML)"
+],
+"AmazonHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"AmazonLightningFuryDamage": [
+"AmazonLightningFury",
+null,
+"확정(XML+엔진)"
+],
+"AmazonLightningFuryInnerLightCreateHealer": [
+"AmazonLightningFuryInnerLight",
+"AmazonLightningFuryInnerLight",
+"확정(XML, 이름 추정)+특성"
+],
+"AmazonLightningFuryLightningDamage": [
+"AmazonLightningFury",
+null,
+"확정(XML+엔진)"
+],
+"AmazonPlateoftheWhaleRegenHealer": [
+null,
+"AmazonAvoidancePlateoftheWhale",
+"특성만 확정"
+]
+},
+"HeroAna": {
+"AnaBioticGrenadeAllyImpactCreateHealer": [
+"AnaBioticGrenade",
+null,
+"확정(XML+엔진)"
+],
+"AnaBioticGrenadeEnemyImpactDamage": [
+"AnaBioticGrenade",
+null,
+"확정(XML)"
+],
+"AnaRangedAttackDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"AnaShrikeSelfHealPoisonTraitHeal": [
+"AnaShrikeSelfHealPoisonTrait",
+null,
+"확정(XML, 이름 추정)"
+],
+"AnaSleepDartNightTerrorsDamage": [
+null,
+"AnaSleepDartNightTerrors",
+"특성만 확정"
+]
+},
+"HeroAnduin": {
+"AnduinBlessedRecoveryHeal": [
+null,
+"AnduinBlessedRecovery",
+"특성만 확정"
+],
+"AnduinChastiseDamage": [
+"AnduinChastise",
+null,
+"확정(XML, 이름 추정)"
+],
+"AnduinDivineStarDamage": [
+"AnduinDivineStar",
+null,
+"확정(XML, 이름 추정)"
+],
+"AnduinDivineStarHeal": [
+"AnduinDivineStar",
+null,
+"확정(XML, 이름 추정)"
+],
+"AnduinDivineStarHolyNovaDamage": [
+"AnduinDivineStar",
+"AnduinDivineStarHolyNova",
+"확정(XML+엔진)+특성"
+],
+"AnduinDivineStarHolyNovaHeal": [
+"AnduinDivineStar",
+"AnduinDivineStarHolyNova",
+"확정(XML+엔진)+특성"
+],
+"AnduinFlashHealDesperatePrayerHeal": [
+"AnduinFlashHealDesperatePrayer",
+"AnduinFlashHealDesperatePrayer",
+"확정(XML, 이름 추정)+특성"
+],
+"AnduinFlashHealHeal": [
+"AnduinFlashHeal",
+null,
+"확정(XML, 이름 추정)"
+],
+"AnduinFlashHealRenewHeal": [
+"AnduinFlashHeal",
+"AnduinFlashHealRenew",
+"확정(XML+엔진)+특성"
+],
+"AnduinLeapOfFaithEnchantBootsLionsSpeedHeal": [
+"AnduinLeapOfFaithInstant",
+"AnduinLeapOfFaithEnchantBootsLionsSpeed",
+"확정(XML, 이름 추정)+특성"
+],
+"AnduinLightBombDamage": [
+"AnduinLightBomb",
+"AnduinLightBomb",
+"확정(XML, 이름 추정)+특성"
+],
+"AnduinLightwellHeal": [
+"AnduinLightwell",
+"AnduinLightwell",
+"확정(XML, 이름 추정)+특성"
+],
+"AnduinVariansLegacyDamage": [
+null,
+"AnduinVariansLegacy",
+"특성만 확정"
+],
+"AnduinWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroAnubarak": {
+"AnubarakBurningBeetlesDamage": [
+null,
+"AnubarakBurningBeetlesTalent",
+"특성만 확정"
+],
+"AnubarakBurningBeetlesDamageBeetle": [
+null,
+"AnubarakBurningBeetlesTalent",
+"특성만 확정"
+],
+"AnubarakBurrowChargeDamage": [
+"AnubarakBurrowCharge",
+null,
+"확정(XML, 이름 추정)"
+],
+"AnubarakImpaleDamage": [
+"AnubarakImpale",
+null,
+"확정(XML, 이름 추정)"
+],
+"AnubarakLocustSwarmDamage": [
+"AnubarakLocustSwarm",
+"AnubarakLocustSwarm",
+"확정(XML)+특성"
+],
+"AnubarakLocustSwarmHeal": [
+"AnubarakLocustSwarm",
+"AnubarakLocustSwarm",
+"확정(XML+엔진)+특성"
+],
+"AnubarakUrticatingSpinesDamage": [
+"AnubarakHardenCarapace",
+null,
+"확정(XML, 이름 추정)"
+],
+"AnubarakWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroArtanis": {
+"ArtanisBladeDashFirstDamage": [
+"ArtanisBladeDash",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArtanisBladeDashSecondDamage": [
+"ArtanisBladeDash",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArtanisPhasePrismDamage": [
+"ArtanisPhasePrism",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArtanisSpearofAdunPurifierBeamDamage": [
+"ArtanisSpearofAdunPurifierBeam",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArtanisSpearofAdunSuppressionPulseDamage": [
+"ArtanisSpearofAdunSuppressionPulse",
+null,
+"확정(XML)"
+],
+"ArtanisTwinBladesTitanKillerWeaponDamage": [
+"@AA",
+"ArtanisTwinBladesTitanKillerTalent",
+"확정(XML, 이름 추정)+특성"
+]
+},
+"HeroArthas": {
+"ArthasAntiMagicShellCreateHealer": [
+null,
+"ArthasAntiMagicShellTalent",
+"특성만 확정"
+],
+"ArthasArmyOfTheDeadHeal": [
+"ArthasArmyOfTheDeadSacrifice",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArthasDeathCoilDamage": [
+"ArthasDeathCoil",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArthasDeathCoilImmortalCoilCreateHealer": [
+"ArthasDeathCoil",
+"ArthasImmortalCoilDeathCoilTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"ArthasDeathCoilSelfCastCreateHealer": [
+"ArthasDeathCoil",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArthasFrostmourneHungersDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArthasFrostmourneHungersFrostStrikeTalentDamage": [
+"@AA",
+"ArthasFrostStrikeFrostmourneHungersTalent",
+"확정(XML)+특성"
+],
+"ArthasFrozenTempestDamage": [
+"ArthasFrozenTempest",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArthasHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArthasHowlingBlastDamage": [
+"ArthasHowlingBlast",
+null,
+"확정(XML, 이름 추정)"
+],
+"ArthasRimeHeal": [
+null,
+"ArthasRime",
+"특성만 확정"
+],
+"ArthasRuneTapHealer": [
+null,
+"ArthasRuneTapTalent",
+"특성만 확정"
+],
+"ArthasSummonSindragosaDamage": [
+"ArthasSummonSindragosa",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroAuriel": {
+"AurielCrystalAegisHeroExplosionDamage": [
+"AurielCrystalAegis",
+null,
+"확정(XML+엔진)"
+],
+"AurielCrystalAegisNonHeroExplosionDamage": [
+"AurielCrystalAegis",
+null,
+"확정(XML+엔진)"
+],
+"AurielDetainmentStrikeInitialHeroDamage": [
+"AurielDetainmentStrike",
+null,
+"확정(XML)"
+],
+"AurielDetainmentStrikeStunHeroDamage": [
+"AurielDetainmentStrike",
+null,
+"확정(XML+엔진)"
+],
+"AurielHeroWeaponHeroImpactDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"AurielHeroWeaponNonHeroImpactDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"AurielRayOfHeavenCreateHealer": [
+"AurielRayOfHeaven",
+null,
+"확정(XML, 이름 추정)"
+],
+"AurielRayOfHeavenSearingLightHeroDamage": [
+"AurielRayOfHeaven",
+null,
+"확정(XML)"
+],
+"AurielSacredSweepHeroCenterDamage": [
+"AurielSacredSweep",
+null,
+"확정(XML+엔진)"
+],
+"AurielSacredSweepHeroDamage": [
+"AurielSacredSweep",
+null,
+"확정(XML+엔진)"
+],
+"AurielSacredSweepNonHeroCenterDamage": [
+"AurielSacredSweep",
+null,
+"확정(XML+엔진)"
+],
+"AurielSacredSweepNonHeroDamage": [
+"AurielSacredSweep",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroAzmodan": {
+"AzmodanAllShallBurnCydaeasKissTalentHealer": [
+"AzmodanAllShallBurn",
+"AzmodanCydaeasKiss",
+"확정(XML+엔진)+특성"
+],
+"AzmodanAllShallBurnDamage": [
+"AzmodanAllShallBurn",
+null,
+"확정(XML, 이름 추정)"
+],
+"AzmodanAllShallBurnFinalExplosionDamage": [
+"AzmodanAllShallBurn",
+null,
+"확정(XML, 이름 추정)"
+],
+"AzmodanDemonicInvasionDemonGruntWeaponDamage": [
+"AzmodanDemonicInvasion",
+null,
+"확정(XML, 이름 추정)"
+],
+"AzmodanDemonicInvasionImpactDamage": [
+"AzmodanDemonicInvasion",
+null,
+"확정(XML+엔진)"
+],
+"AzmodanGlobeOfAnnihilationDamage": [
+"AzmodanGlobeOfAnnihilation",
+null,
+"확정(XML)"
+],
+"AzmodanGlobeOfAnnihilationTideOfSinTalentDamage": [
+"AzmodanGlobeOfAnnihilation",
+"AzmodanTideOfSin",
+"확정(XML, 이름 추정)+특성"
+],
+"AzmodanHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"AzmodanTideOfSinBlackPoolTalentDamage": [
+"AzmodanGlobeOfAnnihilation",
+"AzmodanTideOfSinBlackPoolTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"AzmodanTrampleDamage": [
+"AzmodanTrample",
+"AzmodanTrample",
+"확정(XML)+특성"
+]
+},
+"HeroBarbarian": {
+"BarbarianAncientSpearDamage": [
+"BarbarianAncientSpear",
+null,
+"확정(XML, 이름 추정)"
+],
+"BarbarianAncientSpearRegenFuryModifyUnit": [
+"BarbarianAncientSpear",
+null,
+"확정(XML, 이름 추정)"
+],
+"BarbarianBattleRageCreateHealer": [
+"BarbarianBattleRage",
+"BarbarianBattleRage",
+"확정(XML, 이름 추정)+특성"
+],
+"BarbarianHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"BarbarianHeroWeaponGiantSlammerTalentProcDamage": [
+null,
+"BarbarianGiantSlammer",
+"특성만 확정"
+],
+"BarbarianLeapDamage": [
+"BarbarianLeap",
+null,
+"확정(XML, 이름 추정)"
+],
+"BarbarianSeismicSlamDamage": [
+"BarbarianSeismicSlam",
+null,
+"확정(XML+엔진)"
+],
+"BarbarianSeismicSlamGiantSlammerTalentProcDamage": [
+"BarbarianSeismicSlam",
+"BarbarianGiantSlammer",
+"확정(XML+엔진)+특성"
+],
+"BarbarianSeismicSlamSecondaryDamage": [
+"BarbarianSeismicSlam",
+null,
+"확정(XML+엔진)"
+],
+"BarbarianSeismicSlamShatteredGroundSecondaryDamage": [
+"BarbarianSeismicSlam",
+"BarbarianSeismicSlamShatteredGroundTalent",
+"확정(XML+엔진)+특성"
+],
+"BarbarianWhirlwindDamage": [
+"BarbarianWhirlwind",
+null,
+"확정(XML, 이름 추정)"
+],
+"BarbarianWhirlwindHeroDamage": [
+"BarbarianWhirlwind",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroButcher": {
+"ButcherFreshMeatVictualsCreateHealer": [
+"ButcherFreshMeatCarry",
+"ButcherFreshMeatVictualsTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"ButcherHeroWeaponCleaverTalentDamage": [
+"@AA",
+"ButcherCleaver",
+"확정(XML)+특성"
+],
+"ButcherHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"ButcherLambToTheSlaughterTargetDamage": [
+"ButcherLambToTheSlaughter",
+null,
+"확정(XML)"
+],
+"ButchersBrandDamage": [
+"ButcherButchersBrand",
+null,
+"확정(XML)"
+],
+"HamstringDamage": [
+"ButcherHamstring",
+null,
+"확정(XML)"
+],
+"RuthlessOnslaughtImpactDamage": [
+"ButcherRuthlessOnslaught",
+null,
+"확정(XML)"
+],
+"RuthlessOnslaughtSavageChargeDamage": [
+"ButcherRuthlessOnslaught",
+"ButcherRuthlessOnslaughtSavageChargeTalent",
+"확정(XML)+특성"
+]
+},
+"HeroChen": {
+"ChenBreathOfFireDamage": [
+"ChenBreathOfFire",
+null,
+"확정(XML, 이름 추정)"
+],
+"ChenBreathOfFireDoTDamage": [
+"ChenBreathOfFire",
+null,
+"확정(XML+엔진)"
+],
+"ChenBreathOfFireRingOfFireTalentDamage": [
+"ChenBreathOfFire",
+"ChenBreathOfFireRingOfFireTalent",
+"확정(XML+엔진)+특성"
+],
+"ChenEarthLeapDamage": [
+"ChenEarth",
+null,
+"확정(XML, 이름 추정)"
+],
+"ChenFlyingKickDamage": [
+"ChenFlyingKick",
+null,
+"확정(XML, 이름 추정)"
+],
+"ChenHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"ChenKegSmashDamage": [
+"ChenKegSmash",
+null,
+"확정(XML, 이름 추정)"
+],
+"ChenStaggerDoTDamage": [
+"ChenStagger",
+null,
+"확정(XML, 이름 추정)"
+],
+"ChenWanderingKegDamage": [
+"ChenWanderingKeg",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroCho": {
+"ChoConsumingBlazeCreateHealer": [
+"ChoConsumingBlaze",
+null,
+"확정(XML+엔진)"
+],
+"ChoConsumingBlazeDamage": [
+"ChoConsumingBlaze",
+null,
+"확정(XML)"
+],
+"ChoEnragedRegenerationCreateHealer": [
+null,
+"ChoEnragedRegeneration",
+"특성만 확정"
+],
+"ChoFuelForTheFlameDamage": [
+null,
+"ChoFuelForTheFlameTalent",
+"특성만 확정"
+],
+"ChoFuelForTheFlameExplosionDamage": [
+null,
+"ChoFuelForTheFlameTalent",
+"특성만 확정"
+],
+"ChoGallTwilightHammerDamage": [
+"ChoHammerOfTwilight",
+null,
+"확정(XML)"
+],
+"ChoHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"ChoMoltenBlockImpactDamage": [
+"ChoTalentMoltenBlock",
+"ChoTalentMoltenBlock",
+"확정(XML)+특성"
+],
+"ChoSurgingFistImpactedDamage": [
+"ChoSurgingFistExecute",
+null,
+"확정(XML)"
+]
+},
+"HeroChromie": {
+"ChromieDragonsBreathDamage": [
+"ChromieDragonsBreath",
+null,
+"확정(XML)"
+],
+"ChromieHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"ChromieSandBlastDamage": [
+"ChromieSandBlast",
+null,
+"확정(XML+엔진)"
+],
+"ChromieSandBlastPastAndFutureMeDamage": [
+"ChromieSandBlast",
+null,
+"확정(XML+엔진)"
+],
+"ChromieSandEchoWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroCrusader": {
+"CrusaderBlessedHammerDamage": [
+"CrusaderCondemnBlessedHammerTalent",
+"CrusaderCondemnBlessedHammerTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"CrusaderBlessedShieldBounce1Damage": [
+"CrusaderBlessedShield",
+null,
+"확정(XML, 이름 추정)"
+],
+"CrusaderBlessedShieldBounce2Damage": [
+"CrusaderBlessedShield",
+null,
+"확정(XML+엔진)"
+],
+"CrusaderBlessedShieldDamage": [
+"CrusaderBlessedShield",
+null,
+"확정(XML, 이름 추정)"
+],
+"CrusaderCondemnDamage": [
+"CrusaderCondemn",
+null,
+"확정(XML, 이름 추정)"
+],
+"CrusaderFallingSwordHeavensFuryCreateHealer": [
+null,
+"CrusaderFallingSwordHeavensFuryTalent",
+"특성만 확정"
+],
+"CrusaderFallingSwordHeavensFuryDamage": [
+null,
+"CrusaderFallingSwordHeavensFuryTalent",
+"특성만 확정"
+],
+"CrusaderFallingSwordInitialStasisApplyBehavior": [
+"CrusaderFallingSword",
+null,
+"확정(XML, 이름 추정)"
+],
+"CrusaderHolyFuryDamage": [
+"CrusaderCondemn",
+"CrusaderHolyFury",
+"확정(XML)+특성"
+],
+"CrusaderPunishApplyBaseSlowSwitch": [
+"CrusaderPunish",
+null,
+"확정(XML, 이름 추정)"
+],
+"CrusaderPunishApplySubdueTalentCompletionCarry": [
+"CrusaderPunish",
+"CrusaderSubdueTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"CrusaderPunishDamage": [
+"CrusaderPunish",
+null,
+"확정(XML, 이름 추정)"
+],
+"CrusaderPunishSetSubdueTalentToken": [
+"CrusaderPunish",
+"CrusaderSubdueTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"CrusaderShieldGlareDamage": [
+"CrusaderShieldGlare",
+null,
+"확정(XML, 이름 추정)"
+],
+"CrusaderWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroDVaMech": {
+"DVaBoostersRushDownTalentDamage": [
+null,
+"DVaBoostersRushdown",
+"특성만 확정"
+],
+"DVaDefenseMatrixDivertingPowerTalentHealer": [
+"DVaMechDefenseMatrix",
+"DVaDefenseMatrixDivertingPower",
+"확정(XML, 이름 추정)+특성"
+],
+"DVaMechBunnyHopImpactDamage": [
+"DVaBunnyHopOn",
+null,
+"확정(XML)"
+],
+"DVaMechSelfDestructDetonationSearchDamage": [
+"DVaMechSelfDestruct",
+null,
+"확정(XML+엔진)"
+],
+"DVaMechSelfDestructDetonationSearchDamageNear": [
+"DVaMechSelfDestruct",
+null,
+"확정(XML+엔진)"
+],
+"DVaMechWeaponBonusDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"DVaMechWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"DVaMicroMissilesDamage": [
+"DVaMicroMissiles",
+"DVaMicroMissiles",
+"확정(XML)+특성"
+],
+"DVaPilotBigShotDamage": [
+"DVaPilotBigShot",
+null,
+"확정(XML)"
+]
+},
+"HeroDeathwing": {
+"DeathwingBellowingRoarDamage": [
+"DeathwingBellowingRoar",
+"DeathwingBellowingRoarTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"DeathwingCataclysmDamage": [
+"DeathwingCataclysm",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingCataclysmDoTDamage": [
+"DeathwingCataclysm",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingDragonflightCreateHealer": [
+"DeathwingDragonflight",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingEarthShatterDamage": [
+"DeathwingEarthShatter",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingElementiumPlatingCreateHealer": [
+null,
+"DeathwingElementiumPlatingTalent",
+"특성만 확정"
+],
+"DeathwingFirestormExplosionDamage": [
+null,
+"DeathwingFirestorm",
+"특성만 확정"
+],
+"DeathwingHeatWaveDamage": [
+"DeathwingIncinerate",
+"DeathwingHeatWave",
+"확정(XML, 이름 추정)+특성"
+],
+"DeathwingIncinerateDamage": [
+"DeathwingIncinerate",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingLavaBurstBurnDamage": [
+"DeathwingLavaBurst",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingLavaBurstExplosionDamage": [
+"DeathwingLavaBurst",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingOnslaughtBiteDamage": [
+"DeathwingOnslaught",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingOnslaughtDamage": [
+"DeathwingOnslaught",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingSkyfallCreateHealer": [
+"DeathwingSkyfallActive",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingSkyfallExplosionDamage": [
+"DeathwingSkyfallActive",
+null,
+"확정(XML, 이름 추정)"
+],
+"DeathwingWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroDeckard": {
+"DeckardHoradricCubeActiveDamage": [
+"DeckardHoradricCubeCharging",
+null,
+"확정(XML)"
+],
+"DeckardLesserHealingPotionCreateHealer": [
+"DeckardHoradricCubeCharging",
+null,
+"확정(XML+엔진)"
+],
+"DeckardLorenadoImpactDamage": [
+"DeckardLorenado",
+"DeckardLorenado",
+"확정(XML)+특성"
+],
+"DeckardScrollOfSealingDamage": [
+"DeckardScrollOfSealing",
+null,
+"확정(XML)"
+],
+"DeckardWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroDehaka": {
+"DehakaBurrowLurkerStrainTalentDamage": [
+null,
+"DehakaBurrowTalentLurkerStrain",
+"특성만 확정"
+],
+"DehakaDragDamage": [
+"DehakaDrag",
+null,
+"확정(XML)"
+],
+"DehakaEssenceCollectionCatalogCreateHealer": [
+"DehakaEssenceCollectionStore",
+null,
+"확정(XML)"
+],
+"DehakaHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"DehakaIsolationDamage": [
+"DehakaIsolation",
+null,
+"확정(XML)"
+]
+},
+"HeroDemonHunter": {
+"CaltropsDamage": [
+"DemonHunterVault",
+"DemonHunterVaultAcrobat",
+"확정(XML, 이름 추정)+특성"
+],
+"DemonHunterHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"DemonHunterHeroWeaponManticoreTalentProcDamage": [
+"@AA",
+"DemonHunterManticore",
+"확정(XML, 이름 추정)+특성"
+],
+"DemonHunterHungeringArrowHeroDamage1": [
+"DemonHunterHungeringArrow",
+null,
+"확정(XML+엔진)"
+],
+"DemonHunterHungeringArrowHeroDamage2": [
+"DemonHunterHungeringArrow",
+null,
+"확정(XML+엔진)"
+],
+"DemonHunterHungeringArrowHeroDamage3": [
+"DemonHunterHungeringArrow",
+null,
+"확정(XML+엔진)"
+],
+"DemonHunterHungeringArrowHeroDamage4": [
+"DemonHunterHungeringArrow",
+"DemonHunterHungeringArrowPuncturingArrowTalent",
+"확정(XML+엔진)+특성"
+],
+"DemonHunterHungeringArrowSiphoningArrowHungeringArrowCreateHealer": [
+"DemonHunterHungeringArrow",
+"DemonHunterHungeringArrowSiphoningArrowTalent",
+"확정(XML+엔진)+특성"
+],
+"HungeringArrowDamage1": [
+"DemonHunterHungeringArrow",
+null,
+"확정(XML+엔진)"
+],
+"HungeringArrowDamage2": [
+"DemonHunterHungeringArrow",
+null,
+"확정(XML+엔진)"
+],
+"HungeringArrowDamage3": [
+"DemonHunterHungeringArrow",
+null,
+"확정(XML+엔진)"
+],
+"HungeringArrowDamage4": [
+"DemonHunterHungeringArrow",
+"DemonHunterHungeringArrowPuncturingArrowTalent",
+"확정(XML+엔진)+특성"
+],
+"MultishotDamage": [
+"DemonHunterMultishot",
+null,
+"확정(XML, 이름 추정)"
+],
+"RainOfVengeanceDamage": [
+"DemonHunterRainOfVengeance",
+null,
+"확정(XML)"
+]
+},
+"HeroDiablo": {
+"DiabloBlackSoulstoneFeastOnFearCreateHealer": [
+"DiabloOverpower",
+"DiabloBlackSoulstoneFeastOnFearTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"DiabloHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"DiabloLifeLeechCreateHealer": [
+"@AA",
+"DiabloLifeLeechTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"DiabloLifeLeechImprovedCreateHealer": [
+"@AA",
+"DiabloLifeLeechTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"DiabloLightningBreathApplyCancelCooldown": [
+"DiabloLightningBreath",
+null,
+"확정(XML, 이름 추정)"
+],
+"DiabloLightningBreathDamage": [
+"DiabloLightningBreath",
+null,
+"확정(XML, 이름 추정)"
+],
+"DiabloLordOfTerrorDamage": [
+"DiabloLordOfTerror",
+"DiabloLordOfTerror",
+"확정(XML, 이름 추정)+특성"
+],
+"DiabloMalevolenceDamage": [
+"@AA",
+"DiabloMalevolence",
+"확정(XML, 이름 추정)+특성"
+],
+"DiabloOverpowerDamage": [
+"DiabloOverpower",
+null,
+"확정(XML, 이름 추정)"
+],
+"DiabloOverpowerPathableSwitch": [
+"DiabloOverpower",
+null,
+"확정(XML, 이름 추정)"
+],
+"DiabloShadowChargeApplyStunLimiter": [
+"DiabloShadowCharge",
+null,
+"확정(XML, 이름 추정)"
+],
+"DiabloShadowChargeCasterLaunchMissile": [
+"DiabloShadowCharge",
+null,
+"확정(XML, 이름 추정)"
+],
+"DiabloShadowChargeSacrificialSoulSet": [
+"DiabloShadowCharge",
+null,
+"확정(XML, 이름 추정)"
+],
+"DiabloShadowChargeTargetKnockbackForce": [
+"DiabloShadowCharge",
+null,
+"확정(XML, 이름 추정)"
+],
+"DiabloShadowChargeTerrainImpactDamage": [
+"DiabloShadowCharge",
+null,
+"확정(XML, 이름 추정)"
+],
+"DiabloShadowChargeUnitImpactDamage": [
+"DiabloShadowCharge",
+null,
+"확정(XML, 이름 추정)"
+],
+"FireStompDamage": [
+"DiabloFireStomp",
+null,
+"확정(XML, 이름 추정)"
+],
+"FireStompMissileMasterySuicide": [
+"DiabloFireStomp",
+null,
+"확정(XML, 이름 추정)"
+],
+"FireStompReturnDamage": [
+"DiabloFireStomp",
+null,
+"확정(XML, 이름 추정)"
+],
+"FireStompReturnSoulsToTheFlameDamage": [
+"DiabloFireStomp",
+"DiabloFireStompSoulsToTheFlame",
+"확정(XML+엔진)+특성"
+],
+"FireStompSoulsToTheFlameDamage": [
+"DiabloFireStomp",
+"DiabloFireStompSoulsToTheFlame",
+"확정(XML, 이름 추정)+특성"
+],
+"OverpowerImpactSet": [
+"DiabloOverpower",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroDryad": {
+"DryadHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"DryadHeroWeaponDamageSplinteredSpearMastery": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"DryadNaturesToxinDamage": [
+"DryadNaturesToxin",
+null,
+"확정(XML, 이름 추정)"
+],
+"DryadNoxiousBlossomDamage": [
+"DryadNoxiousBlossom",
+null,
+"확정(XML, 이름 추정)"
+],
+"DryadThornwoodVineDamage": [
+"DryadThornwoodVine",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroFaerieDragon": {
+"ArcaneFlareInnerDamage": [
+"BrightwingArcaneFlare",
+null,
+"확정(XML+엔진)"
+],
+"ArcaneFlareOuterDamage": [
+"BrightwingArcaneFlare",
+null,
+"확정(XML)"
+],
+"BrightwingCalmingMistCriticalMistCreateHealer": [
+"BrightwingSoothingMistCalmingMist",
+"BrightwingCalmingMistCriticalMist",
+"확정(XML, 이름 추정)+특성"
+],
+"BrightwingPhaseShiftCreateHealer": [
+"BrightwingPhaseShift",
+null,
+"확정(XML, 이름 추정)"
+],
+"EmeraldWindDamage": [
+"BrightwingEmeraldWind",
+null,
+"확정(XML)"
+],
+"FaerieDragonWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroFalstad": {
+"FalstadHammerangBOOMerangDamage": [
+"FalstadHammerangBOOMerangActive",
+null,
+"확정(XML, 이름 추정)"
+],
+"FalstadTailwindSustainedWindsDamage": [
+"@AA",
+"FalstadTailwindSustainedWinds",
+"확정(XML, 이름 추정)+특성"
+],
+"FalstadWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"HammerangDamage": [
+"FalstadHammerang",
+null,
+"확정(XML)"
+],
+"HammerangReturnDamage": [
+"FalstadHammerang",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroFenix": {
+"FenixHeroPhaseBombSplashDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"FenixHeroPhaseBombWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"FenixHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"FenixOffensiveCadenceDamage": [
+"@AA",
+"FenixOffensiveCadence",
+"확정(XML)+특성"
+],
+"FenixPlasmaCutterDamage": [
+"FenixPlasmaCutter",
+null,
+"확정(XML)"
+],
+"FenixPurificationSalvoDamage": [
+"FenixPurificationSalvo",
+null,
+"확정(XML)"
+]
+},
+"HeroFirebat": {
+"FirebatCombustionDamage": [
+"FirebatCombustion",
+null,
+"확정(XML)"
+],
+"FirebatFlameStreamCrossfireDamage": [
+"FirebatFlameStream",
+null,
+"확정(XML+엔진)"
+],
+"FirebatFlameStreamDamage": [
+"FirebatFlameStream",
+null,
+"확정(XML)"
+],
+"FirebatIgniteDamage": [
+"FirebatIgnite",
+null,
+"확정(XML)"
+],
+"FirebatJetPropulsionCollisionCourseDamage": [
+"FirebatJetPropulsion",
+"FirebatJetPropulsionCollisionCourse",
+"확정(XML+엔진)+특성"
+],
+"FirebatJetPropulsionDamage": [
+"FirebatJetPropulsion",
+null,
+"확정(XML)"
+],
+"FirebatWeaponBurnNoticeDotDamage": [
+"@AA",
+"FirebatWeaponBurnNotice",
+"확정(XML)+특성"
+],
+"FirebatWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroGall": {
+"GallDreadOrbImpactDamage01": [
+"GallDreadOrb",
+null,
+"확정(XML+엔진)"
+],
+"GallDreadOrbImpactDamage02": [
+"GallDreadOrb",
+null,
+"확정(XML+엔진)"
+],
+"GallDreadOrbImpactDamage03": [
+"GallDreadOrb",
+null,
+"확정(XML+엔진)"
+],
+"GallRunicBlastImpactDamage": [
+"GallRunicBlast",
+null,
+"확정(XML)"
+],
+"GallShadowflameDamage": [
+"GallShadowflame",
+null,
+"확정(XML)"
+],
+"GallTwistingNetherDamage": [
+"GallTwistingNether",
+null,
+"확정(XML)"
+]
+},
+"HeroGarrosh": {
+"GarroshBloodThirstDamage": [
+"GarroshBloodthirst",
+null,
+"확정(XML)"
+],
+"GarroshBloodthirstCreateHealer": [
+"GarroshBloodthirst",
+null,
+"확정(XML+엔진)"
+],
+"GarroshBloodthirstHeroCreateHealer": [
+"GarroshBloodthirst",
+null,
+"확정(XML+엔진)"
+],
+"GarroshBloodthirstHoTCreateHealer": [
+"GarroshBloodthirst",
+"GarroshBloodthirstBloodcraze",
+"확정(XML+엔진)+특성"
+],
+"GarroshDecimateDamage": [
+"GarroshDecimate",
+null,
+"확정(XML)"
+],
+"GarroshGroundbreakerDamage": [
+"GarroshGroundbreaker",
+null,
+"확정(XML)"
+],
+"GarroshGroundbreakerWarbreakerDamage": [
+"GarroshGroundbreaker",
+"GarroshGroundbreakerWarbreaker",
+"확정(XML+엔진)+특성"
+],
+"GarroshWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"GarroshWreckingBallCastStartDamageDummy": [
+"GarroshWreckingBall",
+null,
+"확정(XML)"
+],
+"GarroshWreckingBallDamage": [
+"GarroshWreckingBall",
+null,
+"확정(XML+엔진)"
+],
+"GarroshWreckingBallUnrivaledStrengthDamage": [
+"GarroshWreckingBall",
+"GarroshWreckingBallUnrivaledStrength",
+"확정(XML+엔진)+특성"
+]
+},
+"HeroGenji": {
+"GenjiDeflectDragonClawDamage": [
+"GenjiDeflectDragonClawAbility",
+"GenjiDeflectDragonClawTalent",
+"확정(XML)+특성"
+],
+"GenjiDragonbladeAttackDamage": [
+"GenjiDragonbladeAttack",
+null,
+"확정(XML)"
+],
+"GenjiShurikenDamage": [
+"GenjiShuriken",
+null,
+"확정(XML)"
+],
+"GenjiShurikenShinganBonusDamage": [
+"GenjiShuriken",
+"GenjiShurikenShingan",
+"확정(XML+엔진)+특성"
+],
+"GenjiSwiftStrikeDamage": [
+"GenjiSwiftStrike",
+null,
+"확정(XML)"
+],
+"GenjiSwiftStrikeFinalCutDamage": [
+"GenjiSwiftStrike",
+"GenjiSwiftStrikeFinalCut",
+"확정(XML+엔진)+특성"
+],
+"GenjiSwiftStrikeStrikeAtTheHeartDamage": [
+"GenjiSwiftStrike",
+"GenjiSwiftStrikeStrikeAtTheHeart",
+"확정(XML+엔진)+특성"
+],
+"GenjiWeaponTargetedThrowDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"GenjiXStrikeFinalDamage": [
+"GenjiXStrike",
+null,
+"확정(XML+엔진)"
+],
+"GenjiXStrikeLegDamage": [
+"GenjiXStrike",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroGreymane": {
+"GreymaneAlphaKillerDamage": [
+"@AA",
+"GreymaneAlphaKillerTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"GreymaneDarkflightDamage": [
+"GreymaneDarkflight",
+null,
+"확정(XML, 이름 추정)"
+],
+"GreymaneGilneanCocktailDamage": [
+"GreymaneGilneanCocktail",
+null,
+"확정(XML)"
+],
+"GreymaneGilneanCocktailSpreadDamage": [
+"GreymaneGilneanCocktail",
+null,
+"확정(XML+엔진)"
+],
+"GreymaneGoForTheThroatDamage": [
+"GreymaneGoForTheThroat",
+null,
+"확정(XML)"
+],
+"GreymaneHuntersBlunderbussDamage": [
+null,
+"GreymaneHuntersBlunderbussTalent",
+"특성만 확정"
+],
+"GreymaneRazorSwipeDamage": [
+"GreymaneRazorSwipe",
+null,
+"확정(XML)"
+],
+"HeroGreymaneWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"HeroGreymaneWorgenWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroGuldan": {
+"GuldanCorruptionDoTDamage": [
+"GuldanCorruption",
+null,
+"확정(XML)"
+],
+"GuldanCorruptionRuinousAfflictionDamage": [
+"GuldanCorruption",
+"GuldanCorruptionRuinousAffliction",
+"확정(XML+엔진)+특성"
+],
+"GuldanCorruptionRuinousAfflictionThreeHitDamage": [
+"GuldanCorruption",
+"GuldanCorruptionRuinousAffliction",
+"확정(XML+엔진)+특성"
+],
+"GuldanDrainLifeCreateHealer": [
+"GuldanDrainLife",
+null,
+"확정(XML+엔진)"
+],
+"GuldanDrainLifeDamage": [
+"GuldanDrainLife",
+null,
+"확정(XML)"
+],
+"GuldanHorrifyDamage": [
+"GuldanHorrify",
+"GuldanHorrify",
+"확정(XML)+특성"
+],
+"GuldanWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroHanzo": {
+"HanzoDragonsArrowLevel1Damage": [
+"HanzoDragonsArrow",
+"HanzoDragonsArrow",
+"확정(XML)+특성"
+],
+"HanzoDragonsArrowLevel2Damage": [
+"HanzoDragonsArrow",
+"HanzoDragonsArrow",
+"확정(XML)+특성"
+],
+"HanzoDragonsArrowLevel3Damage": [
+"HanzoDragonsArrow",
+"HanzoDragonsArrow",
+"확정(XML+엔진)+특성"
+],
+"HanzoDragonstrikeDragonInnerDamage": [
+"HanzoDragonstrike",
+"HanzoDragonstrike",
+"확정(XML+엔진)+특성"
+],
+"HanzoDragonstrikeDragonOuterDamage": [
+"HanzoDragonstrike",
+"HanzoDragonstrike",
+"확정(XML+엔진)+특성"
+],
+"HanzoExplosiveArrowsDamage": [
+null,
+"HanzoExplosiveArrows",
+"특성만 확정"
+],
+"HanzoGiantSlayerBonusDamage": [
+"@AA",
+"HanzoGiantSlayer",
+"확정(XML, 이름 추정)+특성"
+],
+"HanzoGiantSlayerBonusDamageScatterArrow": [
+null,
+"HanzoGiantSlayer",
+"특성만 확정"
+],
+"HanzoHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"HanzoSonicArrowDamage": [
+"HanzoSonicArrow",
+null,
+"확정(XML)"
+]
+},
+"HeroHogger": {
+"HoggerEzThroDynamiteDamage": [
+"HoggerEzThroDynamite",
+null,
+"확정(XML, 이름 추정)"
+],
+"HoggerEzThroDynamiteDirectHitDamage": [
+"HoggerEzThroDynamite",
+null,
+"확정(XML, 이름 추정)"
+],
+"HoggerEzThroDynamiteJourneymanCookingTalentHealer": [
+"HoggerEzThroDynamite",
+"HoggerJourneymanCooking",
+"확정(XML, 이름 추정)+특성"
+],
+"HoggerHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"HoggerHoardapultHoggerGroundImpactDamage": [
+"HoggerHoardapult",
+"HoggerHoardapult",
+"확정(XML, 이름 추정)+특성"
+],
+"HoggerHoggWildDamage": [
+"HoggerHoggWild",
+null,
+"확정(XML, 이름 추정)"
+],
+"HoggerLootHoardGarbageFireTalentDamage": [
+"HoggerLootHoard",
+"HoggerGarbageFire",
+"확정(XML, 이름 추정)+특성"
+],
+"HoggerNoControlDamage": [
+"HoggerNoControl",
+"HoggerNoControl",
+"확정(XML, 이름 추정)+특성"
+],
+"HoggerOnTheProwlCreateHealer": [
+"HoggerOnTheProwl",
+"HoggerOnTheProwl",
+"확정(XML, 이름 추정)+특성"
+],
+"HoggerShockwaveInitialDamage": [
+"HoggerShockwave",
+"HoggerShockwave",
+"확정(XML, 이름 추정)+특성"
+],
+"HoggerShockwaveSecondaryDamage": [
+"HoggerShockwave",
+"HoggerShockwave",
+"확정(XML, 이름 추정)+특성"
+],
+"HoggerStaggeringBlowDamage": [
+"HoggerStaggeringBlow",
+null,
+"확정(XML, 이름 추정)"
+],
+"HoggerStaggeringBlowHeadbangerTalentDamage": [
+"HoggerStaggeringBlow",
+"HoggerHeadbanger",
+"확정(XML, 이름 추정)+특성"
+],
+"HoggerStaggeringBlowProcDamage": [
+"HoggerStaggeringBlow",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroIllidan": {
+"IllidanDiveDamage": [
+"IllidanDive",
+null,
+"확정(XML)"
+],
+"IllidanDiveMarkedForDeathTalentDamage": [
+"IllidanDive",
+null,
+"확정(XML+엔진)"
+],
+"IllidanFieryBrandDamage": [
+"@AA",
+"IllidanFieryBrand",
+"확정(XML)+특성"
+],
+"IllidanSweepingStrikeDamage": [
+"IllidanSweepingStrike",
+null,
+"확정(XML)"
+],
+"IllidanSweepingStrikesImmolationDamage": [
+"IllidanSweepingStrike",
+"IllidanSweepingStrikeImmolationTalent",
+"확정(XML+엔진)+특성"
+],
+"IllidanWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"NewMetamorphosisDamage": [
+"IllidanMetamorphosis",
+null,
+"확정(XML)"
+]
+},
+"HeroImperius": {
+"ImperiusAngelicArmamentsMissileDamage": [
+"ImperiusAngelicArmamentsLaunchMissiles",
+"ImperiusAngelicArmaments",
+"확정(XML)+특성"
+],
+"ImperiusCelestialChargeFlashOfAngerDamage": [
+"@AA",
+"ImperiusCelestialChargeFlashOfAnger",
+"확정(XML)+특성"
+],
+"ImperiusCelestialChargePostImpactDamage": [
+"ImperiusCelestialCharge",
+null,
+"확정(XML+엔진)"
+],
+"ImperiusCelestialChargePreImpactDamage": [
+"ImperiusCelestialCharge",
+null,
+"확정(XML+엔진)"
+],
+"ImperiusMoltenArmorDamage": [
+"ImperiusMoltenArmor",
+null,
+"확정(XML)"
+],
+"ImperiusSolarionsFireBlazeOfGloryExplosionDamage": [
+"ImperiusSolarionsFire",
+"ImperiusSolarionsFireBlazeOfGlory",
+"확정(XML+엔진)+특성"
+],
+"ImperiusSolarionsFireDamageCenter": [
+"ImperiusSolarionsFire",
+null,
+"확정(XML+엔진)"
+],
+"ImperiusSolarionsFireDamageOuter": [
+"ImperiusSolarionsFire",
+null,
+"확정(XML+엔진)"
+],
+"ImperiusValorousBrandBurnTheImpureDamage": [
+"@AA",
+"ImperiusValorousBrandBurnTheImpure",
+"확정(XML, 이름 추정)+특성"
+],
+"ImperiusValorousBrandCreateHealer": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"ImperiusWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"ImperiusWrathOfTheAngirisDamage": [
+"ImperiusWrathOfTheAngiris",
+"ImperiusWrathOfTheAngiris",
+"확정(XML, 이름 추정)+특성"
+],
+"ImperiusWrathOfTheAngirisUnrelentingDescentCreateHealer": [
+"ImperiusWrathOfTheAngiris",
+"ImperiusWrathOfTheAngirisUnrelentingDescent",
+"확정(XML, 이름 추정)+특성"
+]
+},
+"HeroJaina": {
+"JainaBlizzardDamage": [
+"JainaBlizzard",
+null,
+"확정(XML)"
+],
+"JainaBlizzardDamageChilled": [
+"JainaBlizzard",
+null,
+"확정(XML)"
+],
+"JainaConeOfColdDamage": [
+"JainaConeOfCold",
+null,
+"확정(XML)"
+],
+"JainaConeOfColdDamageChilled": [
+"JainaConeOfCold",
+null,
+"확정(XML)"
+],
+"JainaFrostboltDamage": [
+"JainaFrostbolt",
+null,
+"확정(XML+엔진)"
+],
+"JainaFrostboltDamageChilled": [
+"JainaFrostbolt",
+null,
+"확정(XML+엔진)"
+],
+"JainaRingOfFrostImpactDamage": [
+"JainaRingOfFrost",
+null,
+"확정(XML+엔진)"
+],
+"JainaRingOfFrostImpactDamageChilled": [
+"JainaRingOfFrost",
+null,
+"확정(XML+엔진)"
+],
+"JainaWaterElementalBlizzardDamage": [
+"JainaBlizzard",
+"JainaSummonWaterElementalWintermuteTalent",
+"확정(XML+엔진)+특성"
+],
+"JainaWaterElementalBlizzardDamageChilled": [
+"JainaBlizzard",
+"JainaSummonWaterElementalWintermuteTalent",
+"확정(XML+엔진)+특성"
+],
+"JainaWaterElementalConeOfColdDamage": [
+"JainaConeOfCold",
+"JainaSummonWaterElementalWintermuteTalent",
+"확정(XML+엔진)+특성"
+],
+"JainaWaterElementalConeOfColdDamageChilled": [
+"JainaConeOfCold",
+"JainaSummonWaterElementalWintermuteTalent",
+"확정(XML+엔진)+특성"
+],
+"JainaWaterElementalFrostboltDamage": [
+"JainaFrostbolt",
+"JainaSummonWaterElementalWintermuteTalent",
+"확정(XML+엔진)+특성"
+],
+"JainaWaterElementalFrostboltDamageChilled": [
+"JainaFrostbolt",
+"JainaSummonWaterElementalWintermuteTalent",
+"확정(XML+엔진)+특성"
+],
+"JainaWaterElementalWeaponFrostbiteDamage": [
+"JainaSummonWaterElemental",
+null,
+"확정(XML+엔진)"
+],
+"JainaWaterElementalWeaponFrostbiteSplashDamage": [
+"JainaSummonWaterElemental",
+null,
+"확정(XML+엔진)"
+],
+"JainaWaterElementalWeaponSplashDamage": [
+"JainaSummonWaterElemental",
+null,
+"확정(XML+엔진)"
+],
+"JainaWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroJunkrat": {
+"JunkratFragLauncherExplosionDamage": [
+"JunkratFragLauncher",
+null,
+"확정(XML)"
+],
+"JunkratHeroWeaponRangedExplosionDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"JunkratHeroWeaponRangedTargetDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"JunkratRocketRideExplosionDamage": [
+"JunkratRocketRide",
+"JunkratRocketRide",
+"확정(XML)+특성"
+]
+},
+"HeroKaelthas": {
+"KaelthasFlamestrikeBurnedFleshTalentDamage": [
+"KaelthasFlamestrike",
+"KaelthasBurnedFleshTalent",
+"확정(XML+엔진)+특성"
+],
+"KaelthasFlamestrikeDamage": [
+"KaelthasFlamestrike",
+null,
+"확정(XML)"
+],
+"KaelthasPyroblastDamage": [
+"KaelthasPyroblast",
+null,
+"확정(XML)"
+],
+"KaelthasPyroblastSplashDamage": [
+"KaelthasPyroblast",
+null,
+"확정(XML)"
+],
+"KaelthasWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroKelThuzad": {
+"KelThuzadArchlichArmorDamage": [
+"KelThuzadArchlichArmor",
+"KelThuzadArchlichArmor",
+"확정(XML)+특성"
+],
+"KelThuzadChainsDamage": [
+"KelThuzadChains",
+null,
+"확정(XML)"
+],
+"KelThuzadChainsLinkDamage": [
+"KelThuzadChainsLink",
+null,
+"확정(XML)"
+],
+"KelThuzadDeathAndDecayDamage": [
+"KelThuzadDeathAndDecay",
+null,
+"확정(XML)"
+],
+"KelThuzadDeathAndDecayRotDamage": [
+"KelThuzadDeathAndDecay",
+null,
+"확정(XML)"
+],
+"KelThuzadDeathAndDecayShadeDamage": [
+"KelThuzadDeathAndDecay",
+null,
+"확정(XML)"
+],
+"KelThuzadDeathAndDecayShadeRotDamage": [
+"KelThuzadDeathAndDecay",
+null,
+"확정(XML)"
+],
+"KelThuzadFrostNovaDamage": [
+"KelThuzadFrostNova",
+null,
+"확정(XML+엔진)"
+],
+"KelThuzadFrostNovaRootDamage": [
+"KelThuzadFrostNova",
+null,
+"확정(XML+엔진)"
+],
+"KelThuzadFrozenTombDamage": [
+"KelThuzadFrozenTomb",
+"KelThuzadFrozenTomb",
+"확정(XML+엔진)+특성"
+],
+"KelThuzadFrozenTombExplosionDamage": [
+"KelThuzadFrozenTomb",
+"KelThuzadFrozenTomb",
+"확정(XML+엔진)+특성"
+],
+"KelThuzadGlacialSpikeDamage": [
+"KelThuzadGlacialSpike",
+null,
+"확정(XML)"
+],
+"KelThuzadHungeringColdDamage": [
+null,
+"KelThuzadHungeringCold",
+"특성만 확정"
+],
+"KelThuzadShiftingMaliceDamage": [
+null,
+"KelThuzadShiftingMalice",
+"특성만 확정"
+],
+"KelThuzadWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroKerrigan": {
+"KerriganChrysalisCreateHealer": [
+"KerriganChrysalis",
+"KerriganChrysalis",
+"확정(XML, 이름 추정)+특성"
+],
+"KerriganImpalingBladesDamage": [
+"KerriganImpalingBlades",
+null,
+"확정(XML)"
+],
+"KerriganPrimalGraspExplosionDamage": [
+"KerriganPrimalGrasp",
+null,
+"확정(XML)"
+],
+"KerriganPrimalGraspPullDamage": [
+"KerriganPrimalGrasp",
+null,
+"확정(XML+엔진)"
+],
+"KerriganPsionicShiftDamage": [
+"KerriganPsionicShift",
+"KerriganPsionicShift",
+"확정(XML)+특성"
+],
+"KerriganRavageDamage": [
+"KerriganRavage",
+null,
+"확정(XML, 이름 추정)"
+],
+"KerriganUltraliskChargeDamage": [
+"KerriganSummonUltralisk",
+null,
+"확정(XML)"
+],
+"KerriganUltraliskWeaponDamage": [
+"KerriganSummonUltralisk",
+null,
+"확정(XML+엔진)"
+],
+"KerriganUltraliskWeaponSplashDamage": [
+"KerriganSummonUltralisk",
+null,
+"확정(XML+엔진)"
+],
+"KerriganWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroL90ETC": {
+"FaceMeltDamage": [
+"L90ETCFaceMelt",
+null,
+"확정(XML)"
+],
+"L90ETCFaceMeltPinballWizardDamage": [
+"L90ETCFaceMelt",
+null,
+"확정(XML+엔진)"
+],
+"L90ETCRidetheLightningDamage": [
+"L90ETCRidetheLightning",
+"L90ETCRidetheLightning",
+"확정(XML)+특성"
+],
+"L90ETCWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"PowerSlideDamage": [
+"L90ETCPowerslide",
+null,
+"확정(XML)"
+]
+},
+"HeroLeoric": {
+"LeoricBurningDespairDamage": [
+"LeoricDrainHope",
+"LeoricBurningDespair",
+"확정(XML)+특성"
+],
+"LeoricSkeletalSwingConsumeVitality": [
+"LeoricSkeletalSwing",
+"LeoricConsumeVitalityTalent",
+"확정(XML+엔진)+특성"
+],
+"LeoricSkeletalSwingDamage": [
+"LeoricSkeletalSwing",
+null,
+"확정(XML)"
+],
+"LeoricWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"LeoricWeaponDamageWrathOfTheBoneKing": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroLiLi": {
+"LiLiHealingBrewCreateHealer": [
+"LiLiHealingBrew",
+null,
+"확정(XML, 이름 추정)"
+],
+"LiLiHealingBrewTheGoodStuffTalentCreateHealer": [
+"LiLiHealingBrew",
+"LiLiHealingBrewTheGoodStuffTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"LiLiHealingBrewTheGoodStuffTalentProcCreateHealer": [
+"LiLiHealingBrew",
+"LiLiHealingBrewTheGoodStuffTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"LiLiHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"LiLiLetsGoCreateHealer": [
+"LiLiLetsGo",
+"LiLiLetsGo",
+"확정(XML, 이름 추정)+특성"
+],
+"LiLiMistweaverCreateHealer": [
+"LiLiMistweaver",
+"LiLiMistweaver",
+"확정(XML, 이름 추정)+특성"
+],
+"LiLiMistweaverCreateSelfHealer": [
+"LiLiMistweaver",
+"LiLiMistweaver",
+"확정(XML, 이름 추정)+특성"
+]
+},
+"HeroLostVikingsController": {
+"LostVikingsOlafStoutnessCreateHealer": [
+"LostVikingsOlafHealthRegen",
+null,
+"확정(XML, 이름 추정)"
+],
+"LostVikingsPlayAgainCreateHealer": [
+"LostVikingsPlayAgain",
+null,
+"확정(XML, 이름 추정)"
+],
+"LostVikingsSpinToWinDamage": [
+null,
+"LostVikingsSpinToWin",
+"특성만 확정"
+]
+},
+"HeroLucio": {
+"LucioAmpItUpCrossfadeHealingBoostHeal": [
+"LucioCrossfadeUnitTrackerController",
+null,
+"확정(XML, 이름 추정)"
+],
+"LucioCrossfadeHealingBoostHeal": [
+"LucioCrossfadeUnitTrackerController",
+null,
+"확정(XML)"
+],
+"LucioHighFiveCreateHealer": [
+"LucioHighFive",
+"LucioHighFive",
+"확정(XML, 이름 추정)+특성"
+],
+"LucioHighFiveMixingFireDamage": [
+"LucioHighFive",
+"LucioHighFiveMixingFire",
+"확정(XML+엔진)+특성"
+],
+"LucioHighFiveSelfHealCreateHealer": [
+"LucioHighFive",
+"LucioHighFive",
+"확정(XML, 이름 추정)+특성"
+],
+"LucioPushOffDamage": [
+"LucioPushOff",
+null,
+"확정(XML, 이름 추정)"
+],
+"LucioReverseAmpDamage": [
+"LucioCrossfadeActivateHealingBoost",
+"LucioReverseAmp",
+"확정(XML)+특성"
+],
+"LucioSoundwaveDamage": [
+"LucioSoundwave",
+null,
+"확정(XML)"
+],
+"LucioWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroMaiev": {
+"MaievFanOfKnivesDamage": [
+"MaievFanOfKnives",
+null,
+"확정(XML)"
+],
+"MaievSpiritOfVengeanceDamage": [
+"MaievSpiritOfVengeance",
+null,
+"확정(XML)"
+],
+"MaievSpiritOfVengeanceSuddenVengeanceDamage": [
+"MaievSpiritOfVengeance",
+"MaievSpiritOfVengeanceSuddenVengeance",
+"확정(XML+엔진)+특성"
+],
+"MaievSpiritOfVengeanceVengefulKnivesDamage": [
+"MaievFanOfKnives",
+"MaievSpiritOfVengeanceVengefulKnives",
+"확정(XML+엔진)+특성"
+],
+"MaievWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"MaievWeaponUmbralBindDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroMalGanis": {
+"MalGanisDarkConversionActionDummyDamage": [
+"MalGanisDarkConversion",
+"MalGanisDarkConversion",
+"확정(XML)+특성"
+],
+"MalGanisDarkConversionSwapDamage": [
+null,
+"MalGanisDarkConversion",
+"특성만 확정"
+],
+"MalGanisDarkConversionSwapHeal": [
+null,
+"MalGanisDarkConversion",
+"특성만 확정"
+],
+"MalGanisFelClawsThirdDamage": [
+"MalGanisFelClawsThird",
+null,
+"확정(XML)"
+],
+"MalGanisFelClawsThirdWillOfTichondriusDamage": [
+"MalGanisFelClawsThird",
+"MalGanisFelClawsWillOfTichondrius",
+"확정(XML+엔진)+특성"
+],
+"MalGanisNecroticEmbraceDamage": [
+"MalGanisNecroticEmbrace",
+null,
+"확정(XML)"
+],
+"MalGanisNecroticEmbraceEchoOfDoomDamage": [
+"MalGanisNecroticEmbrace",
+"MalGanisNecroticEmbraceEchoOfDoom",
+"확정(XML+엔진)+특성"
+],
+"MalGanisNecroticEmbracePlagueBatsDamage": [
+"MalGanisNecroticEmbrace",
+null,
+"확정(XML+엔진)"
+],
+"MalGanisNightRushSpreadingPlagueDamage": [
+"MalGanisNightRush",
+"MalGanisNightRushSpreadingPlague",
+"확정(XML)+특성"
+],
+"MalGanisWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroMalfurion": {
+"EntanglingRootsDamage": [
+"MalfurionEntanglingRoots",
+null,
+"확정(XML, 이름 추정)"
+],
+"MalfurionRegrowthMoonfireImpactCreateHealer": [
+"MalfurionMoonfire",
+null,
+"확정(XML+엔진)"
+],
+"MoonfireDamage": [
+"MalfurionMoonfire",
+null,
+"확정(XML)"
+],
+"RangedAttackMalfurionDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"RegrowthHeal": [
+"MalfurionRegrowth",
+null,
+"확정(XML, 이름 추정)"
+],
+"TranquilityHeal": [
+"MalfurionTranquility",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroMalthael": {
+"MalthaelDeathShroudThrowingShadeDamage": [
+"MalthaelDeathShroud",
+"MalthaelThrowingShade",
+"확정(XML, 이름 추정)+특성"
+],
+"MalthaelSoulRipCreateHealer": [
+"MalthaelSoulRip",
+null,
+"확정(XML+엔진)"
+],
+"MalthaelSoulRipDamage": [
+"MalthaelSoulRip",
+null,
+"확정(XML)"
+],
+"MalthaelSoulRipHeroPercentageCreateHealer": [
+"MalthaelSoulRip",
+null,
+"확정(XML+엔진)"
+],
+"MalthaelWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"MalthaelWraithStrikeDamage": [
+"MalthaelWraithStrike",
+null,
+"확정(XML)"
+],
+"MalthaelWraithStrikeMortalityDamage": [
+"MalthaelWraithStrike",
+"MalthaelMortality",
+"확정(XML+엔진)+특성"
+]
+},
+"HeroMedic": {
+"MedicCaduceusReactorCreateHealer": [
+"MedicCaduceusReactor",
+null,
+"확정(XML, 이름 추정)"
+],
+"MedicCellularReactorCreateHealer": [
+"MedicCellularReactorTalentAbilityFace",
+"MedicCellularReactorTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"MedicDisplacementGrenadeEMPGrenadeTalentDamage": [
+null,
+"MedicEMPGrenadeTalent",
+"특성만 확정"
+],
+"MedicDisplacementGrenadeEMPGrenadeTalentShieldDamage": [
+null,
+"MedicEMPGrenadeTalent",
+"특성만 확정"
+],
+"MedicHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"MedicSafeguardHospiceCareTalentProcHeal": [
+"MedicSafeguard",
+"MedicHospiceCare",
+"확정(XML, 이름 추정)+특성"
+]
+},
+"HeroMedivh": {
+"MedivhForceOfWillArcaneExplosionDamage": [
+null,
+"MedivhForceOfWillArcaneExplosion",
+"특성만 확정"
+],
+"MedivhPortalRavenFamiliarImpactDamage": [
+null,
+"MedivhPortalRavenFamiliar",
+"특성만 확정"
+],
+"MedivhWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroMeiOW": {
+"MeiOWAvalancheDamage": [
+null,
+"MeiOWAvalanche",
+"특성만 확정"
+],
+"MeiOWBlizzardDamage": [
+"MeiOWBlizzard",
+null,
+"확정(XML, 이름 추정)"
+],
+"MeiOWBlizzardFinalExplosionDamage": [
+"MeiOWBlizzard",
+null,
+"확정(XML, 이름 추정)"
+],
+"MeiOWHeatTransferProcHeal": [
+null,
+"MeiOWHeatTransfer",
+"특성만 확정"
+],
+"MeiOWHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"MeiOWIcingDamage": [
+"MeiOWIcing",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroMephisto": {
+"MephistoConsumeSoulsConsumedByHatredDamage": [
+"MephistoConsumeSouls",
+"MephistoConsumeSoulsConsumedByHatred",
+"확정(XML+엔진)+특성"
+],
+"MephistoConsumeSoulsDamage": [
+"MephistoConsumeSouls",
+"MephistoConsumeSouls",
+"확정(XML)+특성"
+],
+"MephistoDuranceOfHateDoTDamage": [
+"MephistoDuranceOfHate",
+"MephistoDuranceOfHate",
+"확정(XML)+특성"
+],
+"MephistoLightningNovaDamage": [
+"MephistoLightningNova",
+null,
+"확정(XML)"
+],
+"MephistoLightningNovaFuriousSparkDamage": [
+"MephistoLightningNova",
+"MephistoLightningNovaFuriousSpark",
+"확정(XML+엔진)+특성"
+],
+"MephistoLightningNovaStaticFieldDamage": [
+"MephistoLightningNova",
+"MephistoLightningNovaStaticField",
+"확정(XML+엔진)+특성"
+],
+"MephistoLordOfHatredHysteriaHealthRestoration": [
+null,
+"MephistoLordofHatredHysteria",
+"특성만 확정"
+],
+"MephistoShadeOfMephistoDamage": [
+"MephistoShadeOfMephisto",
+null,
+"확정(XML)"
+],
+"MephistoSkullMissileDamage": [
+"MephistoSkullMissile",
+null,
+"확정(XML)"
+],
+"MephistoWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"MephistoWeaponShardOfHateDamage": [
+"@AA",
+"MephistoShardOfHate",
+"확정(XML)+특성"
+]
+},
+"HeroMonk": {
+"MonkDivinePalmCreateHealer": [
+"MonkDivinePalm",
+null,
+"확정(XML, 이름 추정)"
+],
+"MonkSevenSidedStrikeDamage": [
+"MonkSevenSidedStrike",
+null,
+"확정(XML)"
+],
+"MonkSpiritAllyCreateHealer": [
+"MonkSpiritAlly",
+"MonkSpiritAlly",
+"확정(XML)+특성"
+],
+"MonkWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroMuradin": {
+"HaymakerDamage": [
+"MuradinHaymaker",
+null,
+"확정(XML+엔진)"
+],
+"HaymakerSecondaryImpactDamage": [
+"MuradinHaymaker",
+null,
+"확정(XML+엔진)"
+],
+"MuradinBronzebeardRageDamage": [
+"MuradinStormbolt",
+"MuradinBronzebeardRage",
+"확정(XML)+특성"
+],
+"MuradinDwarfTossDamage": [
+"MuradinDwarfToss",
+null,
+"확정(XML)"
+],
+"MuradinSecondWindCreateHealer": [
+"MuradinSecondWind",
+null,
+"확정(XML, 이름 추정)"
+],
+"MuradinSecondWindImprovedCriticalCreateHealer": [
+"MuradinSecondWindActiveImproved",
+null,
+"확정(XML, 이름 추정)"
+],
+"MuradinThunderclapThunderburnTalentDamage": [
+"MuradinThunderclap",
+"MuradinThunderclapThunderburnTalent",
+"확정(XML+엔진)+특성"
+],
+"MuradinWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"StoneformCreateHealer": [
+null,
+"MuradinSecondWindStoneformTalent",
+"특성만 확정"
+],
+"StormBoltDamage": [
+"MuradinStormbolt",
+null,
+"확정(XML)"
+],
+"ThunderclapDamage": [
+"MuradinThunderclap",
+null,
+"확정(XML)"
+],
+"ThunderclapHealingStaticCreateHealer": [
+"MuradinThunderclap",
+"MuradinThunderclapHealingStaticTalent",
+"확정(XML+엔진)+특성"
+],
+"ThunderclapThunderstrikeDamage": [
+"MuradinThunderclap",
+"MuradinThunderclapThunderstrikeTalent",
+"확정(XML+엔진)+특성"
+]
+},
+"HeroMurky": {
+"MurkyPufferfishDamage": [
+"MurkyPufferfish",
+null,
+"확정(XML)"
+],
+"MurkyTimetoKrillDoTDamage": [
+"@AA",
+"MurkyTimetoKrill",
+"확정(XML)+특성"
+],
+"MurkyWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"OctoGrabPokeDamage": [
+"MurkyOctoGrab",
+null,
+"확정(XML)"
+]
+},
+"HeroNecromancer": {
+"NecromancerBoneArmorBacklashMasteryDamage": [
+"NecromancerBoneArmor",
+"NecromancerBoneArmorBacklash",
+"확정(XML)+특성"
+],
+"NecromancerHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"NecromancerPoisonNovaDamage": [
+"NecromancerPoisonNova",
+null,
+"확정(XML+엔진)"
+],
+"NecromancerRaiseSkeletonCorpseExplosionTalentDamage": [
+"NecromancerTalentCorpseExplosion",
+null,
+"확정(XML)"
+],
+"NecromancerRaiseSkeletonTragOulsEssenceCreateHealerHealth": [
+"NecromancerRaiseSkeleton",
+"NecromancerTragOulsEssence",
+"확정(XML, 이름 추정)+특성"
+],
+"NecromancerSpectralScytheDamage": [
+"NecromancerSpectralScythe",
+null,
+"확정(XML)"
+],
+"PoisonNovaDamageDummyReveal": [
+"NecromancerPoisonNova",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroNexusHunter": {
+"NexusHunterBloodRageCreateHealer": [
+"NexusHunterBloodRage",
+null,
+"확정(XML, 이름 추정)"
+],
+"NexusHunterBloodRageDamage": [
+"NexusHunterBloodRage",
+null,
+"확정(XML, 이름 추정)"
+],
+"NexusHunterCarnageDamage": [
+"NexusHunterCarnage",
+null,
+"확정(XML, 이름 추정)"
+],
+"NexusHunterCarnageMaximumEffortDamage": [
+"NexusHunterCarnage",
+"NexusHunterCarnageMaximumEffort",
+"확정(XML, 이름 추정)+특성"
+],
+"NexusHunterFinalStrikeDamage": [
+"NexusHunterFinalStrike",
+"NexusHunterFinalStrike",
+"확정(XML, 이름 추정)+특성"
+],
+"NexusHunterGrapplingHookDamage": [
+"NexusHunterGrapplingHook",
+null,
+"확정(XML, 이름 추정)"
+],
+"NexusHunterGrapplingHookKickDamage": [
+"NexusHunterGrapplingHook",
+null,
+"확정(XML, 이름 추정)"
+],
+"NexusHunterPulsingPainDamage": [
+"NexusHunterRevolvingSweep",
+"NexusHunterPulsingPain",
+"확정(XML, 이름 추정)+특성"
+],
+"NexusHunterRevolvingSweepFinalDamage": [
+"NexusHunterRevolvingSweepSecondary",
+null,
+"확정(XML, 이름 추정)"
+],
+"NexusHunterRevolvingSweepInitialDamage": [
+"NexusHunterRevolvingSweep",
+null,
+"확정(XML, 이름 추정)"
+],
+"NexusHunterRevolvingSweepPersistentDamage": [
+"NexusHunterRevolvingSweep",
+null,
+"확정(XML, 이름 추정)"
+],
+"NexusHunterSiphoningLinkHeal": [
+null,
+"NexusHunterSiphoningLink",
+"특성만 확정"
+],
+"NexusHunterUnrelentingStrikesDamage": [
+"NexusHunterUnrelentingStrikes",
+"NexusHunterUnrelentingStrikes",
+"확정(XML, 이름 추정)+특성"
+],
+"NexusHunterUnrelentingStrikesFinalDamage": [
+"NexusHunterUnrelentingStrikes",
+"NexusHunterUnrelentingStrikes",
+"확정(XML+엔진)+특성"
+],
+"NexusHunterWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroNova": {
+"NovaHoloDecoyPinningShotDamage": [
+"NovaPinningShot",
+null,
+"확정(XML+엔진)"
+],
+"NovaHoloDecoySnipeDamage": [
+"NovaSnipe",
+null,
+"확정(XML+엔진)"
+],
+"NovaHoloDecoySnipeExplosiveShotDamage": [
+"NovaSnipe",
+"NovaSnipeExplosiveRoundTalent",
+"확정(XML+엔진)+특성"
+],
+"NovaHoloDecoyWeaponRelicAntiArmorShellsDamage": [
+null,
+"NovaAntiArmorShellsTalent",
+"특성만 확정"
+],
+"PinningShotDamage": [
+"NovaPinningShot",
+null,
+"확정(XML+엔진)"
+],
+"PrecisionStrikeDamage": [
+"NovaPrecisionStrike",
+null,
+"확정(XML)"
+],
+"RangedAttackNovaDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"SnipeExplosiveDamage": [
+"NovaSnipe",
+"NovaSnipeExplosiveRoundTalent",
+"확정(XML+엔진)+특성"
+],
+"StormSnipeDamage": [
+"NovaSnipe",
+null,
+"확정(XML+엔진)"
+],
+"TripleTapMissileDamage": [
+"NovaTripleTap",
+null,
+"확정(XML)"
+]
+},
+"HeroOrphea": {
+"OrpheaDeadMagicDamage": [
+"@AA",
+"OrpheaDeadMagic",
+"확정(XML, 이름 추정)+특성"
+],
+"OrpheaDreadFinalDamage": [
+"OrpheaDread",
+null,
+"확정(XML)"
+],
+"OrpheaDreadLineDamage": [
+"OrpheaDread",
+null,
+"확정(XML)"
+],
+"OrpheaEnPointeDamage": [
+"OrpheaShadowWaltz",
+"OrpheaEnPointe",
+"확정(XML)+특성"
+],
+"OrpheaEternalFeastDamage": [
+"OrpheaEternalFeast",
+"OrpheaEternalFeast",
+"확정(XML)+특성"
+],
+"OrpheaInvasiveMiasmaDamage": [
+"OrpheaOverflowingChaosInvasiveMiasma",
+"OrpheaInvasiveMiasma",
+"확정(XML)+특성"
+],
+"OrpheaInvasiveMiasmaHeal": [
+"OrpheaOverflowingChaosInvasiveMiasma",
+"OrpheaInvasiveMiasma",
+"확정(XML, 이름 추정)+특성"
+],
+"OrpheaShadowWaltzDamage": [
+"OrpheaShadowWaltz",
+null,
+"확정(XML)"
+],
+"OrpheaWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"OrpheaWeaponOverflowingChaosDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"OrpheaWeaponOverflowingChaosDeadMagicDamage": [
+"@AA",
+"OrpheaDeadMagic",
+"확정(XML)+특성"
+]
+},
+"HeroProbius": {
+"ProbiusDisruptionPulseDamage": [
+"ProbiusDisruptionPulse",
+null,
+"확정(XML)"
+],
+"ProbiusDisruptionPulseShootEmUpDamage": [
+"ProbiusDisruptionPulse",
+"ProbiusShootEmUpDisruptionPulseTalent",
+"확정(XML+엔진)+특성"
+],
+"ProbiusNullGateDamage": [
+"ProbiusNullGate",
+null,
+"확정(XML)"
+],
+"ProbiusPhotonCannonWeaponDamage": [
+"ProbiusPhotonCannon",
+null,
+"확정(XML, 이름 추정)"
+],
+"ProbiusWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroRagnaros": {
+"RagnarosBigRagExplosiveRuneDOT": [
+"RagnarosBigRagExplosiveRune",
+null,
+"확정(XML)"
+],
+"RagnarosBigRagMeteorShowerDamage": [
+"RagnarosBigRagMeteorShower",
+null,
+"확정(XML)"
+],
+"RagnarosBigRagMoltenSwingDamage": [
+"RagnarosBigRagMoltenSwing",
+null,
+"확정(XML)"
+],
+"RagnarosEmpowerSulfurasCauterizeWoundsCreateHealer": [
+"@AA",
+"RagnarosEmpowerSulfurasCauterizeWounds",
+"확정(XML, 이름 추정)+특성"
+],
+"RagnarosEmpowerSulfurasGiantScorcherDamage": [
+"@AA",
+"RagnarosEmpowerSulfurasGiantScorcher",
+"확정(XML)+특성"
+],
+"RagnarosEmpowerSulfurasHeroicSplashDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"RagnarosEmpowerSulfurasNonHeroicSplashDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"RagnarosLavaWaveDamage": [
+null,
+"RagnarosLavaWaveTargetPoint",
+"특성만 확정"
+],
+"RagnarosLivingMeteorLandingDamage": [
+"RagnarosLivingMeteor",
+null,
+"확정(XML)"
+],
+"RagnarosLivingMeteorMeteorBombDamage": [
+"RagnarosLivingMeteor",
+"RagnarosLivingMeteorMeteorBomb",
+"확정(XML+엔진)+특성"
+],
+"RagnarosLivingMeteorPeriodicDamage": [
+"RagnarosLivingMeteor",
+null,
+"확정(XML+엔진)"
+],
+"RagnarosSubmergeHeal": [
+"RagnarosSubmerge",
+"RagnarosSubmerge",
+"확정(XML, 이름 추정)+특성"
+],
+"RagnarosSulfurasSmashDamage": [
+"RagnarosSulfurasSmash",
+"RagnarosSulfurasSmash",
+"확정(XML)+특성"
+],
+"RagnarosSulfurasSmashEpicenterDamage": [
+"RagnarosSulfurasSmash",
+"RagnarosSulfurasSmash",
+"확정(XML)+특성"
+],
+"RagnarosWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroRaynor": {
+"HyperionWeaponDamage": [
+"RaynorHyperion",
+null,
+"확정(XML+엔진)"
+],
+"RaynorAdrenalineRushHealer": [
+"RaynorAdrenalineRushActivatable",
+null,
+"확정(XML, 이름 추정)"
+],
+"RaynorBountyHunterDamage": [
+null,
+"RaynorBountyHunter",
+"특성만 확정"
+],
+"RaynorGiveEmSomePepperWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"RaynorHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"RaynorHyperionYamatoDamage": [
+"RaynorHyperion",
+null,
+"확정(XML+엔진)"
+],
+"RaynorPenetratingRoundDamage": [
+"RaynorPenetratingRound",
+null,
+"확정(XML)"
+],
+"RaynorSustainingRoundsCreateHealer": [
+null,
+"RaynorBasicAttackSustainingRounds",
+"특성만 확정"
+],
+"RaynorSustainingRoundsCreateHealerHero": [
+null,
+"RaynorBasicAttackSustainingRounds",
+"특성만 확정"
+]
+},
+"HeroRehgar": {
+"RehgarAncestralHealingFarseersBlessingCreateHealer": [
+"RehgarAncestralHealing",
+"RehgarAncestralHealingFarseersBlessing",
+"확정(XML, 이름 추정)+특성"
+],
+"RehgarChainHealEarthlivingEnchantHealer": [
+null,
+"RehgarEarthlivingEnchant",
+"특성만 확정"
+],
+"RehgarChainHealPrimaryHeal": [
+"RehgarChainHeal",
+null,
+"확정(XML+엔진)"
+],
+"RehgarChainHealSecondaryHeal": [
+"RehgarChainHeal",
+null,
+"확정(XML+엔진)"
+],
+"RehgarEarthbindTotemEarthgraspTotemTalentDamage": [
+"RehgarEarthbindTotem",
+"RehgarEarthbindTotemEarthgraspTotem",
+"확정(XML)+특성"
+],
+"RehgarPurgePurificationTalentDamage": [
+"RehgarPurge",
+"RehgarPurification",
+"확정(XML+엔진)+특성"
+],
+"RehgarPurgePurificationTalentHeal": [
+"RehgarPurge",
+"RehgarPurification",
+"확정(XML+엔진)+특성"
+]
+},
+"HeroRexxar": {
+"RexxarMishaChargeDamage": [
+"RexxarMishaChargeRedirect",
+null,
+"확정(XML)"
+],
+"RexxarSpiritSwoopDamage": [
+"RexxarSpiritSwoop",
+null,
+"확정(XML)"
+],
+"RexxarUnleashTheBoarsDamage": [
+"RexxarUnleashTheBoars",
+null,
+"확정(XML)"
+],
+"RexxarWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroSamuro": {
+"SamuroCriticalStrikeBurningBladeSplashDamage": [
+"@AA",
+"SamuroBurningBlade",
+"확정(XML)+특성"
+],
+"SamuroMirrorImageCriticalStrikeBurningBladeSplashDamage": [
+"@AA",
+"SamuroBurningBlade",
+"확정(XML)+특성"
+],
+"SamuroMirrorImageWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"SamuroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"SamuroWindWalkWayOfTheWindCreateHealer": [
+"SamuroWindwalk",
+"SamuroWayOfTheWind",
+"확정(XML+엔진)+특성"
+],
+"SamuroWindwalkPeriodicHealer": [
+"SamuroWindwalk",
+null,
+"확정(XML)"
+]
+},
+"HeroSgtHammer": {
+"NapalmStrikeFireDamage": [
+"SgtHammerNapalmStrike",
+null,
+"확정(XML)"
+],
+"NapalmStrikeInitialDamage": [
+"SgtHammerNapalmStrike",
+null,
+"확정(XML, 이름 추정)"
+],
+"SgtHammerGiantKillerDamage": [
+null,
+"SgtHammerGiantKiller",
+"특성만 확정"
+],
+"SgtHammerTankAttackDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"SiegeWeaponBaseDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"SiegeWeaponSplashDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroStitches": {
+"StitchesDevourCreateHealer": [
+"StitchesDevour",
+null,
+"확정(XML+엔진)"
+],
+"StitchesDevourCreepDamage": [
+"StitchesDevour",
+null,
+"확정(XML+엔진)"
+],
+"StitchesDevourDigestiveJuicesTalentDoTDamage": [
+"StitchesDevour",
+"StitchesDigestiveJuices",
+"확정(XML+엔진)+특성"
+],
+"StitchesDevourHeroDamage": [
+"StitchesDevour",
+null,
+"확정(XML+엔진)"
+],
+"StitchesGorgeDamage": [
+"StitchesGorge",
+null,
+"확정(XML)"
+],
+"StitchesHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"StitchesHeroWeaponTenderizerTalentCreateHealer": [
+"@AA",
+"StitchesVileGasTenderizerTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"StitchesHookMeatHookTalentCreateHealer": [
+"StitchesHook",
+"StitchesMeatHook",
+"확정(XML, 이름 추정)+특성"
+],
+"StitchesHookSerratedEdgeTalentDamage": [
+null,
+"StitchesSerratedEdge",
+"특성만 확정"
+],
+"StitchesPutridBileDamage": [
+"StitchesPutridBile",
+null,
+"확정(XML)"
+],
+"StitchesSlamDamage": [
+"StitchesSlam",
+null,
+"확정(XML+엔진)"
+],
+"StitchesSlamMediumRangeDamage": [
+"StitchesSlam",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroStukov": {
+"StukovBioKillSwitchHeal": [
+"StukovBioKillSwitch",
+null,
+"확정(XML, 이름 추정)"
+],
+"StukovBioKillswitchDamage": [
+"StukovBioKillSwitch",
+null,
+"확정(XML, 이름 추정)"
+],
+"StukovBioKillswitchPoppinPustulesSplashDamage": [
+"StukovBioKillSwitch",
+"StukovPoppinPustulesTalent",
+"확정(XML)+특성"
+],
+"StukovFlailingSwipeDamage": [
+"StukovFlailingSwipe",
+null,
+"확정(XML)"
+],
+"StukovHealingPathogenHealer": [
+"StukovHealingPathogen",
+null,
+"확정(XML, 이름 추정)"
+],
+"StukovHealingPathogenSuperstrainHealer": [
+null,
+"StukovSuperstrainTalent",
+"특성만 확정"
+],
+"StukovLurkingArmDamage": [
+"StukovLurkingArm",
+null,
+"확정(XML)"
+],
+"StukovMassiveShoveDamage": [
+"StukovMassiveShove",
+null,
+"확정(XML)"
+],
+"StukovSpineLauncherWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"StukovWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroSylvanas": {
+"SylvanasBlackArrowUnstablePoisonTalentDamage": [
+null,
+"SylvanasBlackArrowsUnstablePoisonTalent",
+"특성만 확정"
+],
+"SylvanasHauntingWaveDamage": [
+"SylvanasHauntingWave",
+null,
+"확정(XML)"
+],
+"SylvanasShadowDaggerDoTDamage": [
+"SylvanasShadowDagger",
+null,
+"확정(XML+엔진)"
+],
+"SylvanasShadowDaggerInitialDamage": [
+"SylvanasShadowDagger",
+null,
+"확정(XML+엔진)"
+],
+"SylvanasShadowDaggerSpreadDummyDamage": [
+"SylvanasShadowDagger",
+null,
+"확정(XML+엔진)"
+],
+"SylvanasWailingArrowDamage": [
+"SylvanasWailingArrow",
+null,
+"확정(XML)"
+],
+"SylvanasWailingArrowDeafeningBlastDamage": [
+"SylvanasWailingArrow",
+"SylvanasWailingArrowDeafeningBlastTalent",
+"확정(XML)+특성"
+],
+"SylvanasWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"SylvanasWitheringFireDamage": [
+"SylvanasWitheringFire",
+null,
+"확정(XML)"
+],
+"SylvanasWitheringFireDamageRemorseless": [
+"@AA",
+"SylvanasRemorselessTalent",
+"확정(XML)+특성"
+]
+},
+"HeroTassadar": {
+"TassadarBlackHoleDamage": [
+"TassadarBlackHole",
+null,
+"확정(XML)"
+],
+"TassadarForceWallElectricFenceTalentDamage": [
+"TassadarForceWall",
+"TassadarElectricFence",
+"확정(XML)+특성"
+],
+"TassadarResonanceBeamDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"TassadarShockRayDamage": [
+"TassadarShockRay",
+null,
+"확정(XML)"
+],
+"TassadarShockRayThermalLanceTalentDamage": [
+"TassadarShockRay",
+"TassadarThermalLance",
+"확정(XML+엔진)+특성"
+]
+},
+"HeroThrall": {
+"SunderingDamage": [
+"Sundering",
+null,
+"확정(XML)"
+],
+"ThrallAncestralWrathDamage": [
+"ThrallAncestralWrath",
+"ThrallAncestralWrath",
+"확정(XML)+특성"
+],
+"ThrallChainLightningBounce1Damage": [
+"ThrallChainLightning",
+null,
+"확정(XML+엔진)"
+],
+"ThrallChainLightningBounce2Damage": [
+"ThrallChainLightning",
+null,
+"확정(XML+엔진)"
+],
+"ThrallChainLightningBounce3Damage": [
+"ThrallChainLightning",
+null,
+"확정(XML+엔진)"
+],
+"ThrallChainLightningBounce4Damage": [
+"ThrallChainLightning",
+"ThrallRollingThunderTalent",
+"확정(XML+엔진)+특성"
+],
+"ThrallChainLightningInitialDamage": [
+"ThrallChainLightning",
+null,
+"확정(XML+엔진)"
+],
+"ThrallChainLightningRollingThunderProcDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"ThrallEarthquakeHeroDamage": [
+"ThrallEarthquake",
+null,
+"확정(XML)"
+],
+"ThrallFeralSpiritAlphaWolfTalentDamage": [
+"@AA",
+"ThrallAlphaWolf",
+"확정(XML, 이름 추정)+특성"
+],
+"ThrallFeralSpiritDamage": [
+"ThrallFeralSpirit",
+null,
+"확정(XML)"
+],
+"ThrallFrostwolfsGraceCreateHealer": [
+"ThrallFrostwolfResilienceSurgeOfHealing",
+"ThrallFrostwolfResilienceSurgeOfHealing",
+"확정(XML, 이름 추정)+특성"
+],
+"ThrallWeaponAttackDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"ThrallWindfuryTempestFuryDamage": [
+"@AA",
+"ThrallTempestFuryTalent",
+"확정(XML)+특성"
+]
+},
+"HeroTinker": {
+"GazloweHyperfocusCoilsPercentMaxHealthDamage": [
+null,
+"GazloweHyperfocusCoils",
+"특성만 확정"
+],
+"GazloweOverklockPercentMaxHealthDamage": [
+"@AA",
+"GazloweOverklock",
+"확정(XML, 이름 추정)+특성"
+],
+"GazloweRoboGoblinDotDamage": [
+"@AA",
+"TinkerRoboGoblinPassive",
+"확정(XML)+특성"
+],
+"GazloweXplodiumChargeArkReaktorRockItTurretWeaponDamage": [
+"TinkerXplodiumCharge",
+"GazloweXplodiumChargeArkReaktor",
+"확정(XML+엔진)+특성"
+],
+"GravOBomb3000Damage": [
+"TinkerGravOBomb3000",
+null,
+"확정(XML)"
+],
+"RockItTurretWeaponRelicSideDamage": [
+"TinkerRockItTurret",
+"GazloweRockItTurretSuperiorSchematics",
+"확정(XML)+특성"
+],
+"TinkerDethLazorFirinMahLazorzTalentDamage": [
+null,
+"GazloweDethLazorFirinMahLazorz",
+"특성만 확정"
+],
+"TinkerWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"XplodiumBombDamage": [
+"TinkerXplodiumCharge",
+null,
+"확정(XML)"
+]
+},
+"HeroTracer": {
+"TracerHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"TracerHeroWeaponDamageHero": [
+"@AA",
+null,
+"확정(XML)"
+],
+"TracerHeroWeaponFocusFireMasteryDamage": [
+"@AA",
+"TracerFocusFire",
+"확정(XML)+특성"
+],
+"TracerHeroWeaponFocusFireMasteryDamageHero": [
+"@AA",
+"TracerFocusFire",
+"확정(XML)+특성"
+],
+"TracerHeroWeaponRicochetDamage": [
+"@AA",
+"TracerRicochetHeroWeapon",
+"확정(XML)+특성"
+],
+"TracerHeroWeaponRicochetDamageHero": [
+"@AA",
+"TracerRicochetHeroWeapon",
+"확정(XML)+특성"
+],
+"TracerMeleeDamage": [
+"TracerMelee",
+null,
+"확정(XML)"
+],
+"TracerPulseBombAoEDamage": [
+"TracerPulseBomb",
+null,
+"확정(XML+엔진)"
+],
+"TracerPulseBombPulseGeneratorTalentCreateHealer": [
+"TracerPulseBomb",
+"TracerPulseGenerator",
+"확정(XML, 이름 추정)+특성"
+],
+"TracerPulseBombQuantumSpikeMasteryDamage": [
+null,
+"TracerQuantumSpike",
+"특성만 확정"
+],
+"TracerPulseBombQuantumSpikeMasteryPercentDamage": [
+null,
+"TracerQuantumSpike",
+"특성만 확정"
+],
+"TracerRecallPartingGiftClusterDamage": [
+null,
+"TracerPartingGift",
+"특성만 확정"
+]
+},
+"HeroTychus": {
+"LaserDrillWeaponDamage": [
+"TychusDrakkenLaserDrill",
+null,
+"확정(XML)"
+],
+"MiniGunWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"TychusGrenadeDamage": [
+"TychusFragGrenade",
+null,
+"확정(XML)"
+],
+"TychusMeltingPointDamage": [
+"TychusFragGrenade",
+"TychusMeltingPoint",
+"확정(XML+엔진)+특성"
+],
+"TychusMinigunDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"TychusMinigunThatsTheStuffTalentCreateHealer": [
+null,
+"TychusThatsTheStuff",
+"특성만 확정"
+],
+"TychusMinigunTheBiggerTheyAreDamage": [
+"@AA",
+"TychusTheBiggerTheyAre",
+"확정(XML)+특성"
+],
+"TychusOdinAnnihilateDamage": [
+"TychusCommandeerOdinAnnihilate",
+null,
+"확정(XML)"
+],
+"TychusOdinNuclearBlastDamage": [
+"TychusCommandeerOdinRagnarokMissilesTargeted",
+null,
+"확정(XML+엔진)"
+],
+"TychusOdinRagnarokMissilesTargetedDamage": [
+"TychusCommandeerOdinRagnarokMissilesTargeted",
+null,
+"확정(XML)"
+],
+"TychusOverkillPrimaryTargetDamage": [
+"TychusOverkill",
+null,
+"확정(XML+엔진)"
+],
+"TychusOverkillSecondaryTargetDamage": [
+"TychusOverkill",
+null,
+"확정(XML+엔진)"
+],
+"TychusSizzlinAttacksDamage": [
+"@AA",
+"TychusSizzlinAttacks",
+"확정(XML, 이름 추정)+특성"
+]
+},
+"HeroTyrael": {
+"ArchangelsWrathDamage": [
+"TyraelArchangelsWrath",
+null,
+"확정(XML)"
+],
+"RighteousnessExpirationDamage": [
+null,
+"TyraelRighteousnessReciprocateTalent",
+"특성만 확정"
+],
+"RighteousnessSalvationCreateHealer": [
+"TyraelRighteousness",
+"TyraelSalvation",
+"확정(XML, 이름 추정)+특성"
+],
+"TyraelArdentRestorationCreateHealer": [
+null,
+"TyraelArdentRestoration",
+"특성만 확정"
+],
+"TyraelBurningHaloDamage": [
+"TyraelElDruinsMight",
+"TyraelBurningHalo",
+"확정(XML)+특성"
+],
+"TyraelElDruinsMightBoundByLawCreateHealer": [
+null,
+"TyraelRighteousnessReciprocateTalent",
+"특성만 확정"
+],
+"TyraelWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroTyrande": {
+"LightofEluneHealTarget": [
+"TyrandeLightOfElune",
+null,
+"확정(XML)"
+],
+"LunarFlareDamage": [
+"TyrandeLunarFlare",
+null,
+"확정(XML)"
+],
+"SentinelShotDamage": [
+"TyrandeSentinel",
+null,
+"확정(XML)"
+],
+"StarfallDamage": [
+"TyrandeStarfall",
+null,
+"확정(XML)"
+],
+"TyrandeElunesChosenCreateHealer": [
+null,
+"TyrandeElunesChosen",
+"특성만 확정"
+],
+"TyrandeHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"TyrandeHuntersMarkMarkedHeal": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"TyrandeHuntersMarkNormalHeal": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"TyrandeHuntressFuryDamage": [
+"@AA",
+"TyrandeHuntersMarkHuntressFuryTalent",
+"확정(XML)+특성"
+],
+"TyrandeSentinelShotEmpowerDamage": [
+"TyrandeSentinel",
+"TyrandeSentinelEmpowerTalent",
+"확정(XML, 이름 추정)+특성"
+],
+"TyrandeShadowstalkCreateHealer": [
+"TyrandeShadowstalk",
+null,
+"확정(XML)"
+]
+},
+"HeroUther": {
+"BlessedChampionCreateHealer": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"DivineStormStunDamage": [
+"UtherDivineStorm",
+null,
+"확정(XML)"
+],
+"FlashofLightCreateHealer": [
+"UtherFlashofLight",
+null,
+"확정(XML, 이름 추정)"
+],
+"HammerOfJusticeDamage": [
+"UtherHammerofJustice",
+null,
+"확정(XML)"
+],
+"HolyFireDamage": [
+null,
+"UtherHolyFireTalent",
+"특성만 확정"
+],
+"HolyLightCreateHealer": [
+"UtherHolyLight",
+null,
+"확정(XML, 이름 추정)"
+],
+"HolyRadianceCreateHealer": [
+"UtherHolyRadiance",
+null,
+"확정(XML+엔진)"
+],
+"HolyRadianceEnemyDamage": [
+"UtherHolyRadiance",
+null,
+"확정(XML)"
+],
+"HolyShockDamage": [
+"UtherHolyShock",
+null,
+"확정(XML, 이름 추정)"
+],
+"UtherWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroValeera": {
+"ValeeraWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+]
+},
+"HeroVarian": {
+"VarianChargeBaseDamage": [
+"VarianCharge",
+null,
+"확정(XML, 이름 추정)"
+],
+"VarianColossusSmashDamage": [
+"VarianColossusSmash",
+"VarianColossusSmash",
+"확정(XML)+특성"
+],
+"VarianHeroWeaponDamageBase": [
+"@AA",
+null,
+"확정(XML)"
+],
+"VarianHeroWeaponHeroicStrikeDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"VarianLionsFangCasterHealHero": [
+"VarianLionsFang",
+null,
+"확정(XML+엔진)"
+],
+"VarianLionsFangCasterHealNonHero": [
+"VarianLionsFang",
+null,
+"확정(XML+엔진)"
+],
+"VarianLionsFangDamage": [
+"VarianLionsFang",
+null,
+"확정(XML)"
+],
+"VarianSecondWindHeal": [
+"@AA",
+"VarianSecondWind",
+"확정(XML, 이름 추정)+특성"
+],
+"VarianVictoryRushCasterHeal": [
+"@AA",
+"VarianVictoryRush",
+"확정(XML, 이름 추정)+특성"
+]
+},
+"HeroWhitemane": {
+"WhitemaneDesperatePleaCreateHealer": [
+"WhitemaneDesperatePlea",
+null,
+"확정(XML, 이름 추정)"
+],
+"WhitemaneDivineReckoningDamage": [
+"WhitemaneDivineReckoning",
+"WhitemaneDivineReckoning",
+"확정(XML)+특성"
+],
+"WhitemaneInquisitionDamage": [
+"WhitemaneInquisition",
+null,
+"확정(XML)"
+],
+"WhitemaneInquisitionSharedPunishmentDamage": [
+"WhitemaneInquisition",
+"WhitemaneInquisitionSharedPunishment",
+"확정(XML+엔진)+특성"
+],
+"WhitemanePurgeTheWickedDamage": [
+"WhitemanePurgeTheWicked",
+"WhitemanePurgeTheWicked",
+"확정(XML+엔진)+특성"
+],
+"WhitemanePurgeTheWickedInitialDamage": [
+"WhitemanePurgeTheWicked",
+"WhitemanePurgeTheWicked",
+"확정(XML+엔진)+특성"
+],
+"WhitemaneScarletAegisCreateHealer": [
+"WhitemaneScarletAegis",
+"WhitemaneScarletAegis",
+"확정(XML, 이름 추정)+특성"
+],
+"WhitemaneSearingLashDamage": [
+"WhitemaneSearingLash",
+null,
+"확정(XML+엔진)"
+],
+"WhitemaneSearingLashSecondStrikeDamage": [
+"WhitemaneSearingLash",
+null,
+"확정(XML+엔진)"
+],
+"WhitemaneWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroWitchDoctor": {
+"WitchDoctorCorpseSpidersHexedCrawlersCreateHealer": [
+"WitchDoctorCorpseSpiders",
+"WitchDoctorHexedCrawlers",
+"확정(XML+엔진)+특성"
+],
+"WitchDoctorCorpseSpidersJarDamage": [
+"WitchDoctorCorpseSpiders",
+null,
+"확정(XML)"
+],
+"WitchDoctorCorpseSpidersWeaponDamage": [
+"WitchDoctorCorpseSpiders",
+null,
+"확정(XML+엔진)"
+],
+"WitchDoctorGargantuanDamage": [
+"WitchDoctorGargantuan",
+null,
+"확정(XML+엔진)"
+],
+"WitchDoctorGargantuanInitialImpactDamage": [
+"WitchDoctorGargantuan",
+null,
+"확정(XML)"
+],
+"WitchDoctorGargantuanStompDamage": [
+"WitchDoctorGargantuanStomp",
+null,
+"확정(XML)"
+],
+"WitchDoctorHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"WitchDoctorPlagueofToadsDamage": [
+"WitchDoctorPlagueOfToads",
+null,
+"확정(XML)"
+],
+"WitchDoctorPlagueofToadsToadsOfHugenessTalentDamage1": [
+null,
+"WitchDoctorPlagueOfToadsToadsOfHugenessTalent",
+"특성만 확정"
+],
+"WitchDoctorPlagueofToadsToadsOfHugenessTalentDamage2": [
+null,
+"WitchDoctorPlagueOfToadsToadsOfHugenessTalent",
+"특성만 확정"
+],
+"WitchDoctorPlagueofToadsToadsOfHugenessTalentDamage3": [
+null,
+"WitchDoctorPlagueOfToadsToadsOfHugenessTalent",
+"특성만 확정"
+],
+"WitchDoctorPlagueofToadsToadsOfHugenessTalentDamage4": [
+null,
+"WitchDoctorPlagueOfToadsToadsOfHugenessTalent",
+"특성만 확정"
+],
+"WitchDoctorRavenousSpiritDamage": [
+"WitchDoctorRavenousSpirit",
+null,
+"확정(XML)"
+],
+"WitchDoctorVoodooRitualBloodRitualTalentCreateHealer": [
+null,
+"WitchDoctorVoodooRitualBloodRitualTalent",
+"특성만 확정"
+],
+"WitchDoctorZombieWallPoisonZombieTalentDamage1": [
+"WitchDoctorZombieWall",
+"WitchDoctorRingOfPoison",
+"확정(XML+엔진)+특성"
+],
+"WitchDoctorZombieWallPoisonZombieTalentDamage2": [
+"WitchDoctorZombieWall",
+"WitchDoctorRingOfPoison",
+"확정(XML+엔진)+특성"
+],
+"WitchDoctorZombieWallPoisonZombieTalentDamage3": [
+"WitchDoctorZombieWall",
+"WitchDoctorRingOfPoison",
+"확정(XML+엔진)+특성"
+],
+"WitchDoctorZombieWallPoisonZombieTalentDamage4": [
+"WitchDoctorZombieWall",
+"WitchDoctorRingOfPoison",
+"확정(XML+엔진)+특성"
+],
+"WitchDoctorZombieWallPoisonZombieTalentDamage5": [
+"WitchDoctorZombieWall",
+"WitchDoctorRingOfPoison",
+"확정(XML+엔진)+특성"
+],
+"WitchDoctorZombieWallWeaponDamage": [
+"WitchDoctorZombieWall",
+null,
+"확정(XML)"
+]
+},
+"HeroWizard": {
+"WizardArcaneOrbDamage": [
+"WizardArcaneOrb",
+null,
+"확정(XML)"
+],
+"WizardArcaneOrbZeisVengeanceDamage": [
+"WizardArcaneOrb",
+"WizardArcaneOrbZeisVengeanceTalent",
+"확정(XML+엔진)+특성"
+],
+"WizardDominanceLifeHealer": [
+null,
+"WizardDominanceTalent",
+"특성만 확정"
+],
+"WizardHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"WizardMagicMissilesDamage": [
+"WizardMagicMissiles",
+null,
+"확정(XML)"
+],
+"WizardTeleportCalamityDamage": [
+"WizardTeleport",
+"WizardTeleportCalamityTalent",
+"확정(XML)+특성"
+],
+"WizardWaveOfForceDamage": [
+"WizardWaveOfForce",
+null,
+"확정(XML)"
+]
+},
+"HeroXalatath": {
+"XalatathAutoAcquireOrderGuardApplyBehavior": [
+"XalatathVoidStep",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathDarkHeartRitualApplyChasingController": [
+"XalatathDarkHeartRitual",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathDarkHeartRitualChainDamage": [
+"XalatathDarkHeartRitual",
+null,
+"확정(XML+엔진)"
+],
+"XalatathDarkHeartRitualDamageLinkChainTargetDamage": [
+"XalatathDarkHeartRitual",
+"XalatathAnchoredCore",
+"확정(XML+엔진)+특성"
+],
+"XalatathDarkHeartRitualDetonationDamage": [
+"XalatathDarkHeartRitual",
+null,
+"확정(XML+엔진)"
+],
+"XalatathHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathShadowMarkInnerDamage": [
+"XalatathShadowMark",
+null,
+"확정(XML+엔진)"
+],
+"XalatathShadowMarkOuterDamage": [
+"XalatathShadowMark",
+null,
+"확정(XML+엔진)"
+],
+"XalatathShadowMarkToxicMarkDamage": [
+"XalatathShadowMark",
+null,
+"확정(XML+엔진)"
+],
+"XalatathVoidEruptionAimSeedApplyBehavior": [
+"XalatathVoidEruption",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathVoidEruptionApplyFlightDamageController": [
+"XalatathVoidEruption",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathVoidEruptionFaceUpdateSetSharedPoint": [
+"XalatathVoidEruption",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathVoidEruptionUpdateCasterFacing": [
+"XalatathVoidEruption",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathVoidEruptionUpdateDummyFacing": [
+"XalatathVoidEruption",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathVoidEruptionV2ExplosionDamage": [
+"XalatathVoidEruption",
+null,
+"확정(XML+엔진)"
+],
+"XalatathVoidEruptionV2FlightDamage": [
+"XalatathVoidEruption",
+null,
+"확정(XML+엔진)"
+],
+"XalatathVoidStepApplyDazeBehavior": [
+"XalatathVoidConvergence",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathVoidVolleyDamage": [
+"XalatathVoidVolley",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathVoidVolleyQuestModifyQuestToken": [
+"XalatathVoidVolley",
+null,
+"확정(XML, 이름 추정)"
+],
+"XalatathWeaponMissileSuicide": [
+"@AA",
+null,
+"확정(XML, 이름 추정)"
+]
+},
+"HeroYrel": {
+"YrelAvengingWrathDamage": [
+"YrelAvengingWrath",
+null,
+"확정(XML)"
+],
+"YrelRighteousHammerDamage": [
+"YrelRighteousHammer",
+null,
+"확정(XML)"
+],
+"YrelVindicationCreateHealer": [
+"YrelVindication",
+null,
+"확정(XML, 이름 추정)"
+],
+"YrelVindicationDamage": [
+"YrelVindication",
+null,
+"확정(XML)"
+],
+"YrelWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroZagara": {
+"DevouringMawSustainedDamage": [
+"ZagaraDevouringMaw",
+null,
+"확정(XML)"
+],
+"ZagaraHunterKillerBileDropCorrosiveSalivaPercentDamage": [
+null,
+"ZagaraCorrosiveSalivaHunterKillerTalent",
+"특성만 확정"
+],
+"ZagaraInfestedDropDamage": [
+"ZagaraInfestedDrop",
+null,
+"확정(XML)"
+],
+"ZagaraWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"ZagaraWeaponEnvenomedSpinesPeriodicDamage": [
+"@AA",
+"ZagaraEnvenomedSpinesTalent",
+"확정(XML)+특성"
+]
+},
+"HeroZarya": {
+"ZaryaGravitonSurgeDamage": [
+"ZaryaGravitonSurge",
+null,
+"확정(XML)"
+],
+"ZaryaParticleGrenadePinpointAccuracyDamage": [
+null,
+"ZaryaParticleGrenadePinpointAccuracyTalent",
+"특성만 확정"
+],
+"ZaryaWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+],
+"ZaryaWeaponSplashDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+},
+"HeroZeratul": {
+"ZeratulCleaveDamage": [
+"ZeratulCleave",
+null,
+"확정(XML)"
+],
+"ZeratulCleaveMightOfTheNerazimTalentDamage": [
+"ZeratulCleaveMightoftheNerazim",
+"ZeratulMightOfTheNerazimPassive",
+"확정(XML)+특성"
+],
+"ZeratulCleaveRendingCleaveDamage": [
+"ZeratulCleave",
+"ZeratulCleaveRendingCleaveTalent",
+"확정(XML+엔진)+특성"
+],
+"ZeratulHeroWeaponDamage": [
+"@AA",
+null,
+"확정(XML+엔진)"
+],
+"ZeratulSingularitySpikeDamage": [
+"ZeratulSingularitySpike",
+null,
+"확정(XML)"
+],
+"ZeratulSingularitySpikeMightOfTheNerazimDamage": [
+"ZeratulSingularitySpike",
+"ZeratulMightOfTheNerazimPassive",
+"확정(XML)+특성"
+]
+},
+"HeroZuljin": {
+"ZuljinAmaniRageCreateHealer": [
+"ZuljinAmaniRageTalent",
+null,
+"확정(XML, 이름 추정)"
+],
+"ZuljinGrievousThrowDamage": [
+"ZuljinGrievousThrow",
+null,
+"확정(XML)"
+],
+"ZuljinGuillotineBuzzsawCreateHealer": [
+"ZuljinGuillotine",
+"ZuljinBuzzsaw",
+"확정(XML+엔진)+특성"
+],
+"ZuljinGuillotineBuzzsawDamage": [
+"ZuljinGuillotine",
+"ZuljinBuzzsaw",
+"확정(XML+엔진)+특성"
+],
+"ZuljinGuillotineDamage": [
+"ZuljinGuillotine",
+"ZuljinGuillotine",
+"확정(XML)+특성"
+],
+"ZuljinTazdingoAmaniResilienceCreateHealer": [
+null,
+"ZuljinAmaniResilience",
+"특성만 확정"
+],
+"ZuljinTwinCleaveLeftDamage": [
+"ZuljinTwinCleave",
+null,
+"확정(XML+엔진)"
+],
+"ZuljinTwinCleaveRightDamage": [
+"ZuljinTwinCleave",
+null,
+"확정(XML+엔진)"
+],
+"ZuljinTwinCleaveWrongPlaceWrongTimeDamage": [
+"ZuljinTwinCleave",
+"ZuljinWrongPlaceWrongTime",
+"확정(XML+엔진)+특성"
+],
+"ZuljinWeaponDamage": [
+"@AA",
+null,
+"확정(XML)"
+]
+}
+}

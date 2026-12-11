@@ -28,6 +28,24 @@ def coverage(hero):
         except (OSError, ValueError, KeyError):
             _COV = {}
     return _COV.get(hero, [])
+
+
+_VER = None
+VLOG = []
+
+
+def verified(hero, eff):
+    """[skill button or "@AA" or None, talent button or None, verdict] of a recorded effect whose skill / talent was
+    checked three ways: the game's XML (the ability / talent it can't be reached without), the ability number the
+    records carry, the talent picks (picked in every game it shows in, before its first record). Built by
+    조사_효과매칭/검증_스크립트 (4_세방향_검증.py) from the kept games; only the confirmed ones are in it."""
+    global _VER
+    if _VER is None:
+        try:
+            _VER = json.loads((pathlib.Path(__file__).parent / "verified_effects.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _VER = {}
+    return (_VER.get(hero) or {}).get(eff or "")
 KS_FIELD = {"HeroDamage": "hero", "StructureDamage": "struct", "SiegeDamage": "siege", "MinionDamage": "minion",
             "CreepDamage": "creep", "SummonDamage": "summon", "DamageTaken": "taken", "SelfHealing": "self",
             "Healing": "heal", "ExperienceContribution": "xp"}
@@ -349,6 +367,28 @@ def aa_bonus_face(eff, keys, strings):
     return None
 
 
+def named_in(btn, eff, hero):
+    """where (end of the match, 0 = not) the effect id names that button (its id without the hero's name, any run of its words:
+    SylvanasBlackArrowsUnstablePoisonTalent -> UnstablePoison in SylvanasBlackArrowUnstablePoisonTalentDamage);
+    "@AA" when the id is a weapon / attack one that names no other ability"""
+    if not btn or not eff:
+        return 0
+    if btn == "@AA":
+        m = re.search(r"Weapon|Attack", eff)
+        return m.end() if m else 0
+    h = (hero or "")[4:]
+    core = btn[len(h):] if h and btn.startswith(h) else btn
+    core = re.sub(r"(Talent|Hotbar|Active|Passive|Button|Mastery|QuestToken)+$", "", core)
+    words = re.findall(r"[A-Z][a-z0-9]*|[a-z0-9]+", core)
+    best, el = 0, eff.lower()
+    for i in range(len(words)):            # any run of its words (AurielSearingLightRayOfHeavenTalent: SearingLight)
+        for j in range(i + 1, len(words) + 1):
+            k = "".join(words[i:j]).lower()
+            if (len(k) >= 7 or j - i >= 2 and len(k) >= 6) and k in el:
+                best = max(best, el.rindex(k) + len(k))
+    return best
+
+
 def own_face(eff, keys):
     """(button, is talent) when the effect id names one of the hero's own talents or abilities."""
     if not eff or not keys:
@@ -580,6 +620,7 @@ def build(sync, meta_path):
                     return nm(c[1]), c[2], c[1]
         return None
 
+    VCHG = collections.Counter()      # labels the checked table changed (a count for the log)
     mapu = collections.Counter()      # (effect, player): +1 a hit by the hero itself, -1 by another unit of his
 
     def skill(num, p, kind):
@@ -605,7 +646,7 @@ def build(sync, meta_path):
                 lab = (N["strings"].get(f"Button/Name/{own[0]}"), own[1], own[0])
                 cache[num, p, kind] = (lab, eff)
                 return cache[num, p, kind]
-            if not own and eff and u and (faces.get(eff) in (None, "@AA")):
+            if not own and eff and u and (faces.get(eff) in (None, "@AA")) and not verified(u, eff):
                 lab = summon_label(eff, u)
                 if lab:
                     cache[num, p, kind] = (lab, eff)
@@ -617,6 +658,24 @@ def build(sync, meta_path):
                 lab = (lab[0], own[1], lab[2])
             if lab[0] == AA_BASE and (bon := aa_bonus_face(eff, tal_keys.get(u), N["strings"])):
                 lab = (N["strings"][f"Button/Name/{bon[0]}"], bon[1], bon[0])
+            vf = verified(u, eff)
+            if vf and lab[2] not in (vf[0], vf[1]) and not (
+                    lab[2] and lab[2] != "@AA" and named_in(lab[2], eff, u) > max(named_in(vf[0], eff, u), named_in(vf[1], eff, u))):
+                # a checked skill / talent over the one the name / button table gave (Ana's basic attack was
+                # Eye of Horus, Soothing Mist's heal Arcane Flare's, Vile Gas Shambling Horror's). Kept: a row named by
+                # the effect's own id the checked one isn't in (Heroic Strike, Empower Sulfuras go through the weapon
+                # but stay their own rows, 2026-12-10), the later name of the id being the more specific one
+                # (XalatathShadowMarkToxicMarkDamage is Toxic Mark's); a talent's own effect goes to the talent's row
+                old_lab, old_btn = lab[0], lab[2]
+                sf, tf = vf[0], vf[1]
+                if tf and N["strings"].get(f"Button/Name/{tf}") and (not sf or named_in(tf, eff, u)):
+                    lab = (N["strings"][f"Button/Name/{tf}"], True, tf)
+                elif sf == "@AA":
+                    lab = (AA_BASE, False, "@AA")
+                elif sf and N["strings"].get(f"Button/Name/{sf}"):
+                    lab = (N["strings"][f"Button/Name/{sf}"], sf in talents, sf)
+                VCHG[lab[0]] += 1
+                VLOG.append((u, eff, old_lab, lab[0], vf, old_btn))
             if (lab[0] == eff or lab[0] == "(알 수 없음)") and p not in players:
                 # not a hero's: name it by who owns it (the AI side's towers / minions, neutral mercenaries)
                 e = eff or ""

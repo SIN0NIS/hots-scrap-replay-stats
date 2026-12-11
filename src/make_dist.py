@@ -31,7 +31,7 @@ STDLIB = ["csv", "statistics", "decimal", "fractions", "heapq", "bisect", "datac
 
 SOURCES = ["donut_app.py", "gamedata.py", "effect_history.py", "hsd.py", "make_donut.py", "adjust.py", "cc_table.py",
            "replay_analyze.py", "timeline.py", "stats.py", "stats_check.py", "stats_replay.py", "effect_buttons.py",
-           "make_view.py", "icons.py", "versioned.py", "kf_pos.py", "kf_score.py", "heal_cands.py", "heal_sources.json", "score_rules.json", "coverage.json", "pos_script.py", "dth_script.py", "auto_play.py", "replay_events.py", "quest_table.py", "quest_rules.json", "minion_stats.py", "minion_track.py",
+           "make_view.py", "icons.py", "versioned.py", "kf_pos.py", "kf_score.py", "heal_cands.py", "heal_sources.json", "score_rules.json", "coverage.json", "verified_effects.json", "pos_script.py", "dth_script.py", "auto_play.py", "replay_events.py", "quest_table.py", "quest_rules.json", "minion_stats.py", "minion_track.py",
            "vendor/CascExtractor.exe", "vendor/LICENSE-CascExtractor.txt", "hero_portraits.json", "donut.ico", "vendor/mpyq.py", "vendor/protocol91756.py", "vendor/decoders.py"]
 # the 2D replay page's own parser (hotscrap.com/replay), kept in the site repo: the .hsd's "rv" (hsd._add_rv)
 SITE_TOOLS = HERE.parents[2] / "hots_scrap" / "tools"
