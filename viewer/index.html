@@ -1267,7 +1267,7 @@ function QCELL(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
 function QTIP(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
  if(QNO(q))return " — "+tr("퀘스트: 스택은 셀 수 없음","Quest: stacks can't be counted")+(s.done?tr(` · ${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,` · completed at ${clock(s.done[0])} (in the replay, exact)`):"");
  return " — "+tr("퀘스트","Quest")+": "+(s.done?tr(`${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,`completed at ${clock(s.done[0])} (in the replay, exact)`):s.reach?tr(`${clock(s.reach[0])}에 목표 ${s.tg} 도달 (추정 — 완료 시점은 리플레이에 기록되지 않음)`,`reached ${s.tg} at ${clock(s.reach[0])} (estimate — the replay doesn't record completion)`):s.tg?tr(`${s.fin}/${s.tg} 진행, 미완료`,`${s.fin}/${s.tg}, not completed`):tr(`끝 ${s.fin} · 최대 ${s.mx}`,`end ${s.fin} · max ${s.mx}`))
- +(q[5]&&q[5].g?" — "+tr("재생 구슬 줍기 기록으로 셈 (정확)","counted from the regeneration globes picked up (exact)"):"")
+ +(q[5]&&q[5].g===2?" — "+tr("리플레이의 처치 관여 기록으로 셈 (정확)","counted from the replay's takedowns (exact)"):q[5]&&q[5].g?" — "+tr("재생 구슬 줍기 기록으로 셈 (정확)","counted from the regeneration globes picked up (exact)"):"")
  +(q[4]?" — "+tr("맞힌 횟수로 센 추정","estimated from the hits")+(q[4]===2?tr(" (죽으면 줄어드는 몫은 빠짐)"," (stacks lost on death not taken off)"):""):"")}
 // life / CC once a second (h.vit, "passq" playbacks): one row a hero, over the range (or the whole game)
 function VITT(ix){let t=document.getElementById("vitb");

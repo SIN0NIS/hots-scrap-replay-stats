@@ -59,6 +59,24 @@ def table(build):
 CAL = HERE / "catalog_cal"
 
 
+# a goal in the talent's QuestData that the game doesn't use: the stacks' own milestones or no end at all
+GOALS = {"ChenAccumulatingFlame": 80, "ArtanisProtectorOfAiur": None, "ZuljinArcaniteAxes": None,
+         "StitchesHungryforMore": None, "ZagaraMasterySerratedSpines": None}
+
+
+def goals(table):
+    """quests() with the goals to show: 13 talents' QuestData ask for more than the token can hold (Frostwolf Pack 7, Max
+    6) and the reward comes at the Max - those never read as reached (2026-12-12)"""
+    out = {}
+    for t, (beh, target, cap) in table.items():
+        if t in GOALS:
+            target = GOALS[t]
+        elif target and cap:
+            target = min(target, cap)
+        out[t] = [beh, target, cap]
+    return out
+
+
 def quests(build):
     """{talent: [behavior, target, max]} — dev: catalog_cal/<build>_quests.json (made from the XML once); shipped: the
     pack's "quests". Behavior names hardly change between patches: a build without its own table takes the nearest."""
@@ -215,7 +233,87 @@ def rules(build):
     """the old hit rules (pack / catalog_cal) with the learned ones on top (quest_rules.json wins)"""
     out = dict(_rules(build))
     out.update(learned())
+    for k in HERO_ONLY:
+        if out.get(k, {}).get("t") == "HC":
+            out[k] = {**out[k], "t": "H"}
+    out.update(XML_RULES)
     return out
+
+
+# read from the XML and checked against the game's own end screen (2026-12-12, Industrial District 2026-12-10 00.09.39:
+# Veteran Marksman 100, Behemoth Armor 90 - both exact; the learned "+0.25 a hit" said 116 / 103). The stack comes with
+# the 4th shot (Give 'Em Some Pepper, +125%) that hits a hero: the hits of at least 2.2 times the plain shot around then
+_PEPPER = {"k": 0, "d": ["RaynorHeroWeaponDamage"], "t": "H", "m": "x", "x": 1.7, "v": 1, "drop": 0, "xml": 1}
+XML_RULES = {"RaynorVeteranMarksman": _PEPPER, "RaynorBehemothArmor": _PEPPER}
+
+
+def _H(d, **k):
+    """a rule counting hits on enemy heroes"""
+    return {"k": 0, "d": d if isinstance(d, list) else [d], "t": "H", "m": "n", "v": 1, "drop": 0, "xml": 1, **k}
+
+
+# read from the XML and scored against the true counts of the ~100 test playbacks (2026-12-12): the mean error of each
+# is 0 - 6 % (most under 2 %). "max seen" = the worst game where it is over 10 %.
+_FS = ["HammerangDamage", "HammerangReturnDamage", "FalstadHammerangBOOMerangDamage"]
+_LR = ["FalstadLightningRodInitialDamage", "FalstadLightningRodDamage"]
+_CF = ["ChenBreathOfFireDamage", "ChenBreathOfFireDoTDamage"]
+_FC = ["MalGanisFelClawsDamage", "MalGanisFelClawsThirdDamage"]
+XML_RULES.update({
+    "AnaShrikeVampiricRounds": _H("AnaRangedAttackDamage", m="ramp", need=5, dur=81, full=4),       # max seen .22
+    "AnduinPiercingLight": _H("AnduinChastiseDamage", m="pair", by="s", dur=20),
+    "AurielRepeatedOffenseDetainmentStrikeTalent": _H("AurielDetainmentStrikeStunHeroDamage", cap=6),
+    "ChenAccumulatingFlame": _H(_CF, v=.25, **{"and": _H(_CF, m="fatal", dur=18, v=2)}),
+    "ChromieSandBlastOnceAgainTheFirstTime": _H(["ChromieSandBlastDamage", "ChromieSandBlastPastAndFutureMeDamage"],
+                                                dd=["reset"], lk=20, drop=1),
+    "FalstadHammerangGatheringStorm": _H(_FS, dd=["sub", 8, [30, 80]], drop=1),
+    "FalstadLightningRodDishonorableDischarge": _H(_LR, m="ramp", by="s", need=3, dur=128, rst=[_LR[0]],
+                                                   **{"and": _H(_LR, m="fatal", dur=16, v=2)}),
+    "GreymaneGilneanCocktailIncendiaryElixir": _H("GreymaneGilneanCocktailSpreadDamage"),
+    "HanzoRedemption": _H("HanzoHeroWeaponDamage", m="pair", dur=160, dd=["sub", 3], drop=1),
+    "HoggerBruteForce": _H("HoggerStaggeringBlowDamage", v=2, **{"and": _H("HoggerStaggeringBlowProcDamage", v=6)}),
+    "HoggerJourneymanCooking": _H(["HoggerEzThroDynamiteDamage", "HoggerEzThroDynamiteDirectHitDamage"]),
+    "LucioSoundwaveSubwoofer": _H("LucioSoundwaveDamage", m="burst", need=3, dur=16, v=3),
+    "MalGanisFelClawsWillOfTichondrius": _H(_FC, v=.25, m="combo", fin=[_FC[1]], need=4, dur=32, bonus=1),
+    "MalthaelBlackHarvest": _H("HeroGenericDummyInterruptDamage", m="mark", dur=64, per=16),
+    "OrpheaGrowingNightmare": _H("OrpheaDreadFinalDamage", m="burst", need=3, dur=1),
+    "OrpheaMindDevourer": _H(["OrpheaDreadLineDamage", "OrpheaDreadFinalDamage"]),
+    "RehgarLightningShieldStormcaller": _H(["RehgarLightningShieldDamage", "RehgarLightningShieldElectricChargeTalentDamage",
+                                            "RehgarLightningShieldTotemicMasteryTalentDamage"]),
+    "StitchesGiftFromTheEmbalmer": _H("StitchesPutridBileDamage", dd=["reset"], drop=1),
+    "StitchesUnderPressure": _H("StitchesVileGasDamage", v=1 / 6),
+    "TassadarStaticCharge": _H("TassadarShockRayDamage", v=5, **{"and": _H("TassadarShockRayFocusedEnergiesTalentDamage", v=2)}),
+    "ThrallFrostwolfPack": _H("ThrallFeralSpiritDamage", dd=["reset"], lk=6, drop=1),
+    "XalatathVoidAdept": _H("XalatathDarkHeartRitualDetonationDamage", m="u"),                      # max seen .12
+    "ZuljinArcaniteAxes": _H(["ZuljinTwinCleaveLeftDamage", "ZuljinTwinCleaveRightDamage"], m="gap", dur=4),
+    # weapon hits + 10 a takedown (the replay's own)
+    "ArtanisProtectorOfAiur": _H(["ArtanisWeaponDamage", "ArtanisTwinBladesAmateurOpponentDamage"],
+                                 **{"and": {"k": "T", "d": ["H"], "v": 10}}),
+    # the XML is plain, but no test playback had it
+    "GallBombsAway": _H("GallRunicBlastImpactDamage"),
+    "TyrandeMasteryLunarBlaze": _H("LunarFlareDamage", **{"and": _H("LunarFlareDamage", m="fatal", dur=48, v=1)}),
+    "JunkratConcussionMineBonzerHits": _H("JunkratConcussionMineDamage",
+                                          **{"and": _H("JunkratConcussionMineDamage", m="fatal", dur=48, v=3)}),
+})
+# quests the game's scripts raise on a hero takedown: counted from the replay's own takedowns = exact (the moments matched
+# the true rises of the test playbacks, 2026-12-12). "dd": a death empties it
+TAKEDOWN_QUESTS = {
+    "TychusMasterAssassin": {"k": "T", "d": ["H"], "m": "n", "v": 1},
+    "TracerUntouchable": {"k": "T", "d": ["H"], "m": "alive", "v": 1, "dd": ["reset"]},
+    "ZuljinHeadhunter": {"k": "T", "d": ["H"], "m": "first", "v": 1},
+}
+
+
+def takedowns(trk):
+    """{player: [(loop, victim, the player was alive)]} from the replay's PlayerDeath events"""
+    out = collections.defaultdict(list)
+    for x in trk.get("player_deaths", []):
+        for p in x.get("killers", []):
+            dl = max((d["loop"] for d in trk.get("deaths", []) if d["player"] == p and d["loop"] < x["loop"]), default=None)
+            alive = dl is None or any(r["player"] == p and dl < r["loop"] <= x["loop"] for r in trk.get("revives", []))
+            out[p].append((x["loop"], x["player"], alive))
+    return out
+# learned as "heroes and minions", but the XML's token effect has the TargetIsHero validator
+HERO_ONLY = ("AlarakNegativelyCharged", "AnaShrikeVampiricRounds", "DiabloDevastatingCharge", "StukovFetidTouch")
 
 
 def target(r, players, team):
@@ -265,9 +363,10 @@ def kills(store, p, players):
     return out
 
 
-def count(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths=(), dth=None):
+def count(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths=(), dth=None, hu=None):
     """as _count2, plus rule["jb"] = [target, bonus]: the count jumps by bonus once it reaches the target"""
-    ch = _count2(rule, recs, name_of, players, p, since, cap, dmgkey, deaths, dth)
+    cap = min(x for x in (cap, rule.get("cap")) if x) if cap or rule.get("cap") else cap
+    ch = _count2(rule, recs, name_of, players, p, since, cap, dmgkey, deaths, dth, hu)
     jb = rule.get("jb")
     if not jb:
         return ch
@@ -279,20 +378,36 @@ def count(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths=
     return out
 
 
-def _count2(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths=(), dth=None):
+def after_death(dd, n):
+    """the count left after a death: see rule["dd"] in _count"""
+    if dd[0] == "reset":
+        return 0
+    if dd[0] == "sub":          # ["sub", n, [checkpoints]]: never below a checkpoint once reached
+        return max([0, n - dd[1]] + [c for c in (dd[2] if len(dd) > 2 else ()) if n >= c])
+    if dd[0] == "floor":
+        return min(n // dd[1] * dd[1], dd[2] if len(dd) > 2 else n)
+    if dd[0] == "cap":
+        return min(n, dd[1])
+    return int(n * dd[1])
+
+
+def _count2(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths=(), dth=None, hu=None):
     """rule["and"]: a second stream adding to the same count (minion kills + takedowns ...);
+    hu: the hero units {(unit, player)} (effect_history.hero_units) - a "H" target must be one of them, not a summon
+    of an enemy player (Azmodan's demons, Probius's cannons: Convection read 82 for 67, 2026-12-12);
     rule["sp"]: a cast that spends the whole count (stream {"k", "d", "t"}, once per cast)"""
     if "and" not in rule and "sp" not in rule:
-        return _count(rule, recs, name_of, players, p, since, cap, dmgkey, deaths, dth)
-    a = _count({**rule, "dd": None, "and": None, "sp": None}, recs, name_of, players, p, since, None, dmgkey, (), dth)
-    b = _count(rule["and"], recs, name_of, players, p, since, None, dmgkey, (), dth) if rule.get("and") else []
+        return _count(rule, recs, name_of, players, p, since, cap, dmgkey, deaths, dth, hu)
+    more = rule.get("and") or []           # one more stream, or a list of them
+    chs = [_count({**r_, "dd": None, "and": None, "sp": None}, recs, name_of, players, p, since, None, dmgkey, (), dth, hu, True)
+           for r_ in [rule] + (more if isinstance(more, list) else [more])]
     sp = []
     if rule.get("sp"):
-        s_ = _count({**rule["sp"], "m": "u", "v": 1}, recs, name_of, players, p, since, None, dmgkey, (), dth)
+        s_ = _count({**rule["sp"], "m": "u", "v": 1}, recs, name_of, players, p, since, None, dmgkey, (), dth, hu)
         sp = [lp for lp, _ in s_]
     # both as rises, merged in time; deaths and the cap applied on the sum
     ev = []
-    for ch in (a, b):
+    for ch in chs:
         prev = 0
         for lp, n in ch:
             ev.append((lp, n - prev))
@@ -307,38 +422,72 @@ def _count2(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, death
         elif dv is None and rule.get("lk") and n >= rule["lk"]:
             pass
         elif dv is None:
-            n = 0 if dd[0] == "reset" else max(0, n - dd[1]) if dd[0] == "sub" else min(n // dd[1] * dd[1], dd[2] if len(dd) > 2 else n) if dd[0] == "floor" else min(n, dd[1]) if dd[0] == "cap" else int(n * dd[1])
+            n = after_death(dd, n)
         else:
             n = min(n + dv, cap) if cap else n + dv
-        if not out or out[-1][1] != n:
-            out.append([lp, n])
+        if not out or out[-1][1] != int(n + 1e-6):
+            out.append([lp, int(n + 1e-6)])
     return out
 
 
-def _count(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths=(), dth=None):
+def hero_deaths(store, players, team):
+    """[(loop, player)]: the enemy heroes' deaths in a playback's death history"""
+    got = {(e["died"], e.get("dead")) for k, e in (store or {}).items()
+           if k.startswith("u") and e.get("died") and (e.get("utype") or "").startswith("Hero")
+           and e.get("dead") in players and players[e["dead"]]["team"] != team}
+    return sorted((round(d / 4096 * 16), p) for d, p in got)
+
+
+def _count(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths=(), dth=None, hu=None, raw=False):
     """[[loop, count], ...changes] of a learned rule for player p from loop since:
     rule = {"k": record kind (0 damage, 2 life steal heal, 3 heal), "d": [effect names, "@root" for a cast's root],
-    "t": target (H / A / O allies but oneself / C / N / HC / *), "m": n per record | u once per cast (root + loop) | t once per cast and target | m2 / m3 once per cast hitting 2 / 3 targets | w the amount,
-    "v": stacks per event, "dd": what a death costs - ["sub", n] / ["keep", fraction] / ["floor", step, top] (back to the last step reached, at most top) / ["cap", c] (keeps at most c) / ["reset"], "lk": n - no loss at death once the count is n (the quest done)}.
+    "t": target (H / A / O allies but oneself / C / N / HC / *), "m": n per record | u once per cast (root + loop) | t once per cast and target | m2 / m3 once per cast hitting 2 / 3 targets | x a hit of at least rule["x"] times the plain one | w the amount
+    | ramp only once rule["need"] hits have stacked up (per target, or "by": "s" for all; a stack lasts rule["dur"]
+    loops, "rst": effects that clear it, "full": what filling it gives) | pair every second hit on the same target within "dur" | burst "need" hits
+    within "dur" at once | combo "bonus" more when a "fin" effect hits after "need" hits less than "dur" loops apart | fatal an enemy hero dying at most "dur" loops after a hit
+    | first (k "T") each enemy hero's first takedown | alive (k "T") not while dead | gap a target counted at most once in "dur" loops | mark one when put on and one every "per" loops for "dur",
+    "v": stacks per event, "dd": what a death costs - ["sub", n, [checkpoints]] / ["keep", fraction] / ["floor", step, top] (back to the last step reached, at most top) / ["cap", c] (keeps at most c) / ["reset"], "lk": n - no loss at death once the count is n (the quest done)}.
     Names as quest_learn read them: name_of(number, hero, kind), no other hints. deaths: the player's death loops."""
     hero = players[p]["hero"][4:]
     team = players[p]["team"]
     want, k, t, m, v = set(rule["d"]), rule.get("k", 0), rule.get("t", "*"), rule.get("m", "n"), rule["v"]
     if k in ("K", "T"):         # kills / takedown-like from the death history: d = [class]
-        evs = sorted(x for c in want for x in kills(dth, p, players).get((k, c), ()) if x >= since)
+        td = (dth or {}).get("_td")         # the replay's own takedowns {player: [(loop, victim, alive)]}: exact
+        if k == "T" and want == {"H"} and not rule.get("aft") and td is not None:
+            evs, seen_v = [], set()
+            for x, who, alive in sorted(td.get(p, ())):
+                # first: each enemy hero counts once; alive: not while the player is dead
+                if x >= since and not (m == "first" and who in seen_v) and (alive or m != "alive"):
+                    evs.append(x)
+                    seen_v.add(who)
+        else:
+            evs = sorted(x for c in want for x in kills(dth, p, players).get((k, c), ()) if x >= since)
+        if rule.get("aft"):     # only deaths at most "dur" loops after a hit of these effects
+            own = sorted(r["loop"] for r in recs if r["src"][1] == p and r["kind"] == 0
+                         and name_of(r["effect"], hero, 0) in rule["aft"])
+            evs = [x for x in evs if any(0 <= x - y <= rule["dur"] for y in own)]
         recs = [{"kind": "K", "loop": x} for x in evs]
     if dmgkey is None and k in (2, 3):
         dmgkey = {(r["effect"], r["loop"], r["src"]) for r in recs if r["kind"] == 0}
     n, ch, seen, hit = 0.0, [], set(), {}
+    st = {}                                # ramp / pair / burst / combo: the state per target
+    fhit = {}                              # fatal / mark: target player -> loops hit
+    num = (lambda x: x) if raw else (lambda x: int(x + 1e-6))       # raw: thirds and quarters kept (summed by _count2)
+    hup = {u[1] for u in hu or ()}         # players whose hero unit is known (the others: every unit counts, as before)
+    plain = []                             # m "x": this player's hits of the effect, for the plain hit around a loop
+    if m == "x":
+        plain = [(r["loop"], r["amt"].get(100, 0)) for r in recs if r["kind"] == 0 and r["src"][1] == p
+                 and r["amt"].get(100, 0) > 1 and name_of(r["effect"], hero, 0) in want
+                 and (r["tgt"] in hu if r["tgt"][1] in hup else target(r, players, team) == "H")]
     dd = rule.get("dd")
     dq = sorted(x for x in deaths if x >= since) if dd else []
 
     def die(n, lp):
         if rule.get("lk") and n >= rule["lk"]:      # a quest done keeps its count at death
             return n
-        n = 0.0 if dd[0] == "reset" else max(0.0, n - dd[1]) if dd[0] == "sub" else float(min(n // dd[1] * dd[1], dd[2] if len(dd) > 2 else n)) if dd[0] == "floor" else float(min(n, dd[1])) if dd[0] == "cap" else float(int(n * dd[1]))
-        if not ch or ch[-1][1] != int(n):
-            ch.append([int(lp), int(n)])
+        n = float(after_death(dd, n))
+        if not ch or ch[-1][1] != num(n):
+            ch.append([int(lp), num(n)])
         return n
     for r in sorted((r for r in recs if r["kind"] == "K" or (r["src"][1] == p and r["loop"] >= since)),
                     key=lambda r: r["loop"]):
@@ -348,8 +497,8 @@ def _count(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths
             n += v
             if cap:
                 n = min(n, cap)
-            if not ch or ch[-1][1] != int(n):
-                ch.append([int(r["loop"]), int(n)])
+            if not ch or ch[-1][1] != num(n):
+                ch.append([int(r["loop"]), num(n)])
             continue
         if k == 0:
             if r["kind"] != 0:
@@ -359,6 +508,8 @@ def _count(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths
                 continue
         if t != "*":
             tg = target(r, players, team)
+            if t == "H" and r["tgt"][1] in hup and r["tgt"] not in hu:
+                continue
             if not (tg == t or (t == "HC" and tg in "HC") or (t == "O" and tg == "A" and r["tgt"][1] != p)):
                 continue
         e = name_of(r["effect"], hero, k)
@@ -372,23 +523,91 @@ def _count(rule, recs, name_of, players, p, since, cap=None, dmgkey=None, deaths
                 continue
             seen.add(u)
         elif m == "t":                  # once per cast and target
-            u = (r["root"], r["loop"], r["tgt"][0])
+            u = (r["root"], r["loop"], r["tgt"])       # (two heroes can share a unit number)
             if u in seen:
                 continue
             seen.add(u)
         elif m in ("m2", "m3"):         # once per cast that has hit 2 (3) different targets
             u = (r["root"], r["loop"])
-            hit.setdefault(u, set()).add(r["tgt"][0])
+            hit.setdefault(u, set()).add(r["tgt"])
             if len(hit[u]) != int(m[1]):
                 continue
+        elif m == "x":                  # an empowered attack: at least x times the plain hit on heroes around then
+            # (the 30th percentile within 19 s: the least one can be a hit cut by something - 124 for 54 in one game)
+            near = sorted(a for lp, a in plain if abs(lp - r["loop"]) <= 300)
+            if not near or r["amt"].get(100, 0) < rule["x"] * near[int(len(near) * 0.3)]:
+                continue
+        elif m == "ramp":
+            u = 0 if rule.get("by") == "s" else r["tgt"]
+            c, lp = st.get(u, (0, -1e9))
+            if r["loop"] - lp > rule["dur"] or e in rule.get("rst", ()):
+                c = 0
+            st[u] = (min(c + 1, rule["need"]), r["loop"])
+            if c + 1 == rule["need"]:
+                n += rule.get("full", 0)        # the stack just filled up
+            elif c < rule["need"]:
+                continue
+            if c < rule["need"]:
+                n -= v                          # (the hit that fills it gives only that)
+        elif m == "pair":
+            u = 0 if rule.get("by") == "s" else r["tgt"]
+            lp = st.pop(u, None)
+            if lp is None or r["loop"] - lp > rule["dur"]:
+                st[u] = r["loop"]
+                continue
+        elif m == "gap":                # one a target at most once in "dur" loops
+            lp = st.get(r["tgt"], -1e9)
+            if r["loop"] - lp <= rule["dur"]:
+                continue
+            st[r["tgt"]] = r["loop"]
+        elif m in ("mark", "fatal"):    # worked out at the end, with the targets' deaths
+            fhit.setdefault(r["tgt"][1], []).append(r["loop"])
+            continue
+        elif m == "burst":
+            st[0] = [x for x in st.get(0, []) if r["loop"] - x <= rule["dur"]] + [r["loop"]]
+            if len(st[0]) < rule["need"]:
+                continue
+            st[0] = []
+        elif m == "combo":              # "fin" effects: +v more when "need" hits came in the same cast before
+            if e in rule["fin"]:
+                if st.pop(0, (0, 0))[0] >= rule["need"]:
+                    n += rule["bonus"]
+            else:
+                c, lp = st.get(0, (0, -1e9))
+                st[0] = ((c if r["loop"] - lp <= rule["dur"] else 0) + 1, r["loop"])
         w = (_dmg(r["amt"]) if k == 0 else r["amt"].get(44, 0)) if m == "w" else 1
         if m == "w" and w <= 0.01:
             continue
         n += w * v
         if cap:
             n = min(n, cap)
-        if not ch or ch[-1][1] != int(n):
-            ch.append([int(r["loop"]), int(n)])
+        if not ch or ch[-1][1] != num(n):
+            ch.append([int(r["loop"]), num(n)])
+    if m == "fatal":
+        for lp, d in hero_deaths(dth, players, team):
+            if any(0 <= lp - x <= rule["dur"] for x in fhit.get(d, ())):
+                n += v
+                ch.append([int(lp), num(n)])
+    if m == "mark":         # one when the mark is put on a hero, one every "per" loops while it lasts ("dur" from the
+        #                     last time it was put on, or his death)
+        ev = []
+        for d, ls in fhit.items():
+            dls = [lp for lp, x in hero_deaths(dth, players, team) if x == d]
+            i = 0
+            while i < len(ls):
+                t0, end = ls[i], ls[i] + rule["dur"]
+                gone = next((x for x in dls if x >= t0), 1e9)
+                while i < len(ls) and ls[i] <= min(end, gone):
+                    end = ls[i] + rule["dur"]
+                    i += 1
+                end = min(end, gone)
+                x = t0
+                while x < end:
+                    ev.append(x)
+                    x += rule["per"]
+        for lp in sorted(ev):
+            n += v
+            ch.append([int(lp), num(min(n, cap) if cap else n)])
     while dq:
         n = die(n, dq.pop(0))
     return ch
@@ -454,6 +673,7 @@ def exact_done(replay):
 GLOBE_QUESTS = {"GenericTalentRegenerationMaster", "AlexstraszaCircleOfLifeAbundance", "CrusaderMasteryLawsOfHope",
                 "FirebatNewHabits", "GazloweSelfStealingStemBolts", "GuldanChaoticEnergy", "JainaFingersOfFrost",
                 "KaelthasManaAddict", "KelThuzadPhylactery", "RagnarosCatchingFire", "ValeeraVigor",
+                "ChenFreshestIngredients", "StitchesHungryforMore",
                 "ZaryaShieldAllyGiveMeTwentyQuest", "ZeratulShadowHunter"}
 
 

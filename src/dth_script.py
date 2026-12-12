@@ -303,6 +303,7 @@ def _umerge(out, recs, store, num, off, hero_u):
         groups[(e["tag"], e["died"])].append(e)
     rep = collections.Counter()
     heroic, utype, life = set(), {}, collections.defaultdict(list)
+    todo, share = [], collections.defaultdict(collections.Counter)
     for (tag, died), g in sorted(groups.items(), key=lambda kv: kv[0][1]):
         owner = g[0]["dead"]
         if sum(1 for e in g if heroes[(e["dead"], e["t"], e["effect"], A(e))]) * 2 >= len(g):
@@ -323,6 +324,18 @@ def _umerge(out, recs, store, num, off, hero_u):
                     for u in us:
                         votes[u] += 1
                     break
+        todo.append((tag, died, g, owner, keyed, votes))
+        if votes and g[0].get("utype"):
+            share[owner, g[0]["utype"]].update(votes)
+    # a record's unit number is the unit's type: one number a type. A summon that died in the same splash as its hero
+    # (same loop, same amount) also overlaps the hero's number: the type goes to the number all its deaths overlap most
+    # (2026-12-12: Probius's own number read as ProbiusPhotonCannon -> the cannon taken for the hero, Genji's hero
+    # damage 8% short)
+    for tag, died, g, owner, keyed, votes in todo:
+        own = share.get((owner, g[0].get("utype")))
+        if own:
+            top = own.most_common(1)[0][0]
+            votes = collections.Counter({u: n for u, n in votes.items() if u == top})
         unit = votes.most_common(1)[0][0] if votes else None
         used = collections.Counter()
         tgt = unit or (tag, owner)

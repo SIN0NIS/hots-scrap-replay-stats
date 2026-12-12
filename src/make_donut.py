@@ -787,7 +787,7 @@ def build(sync, meta_path):
     hits = collections.defaultdict(list)
     try:            # quest estimates: which quests count hits, and every player's damage hits in order
         import quest_table
-        QR, QT = ({}, {}) if quick else (quest_table.rules(build_no), quest_table.quests(build_no))
+        QR, QT = ({}, {}) if quick else (quest_table.rules(build_no), quest_table.goals(quest_table.quests(build_no)))
         QX = {} if quick else quest_table.exact_done(meta["replay"])
         QG = {} if quick else quest_table.globe_pickups(meta["replay"])     # regeneration globe pickups (exact quests)
     except Exception:
@@ -800,6 +800,7 @@ def build(sync, meta_path):
             QDTH = DS.load(sync)
         except Exception:
             QDTH = None
+        QDTH = {**(QDTH or {}), "_td": quest_table.takedowns(trk)}      # + the replay's own takedowns
     if QR:
         for r in sorted((r for r in recs if r["kind"] == 0), key=lambda r: r["loop"]):
             qhits[r["src"][1]].append(r)
@@ -1590,7 +1591,16 @@ def build(sync, meta_path):
                     info = QT[t["id"]]
                     ch, done = quest_table.globe_quest(QG.get(p, []), t["loop"], info[1], info[2])
                     tg = min(x for x in (info[1], info[2]) if x) if (info[1] or info[2]) else None
+                    if t["id"] == "StitchesHungryforMore":      # the speed comes every 20: no goal
+                        tg = done = None
                     qs.append([t["id"], tg, info[2], ch, 0, {"g": 1, **({"x": done} if done else {})}])
+                    continue
+                if t["id"] in quest_table.TAKEDOWN_QUESTS and t["id"] in QT and QDTH:
+                    info = QT[t["id"]]      # from the replay's own takedowns: exact (flag 0, "g": 2)
+                    ch = quest_table.count(quest_table.TAKEDOWN_QUESTS[t["id"]], [], None, players, p, t["loop"], info[2], None,
+                                           [x["loop"] for x in trk.get("deaths", []) if x["player"] == p], QDTH, HU)
+                    done = next((lp for lp, n in ch if info[2] and n >= info[2]), None)
+                    qs.append([t["id"], info[2], info[2], ch, 0, {"g": 2, **({"x": done} if done else {})}])
                     continue
                 rr = QR.get(t["id"])
                 if not rr:
@@ -1603,7 +1613,7 @@ def build(sync, meta_path):
                 if "k" in rr:           # learned from playbacks that read the true count (quest_rules.json)
                     if name_of:
                         ch = quest_table.count(rr, recs, name_of, players, p, t["loop"], info[2], dmgkey,
-                                               [x["loop"] for x in trk.get("deaths", []) if x["player"] == p], QDTH)
+                                               [x["loop"] for x in trk.get("deaths", []) if x["player"] == p], QDTH, HU)
                         qs.append([t["id"], info[1], info[2], ch, 1 + int(rr.get("drop", 0))])
                     continue
                 for r in qhits.get(p, ()):
@@ -3115,7 +3125,7 @@ function QCELL(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
 function QTIP(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
  if(QNO(q))return " — "+tr("퀘스트: 스택은 셀 수 없음","Quest: stacks can't be counted")+(s.done?tr(` · ${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,` · completed at ${clock(s.done[0])} (in the replay, exact)`):"");
  return " — "+tr("퀘스트","Quest")+": "+(s.done?tr(`${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,`completed at ${clock(s.done[0])} (in the replay, exact)`):s.reach?tr(`${clock(s.reach[0])}에 목표 ${s.tg} 도달 (추정 — 완료 시점은 리플레이에 기록되지 않음)`,`reached ${s.tg} at ${clock(s.reach[0])} (estimate — the replay doesn't record completion)`):s.tg?tr(`${s.fin}/${s.tg} 진행, 미완료`,`${s.fin}/${s.tg}, not completed`):tr(`끝 ${s.fin} · 최대 ${s.mx}`,`end ${s.fin} · max ${s.mx}`))
- +(q[5]&&q[5].g?" — "+tr("재생 구슬 줍기 기록으로 셈 (정확)","counted from the regeneration globes picked up (exact)"):"")
+ +(q[5]&&q[5].g===2?" — "+tr("리플레이의 처치 관여 기록으로 셈 (정확)","counted from the replay's takedowns (exact)"):q[5]&&q[5].g?" — "+tr("재생 구슬 줍기 기록으로 셈 (정확)","counted from the regeneration globes picked up (exact)"):"")
  +(q[4]?" — "+tr("맞힌 횟수로 센 추정","estimated from the hits")+(q[4]===2?tr(" (죽으면 줄어드는 몫은 빠짐)"," (stacks lost on death not taken off)"):""):"")}
 // life / CC once a second (h.vit, "passq" playbacks): one row a hero, over the range (or the whole game)
 function VITT(ix){let t=document.getElementById("vitb");
