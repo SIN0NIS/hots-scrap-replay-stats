@@ -30,15 +30,20 @@ null,
 "AbathurToxicNestEnvenomedNestTalent",
 "확정(XML+엔진)+특성"
 ],
+"AbathurVolatileMutationDamage": [
+"AbathurEvolveMonstrosityHotbar",
+"AbathurVolatileMutationTalent",
+"확정(XML)+특성"
+],
 "AbathurVolatileMutationDamageUltimateEvolution": [
 "AbathurEvolveMonstrosityHotbar",
 "AbathurVolatileMutationTalent",
-"확정(XML, 이름 추정)+특성"
+"확정(XML)+특성"
 ],
 "AbathurWeaponDamage": [
 "@AA",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
 ],
 "AzmodanAllShallBurnDamage": [
 "AzmodanAllShallBurn",
@@ -198,7 +203,7 @@ null,
 "ToxicNestDamage": [
 "AbathurToxicNest",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML+엔진)"
 ],
 "WitchDoctorCorpseSpidersJarDamage": [
 "WitchDoctorCorpseSpiders",
@@ -527,27 +532,32 @@ null,
 "ArtanisBladeDashFirstDamage": [
 "ArtanisBladeDash",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML+엔진)"
 ],
 "ArtanisBladeDashSecondDamage": [
 "ArtanisBladeDash",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML+엔진)"
 ],
 "ArtanisPhasePrismDamage": [
 "ArtanisPhasePrism",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
 ],
 "ArtanisSpearofAdunPurifierBeamDamage": [
 "ArtanisSpearofAdunPurifierBeam",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
 ],
 "ArtanisSpearofAdunSuppressionPulseDamage": [
 "ArtanisSpearofAdunSuppressionPulse",
 null,
 "확정(XML)"
+],
+"ArtanisTwinBladesTitanKillerTwinBladesDamage": [
+null,
+"ArtanisTwinBladesTitanKillerTalent",
+"특성만 확정"
 ],
 "ArtanisTwinBladesTitanKillerWeaponDamage": [
 "@AA",
@@ -579,7 +589,7 @@ null,
 "ArthasDeathCoilSelfCastCreateHealer": [
 "ArthasDeathCoil",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML+엔진)"
 ],
 "ArthasFrostmourneHungersDamage": [
 "@AA",
@@ -698,7 +708,7 @@ null,
 "AzmodanAllShallBurnFinalExplosionDamage": [
 "AzmodanAllShallBurn",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML+엔진)"
 ],
 "AzmodanDemonicInvasionDemonGruntWeaponDamage": [
 "AzmodanDemonicInvasion",
@@ -728,7 +738,7 @@ null,
 "AzmodanTideOfSinBlackPoolTalentDamage": [
 "AzmodanGlobeOfAnnihilation",
 "AzmodanTideOfSinBlackPoolTalent",
-"확정(XML, 이름 추정)+특성"
+"확정(XML)+특성"
 ],
 "AzmodanTrampleDamage": [
 "AzmodanTrample",
@@ -740,12 +750,12 @@ null,
 "BarbarianAncientSpearDamage": [
 "BarbarianAncientSpear",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
 ],
-"BarbarianAncientSpearRegenFuryModifyUnit": [
+"BarbarianAncientSpearMasteryPoisonDamage": [
 "BarbarianAncientSpear",
-null,
-"확정(XML, 이름 추정)"
+"BarbarianAncientSpearPoisonedSpearTalent",
+"확정(XML+엔진)+특성"
 ],
 "BarbarianBattleRageCreateHealer": [
 "BarbarianBattleRage",
@@ -790,12 +800,12 @@ null,
 "BarbarianWhirlwindDamage": [
 "BarbarianWhirlwind",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
 ],
 "BarbarianWhirlwindHeroDamage": [
 "BarbarianWhirlwind",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
 ]
 },
 "HeroButcher": {
@@ -844,7 +854,7 @@ null,
 "ChenBreathOfFireDamage": [
 "ChenBreathOfFire",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML+엔진)"
 ],
 "ChenBreathOfFireDoTDamage": [
 "ChenBreathOfFire",
@@ -884,7 +894,7 @@ null,
 "ChenWanderingKegDamage": [
 "ChenWanderingKeg",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
 ]
 },
 "HeroCho": {
@@ -965,12 +975,12 @@ null,
 "CrusaderBlessedHammerDamage": [
 "CrusaderCondemnBlessedHammerTalent",
 "CrusaderCondemnBlessedHammerTalent",
-"확정(XML, 이름 추정)+특성"
+"확정(XML)+특성"
 ],
 "CrusaderBlessedShieldBounce1Damage": [
 "CrusaderBlessedShield",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML+엔진)"
 ],
 "CrusaderBlessedShieldBounce2Damage": [
 "CrusaderBlessedShield",
@@ -980,7 +990,7 @@ null,
 "CrusaderBlessedShieldDamage": [
 "CrusaderBlessedShield",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML+엔진)"
 ],
 "CrusaderCondemnDamage": [
 "CrusaderCondemn",
@@ -1031,6 +1041,11 @@ null,
 "CrusaderShieldGlare",
 null,
 "확정(XML, 이름 추정)"
+],
+"CrusaderShieldGlareHolyRenewalCreateHealer": [
+"CrusaderShieldGlare",
+"CrusaderShieldGlareHolyRenewalTalent",
+"확정(XML, 이름 추정)+특성"
 ],
 "CrusaderWeaponDamage": [
 "@AA",
@@ -1225,7 +1240,7 @@ null,
 "CaltropsDamage": [
 "DemonHunterVault",
 "DemonHunterVaultAcrobat",
-"확정(XML, 이름 추정)+특성"
+"확정(XML)+특성"
 ],
 "DemonHunterHeroWeaponDamage": [
 "@AA",
@@ -1377,7 +1392,7 @@ null,
 "FireStompDamage": [
 "DiabloFireStomp",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML+엔진)"
 ],
 "FireStompMissileMasterySuicide": [
 "DiabloFireStomp",
@@ -1387,7 +1402,7 @@ null,
 "FireStompReturnDamage": [
 "DiabloFireStomp",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML+엔진)"
 ],
 "FireStompReturnSoulsToTheFlameDamage": [
 "DiabloFireStomp",
@@ -1397,7 +1412,7 @@ null,
 "FireStompSoulsToTheFlameDamage": [
 "DiabloFireStomp",
 "DiabloFireStompSoulsToTheFlame",
-"확정(XML, 이름 추정)+특성"
+"확정(XML)+특성"
 ],
 "OverpowerImpactSet": [
 "DiabloOverpower",
@@ -1419,7 +1434,7 @@ null,
 "DryadNaturesToxinDamage": [
 "DryadNaturesToxin",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
 ],
 "DryadNoxiousBlossomDamage": [
 "DryadNoxiousBlossom",
@@ -1451,7 +1466,7 @@ null,
 "BrightwingPhaseShiftCreateHealer": [
 "BrightwingPhaseShift",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
 ],
 "EmeraldWindDamage": [
 "BrightwingEmeraldWind",
@@ -1461,19 +1476,29 @@ null,
 "FaerieDragonWeaponDamage": [
 "@AA",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
 ]
 },
 "HeroFalstad": {
 "FalstadHammerangBOOMerangDamage": [
 "FalstadHammerangBOOMerangActive",
 null,
-"확정(XML, 이름 추정)"
+"확정(XML)"
+],
+"FalstadLightningRodDamageThunderstrikes7Stacks": [
+"DishonorableDischarge",
+"FalstadLightningRodDishonorableDischarge",
+"확정(XML)+특성"
 ],
 "FalstadTailwindSustainedWindsDamage": [
 "@AA",
 "FalstadTailwindSustainedWinds",
-"확정(XML, 이름 추정)+특성"
+"확정(XML)+특성"
+],
+"FalstadTailwindSustainedWindsImprovedDamage": [
+"@AA",
+"FalstadTailwindSustainedWinds",
+"확정(XML)+특성"
 ],
 "FalstadWeaponDamage": [
 "@AA",

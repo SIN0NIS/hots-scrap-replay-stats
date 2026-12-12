@@ -21,8 +21,9 @@ def _dirs():
     return list(dict.fromkeys(d + [PACKS]))
 
 
-NEED = ("adjust", "labels2")   # tables added to packs later: a pack without them is out of date (fetch() renews it)
+NEED = ("adjust", "labels2", "labels3")   # tables added to packs later: a pack without them is out of date (fetch() renews it)
 # labels2: effect names fixed 2026-12-10 (borrowed anchors for 97039-98348, Hogger read as Xal'atath)
+# labels3: 1-off borrowed anchors of 97039-98025 and a few of 98304-98858 corrected 2026-12-12
 
 
 @functools.lru_cache(maxsize=16)
