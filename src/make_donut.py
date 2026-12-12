@@ -2058,7 +2058,7 @@ h1{font-size:16px}.check{display:block}
 .mnote{white-space:normal}
 .phead{flex-wrap:wrap;font-size:14px}.phead b{white-space:nowrap}
 #cmp{display:block}.cgrid{display:block;overflow:visible!important}.cside{margin-bottom:16px}
-.viz-root{position:relative}#zoom{position:absolute;right:10px;top:10px!important;margin:0}#zl,#z0{display:none}#zoom button{padding:4px 10px}
+.viz-root{position:relative}#zoom{position:absolute;right:10px;top:10px!important;margin:0}#zlt{display:none}#zoom button{padding:4px 10px}
 .check{display:block;line-height:1.5;max-height:3em;overflow:hidden;cursor:pointer;font-size:12px;position:relative}.check::after{content:"▾";position:absolute;right:6px;bottom:2px;background:var(--surface-2);padding-left:4px}.check.open{max-height:none}.check.open::after{content:none}
 
 .board.mob{width:100%;border-spacing:0 2px}
@@ -2166,9 +2166,20 @@ h1#title{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0 0 8px;lin
  #zoom button{min-height:34px}
  .teams{display:flex;flex-wrap:wrap;gap:6px}.teams span{flex:1 1 auto}
 }
+/* PC layout in a narrow window (the 2D replay's panel): numbers stay on one line */
+@media (min-width:1024px) and (max-width:1240px){.board:not(.tal):not(.tp) td{white-space:nowrap}.board:not(.tal):not(.tp) tr.hr td{padding-left:4px;padding-right:5px;font-size:13.5px}.board:not(.tal):not(.tp) th{padding:4px 5px;font-size:11.5px}.board tr.hr td:first-child{width:50px;padding:0!important}.board .por{width:50px;height:42px}.board .tog{padding:4px 7px}.board td.who small{max-width:96px;overflow:hidden;text-overflow:ellipsis}}
+@media (min-width:1024px) and (max-width:1400px){#zoom{position:static!important;justify-content:flex-end;margin:0 0 6px}}
+#zl{font-size:12.5px}#zl select,#shot select{font:inherit;color:inherit;background:var(--surface-2);border:1px solid var(--grid);border-radius:8px;padding:5px 6px}#zl option,#shot option{background:var(--surface-2);color:var(--text-primary)}
+#shot{position:fixed;inset:0;z-index:60;background:#0009;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}#shot[hidden]{display:none}html:not(.embed) #scrap-bar~* #shot,html:not(.embed) body:has(#scrap-bar) #shot{padding-top:62px}
+#shot .box{position:relative;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--grid);border-radius:12px;padding:16px 18px;width:min(900px,100%);box-sizing:border-box}
+#shot h3{margin:0 0 10px;font-size:17px}#shot .x{position:absolute;right:12px;top:12px}
+#shot .shr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-size:13px}#shot .shr>b{min-width:48px}
+#shot button{min-height:34px;padding:5px 12px;border-radius:8px}#shot button[disabled]{opacity:.4;cursor:default}#shot button.on{font-weight:700;border-color:var(--hi);box-shadow:inset 0 -3px 0 var(--hi)}
+#shot label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}#shm{color:var(--text-secondary)}
+#shp{max-height:56vh;overflow:auto;border:1px solid var(--grid);border-radius:8px;background:repeating-conic-gradient(#8883 0 25%,transparent 0 50%) 0 0/18px 18px}#shp img{display:block;max-width:100%;margin:0 auto}
 </style></head>
 <body><div class="viz-root">
-<div id="zoom"><span id="zl">글자</span> <button data-z="-1">A−</button><span id="zv">100%</span><button data-z="1">A+</button><button data-z="0" id="z0">기본</button><button id="langb" title="언어 / Language">English</button><button id="themeb" title="다크/라이트 · Dark/Light">☀</button><button id="undob" disabled title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button><button id="snapb">그림 저장</button><button id="covb">집계 범위</button></div>
+<div id="zoom"><label id="zl"><span id="zlt">글자</span> <select id="zs"><option value="0.7">70%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option><option value="1.3">130%</option><option value="1.4">140%</option><option value="1.5">150%</option><option value="1.6">160%</option><option value="1.7">170%</option><option value="1.8">180%</option></select></label><button id="langb" title="언어 / Language">English</button><button id="themeb" title="다크/라이트 · Dark/Light">☀</button><button id="undob" disabled title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button><button id="snapb">그림 복사</button><button id="covb">집계 범위</button></div>
 <h1 id="title">__TITLE__</h1>
 <div id="checkbox">__CHECK__</div>
 <div id="cov"></div><div class="toprow"><div class="teams" id="teams"></div><div class="tabs" id="tabs"></div><div id="tl" class="tlx"></div></div>
@@ -2197,8 +2208,8 @@ const tr=(k,e)=>LANG==="en"?e:k,hn=h=>LANG==="en"&&h.ne?h.ne:h.name,TN=i=>i?tr("
 const by=x=>LANG==="en"?"by "+x:x+"별",By=x=>LANG==="en"?"By "+x:x+"별",OFW=p=>tr("전체의 "+p,p+" of whole"),WHYD=()=>LANG==="en"&&D.whyE?D.whyE:D.why;
 const NOTE=m=>LANG==="en"&&m.ne?m.ne:m.note,KL=d=>LANG==="en"&&d.ke?d.ke:d.killers,TLN=x=>LANG==="en"&&x.ne?x.ne:x.name;
 const NOTE_KO=document.getElementById("note").innerHTML,NOTE_EN="Values from the engine's effect records (the source of the death recap), kept for the whole game. Clicking a slice of the left donut splits it the other way (skill ↔ target) in the middle donut; clicking a middle slice lists the records where both meet on the right. <b>Estimates on</b>: the thin strip under a bar = the estimated split (XML base × level / picked talents / attacker buffs / target armor etc. / other; hatched = cut) — hero-vs-hero damage and hero healing only. <b>Off</b>: the game's records only. (Older files: \"Basic attack bonus (est.)\" = what went past the hero's base attack damage, an estimate.) \"Talent\" marks damage started by a talent. Skill names come from an effect-number table and a few may be off (shown as raw ids).";
-function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};t("snapb","그림 저장","Save picture");t("undob","↶ 되돌리기","↶ Undo");{const u=document.getElementById("undob");if(u)u.title=tr("되돌리기 (Ctrl+Z)","Undo (Ctrl+Z)")}t("covb","집계 범위","What is counted");if(document.getElementById("cov")&&document.getElementById("cov").style.display==="block")covShow();
- t("zl","글자","Text");t("z0","기본","Reset");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
+function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};t("snapb","그림 복사","Copy picture");t("undob","↶ 되돌리기","↶ Undo");{const u=document.getElementById("undob");if(u)u.title=tr("되돌리기 (Ctrl+Z)","Undo (Ctrl+Z)")}t("covb","집계 범위","What is counted");if(document.getElementById("cov")&&document.getElementById("cov").style.display==="block")covShow();
+ t("zlt","글자","Text");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
  document.getElementById("langb").textContent=LANG==="en"?"한국어":"English";document.getElementById("note").innerHTML=LANG==="en"?NOTE_EN:NOTE_KO;
  if(window.loaderLang)loaderLang()}
 const MET=[["hero","영웅 피해","대상","Hero damage","target"],["xp","경험치","대상","Experience","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자신 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","군중 제어","대상","CC dealt","target"]];
@@ -2255,25 +2266,69 @@ function applyTheme(){if(window.DONUT_SITE)TH=document.documentElement.getAttrib
 document.getElementById("themeb").onclick=()=>{TH=TH==="light"?"dark":"light";try{localStorage.setItem("donut.theme",TH)}catch(e){}applyTheme()};
 if(window.DONUT_SITE)new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 applyTheme();
-// "그림 저장": the page as it looks now (whole length, scroll boxes as shown) to a PNG — drawn through an SVG
-// foreignObject, so the icons are put in as data first (an outside image would not show in it)
-async function snap(){const btn=document.getElementById("snapb"),root=document.querySelector(".viz-root");btn.disabled=true;
- // the panel at the height of what is in it (on screen it is a window-tall box, mostly empty below the lists)
- root.classList.add("snapping");const W=root.scrollWidth,H=root.scrollHeight,cl=root.cloneNode(true);root.classList.remove("snapping");
- try{const src=[...root.querySelectorAll("img,image")],dst=[...cl.querySelectorAll("img,image")],cache={};
-  const data=u=>cache[u]||(cache[u]=fetch(u).then(r=>r.blob()).then(b=>new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)})).catch(()=>""));
-  await Promise.all(dst.map(async(e,i)=>{const at=e.tagName.toLowerCase()==="img"?"src":"href",u=e.getAttribute(at)||src[i].getAttribute("xlink:href")||"";if(u&&!u.startsWith("data:")){const d=await data(new URL(u,location.href).href);if(d)e.setAttribute(at,d);else e.remove()}}));
-  cl.querySelectorAll("#zoom,#loadbar,#tip,#why,#empty").forEach(e=>e.remove());
-  cl.style.minHeight=H+"px";cl.style.width=W+"px";cl.style.zoom="1";
-  const st=document.createElement("style");st.textContent=[...document.querySelectorAll("style")].map(s=>s.textContent).join("\n");cl.prepend(st);
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(cl)}</foreignObject></svg>`;
-  const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error("render"));im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)});
-  const s=Math.min(2,Math.sqrt(30e6/(W*H))),c=document.createElement("canvas");c.width=Math.round(W*s);c.height=Math.round(H*s);
-  const g=c.getContext("2d");g.fillStyle=TH==="light"?"#f4f5fa":"#0d0b20";g.fillRect(0,0,c.width,c.height);g.scale(s,s);g.drawImage(im,0,0);
-  const b=await new Promise(ok=>c.toBlob(ok,"image/png")),a=document.createElement("a");a.href=URL.createObjectURL(b);
-  a.download=((D&&D.replay)||"stats")+(cur.h!==null&&D?" - "+hn(D.heroes[cur.h]):"")+".png";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
- catch(e){alert(tr("그림으로 저장하지 못했습니다: ","Could not save the picture: ")+e.message)}finally{btn.disabled=false}}
-document.getElementById("snapb").onclick=snap;
+// "그림 복사": the page as it looks now, or only some of its parts, as a PNG — drawn through an SVG foreignObject, so
+// the icons are put in as data first (an outside image would not show in it). To the clipboard, or to a file.
+const SHP=[["head","경기 정보·팀 점수","Game and team scores",["title","checkbox","teams"]],["tl","사건 막대","Event bar",["tl"]],["board","점수판","Scoreboard",["bmbar","tstat","board"]],["donut","도넛","Donuts",["panel"]],["stair","누적 그래프","Growth chart",["stairbox"]]];
+const shSeen=id=>{const e=document.getElementById(id);return !!e&&e.offsetHeight>0&&e.offsetWidth>0},shAvail=()=>SHP.filter(p=>p[3].some(shSeen)).map(p=>p[0]);
+const SHD={},shData=u=>SHD[u]||(SHD[u]=fetch(u).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)})).catch(()=>""));
+function shRange(){const g=cur.rg,f=v=>Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0");
+ if(g.mode==="all")return tr("범위: 경기 전체","Range: whole game");if(g.mode==="time")return tr("범위: ","Range: ")+f(g.lo*60)+" ~ "+f(g.hi*60);
+ const n=document.querySelector("#range .now");return tr("범위: ","Range: ")+(n?n.textContent:"")}
+// parts: null = the whole page as shown; else the parts' keys. o: {k: size, cap: name and range on top, clear: no background}
+async function shDraw(parts,o){const root=document.querySelector(".viz-root");
+ root.classList.add("snapping");const W0=root.scrollWidth,pw=document.getElementById("panel").offsetWidth,sw=document.getElementById("stairbox").offsetWidth,cl=root.cloneNode(true);root.classList.remove("snapping");
+ const src=[...root.querySelectorAll("img,image")],dst=[...cl.querySelectorAll("img,image")];
+ dst.forEach((e,i)=>e._u=e.getAttribute(e.tagName.toLowerCase()==="img"?"src":"href")||src[i].getAttribute("xlink:href")||"");
+ const ss=[...root.querySelectorAll("select")];[...cl.querySelectorAll("select")].forEach((e,i)=>[...e.options].forEach((x,k)=>k===ss[i].selectedIndex?x.setAttribute("selected",""):x.removeAttribute("selected")));
+ cl.querySelectorAll("#zoom,#loadbar,#tip,#why,#empty,#cov,#shot,script").forEach(e=>e.remove());
+ let W=W0;
+ if(parts){const keep=new Set(SHP.filter(p=>parts.includes(p[0])).flatMap(p=>p[3])),q=id=>cl.querySelector("#"+id),drop=id=>{const e=q(id);if(e)e.remove()};
+  SHP.flatMap(p=>p[3]).forEach(id=>{if(!keep.has(id))drop(id)});["tabs","range","note","cmpbar","heropick"].forEach(drop);
+  if(!keep.has("board")&&cl.querySelector(".left"))cl.querySelector(".left").remove();
+  const body=["board","donut","stair"].filter(k=>parts.includes(k)),wr=cl.querySelector(".wrap");
+  if(!body.length)wr.remove();else if(body.length===1){wr.style.display="block";const one=body[0]==="donut"?pw:body[0]==="stair"?sw:0;if(one&&!MOB())W=Math.min(W0,one+32);[...wr.children].forEach(e=>{if(e.id)e.style.width="100%";e.style.maxWidth="none";e.style.margin="0"})}
+  [...cl.children].forEach(e=>{if(e.id&&!keep.has(e.id)&&!["title","checkbox"].includes(e.id)&&!e.querySelector("#"+[...keep].join(",#")))e.remove()})}
+ if(o.cap&&D){const c=document.createElement("div");c.style.cssText="font-size:13px;font-weight:600;margin:0 0 8px;color:var(--text-secondary)";
+  c.textContent=(parts&&!parts.includes("head")?(D.replay||"")+"  ·  ":"")+shRange()+(parts&&parts.includes("donut")&&!parts.includes("board")&&cur.h!==null&&!CMP()?"  ·  "+hn(D.heroes[cur.h])+(D.heroes[cur.h].player?" ("+D.heroes[cur.h].player+")":""):"");
+  const t=cl.querySelector("#checkbox")||cl.querySelector("#title");t?t.after(c):cl.prepend(c)}
+ cl.style.cssText+=";zoom:1;min-height:0;box-sizing:border-box;width:"+W+"px;"+(parts?"padding:12px 16px;":"")+(o.clear?"background:none;":"");
+ // laid out once out of sight, under the page's own width: that gives its height
+ const host=document.createElement("div");host.style.cssText="position:absolute;left:-99999px;top:0;width:"+W+"px;visibility:hidden";host.append(cl);document.body.append(host);
+ let H,w;try{H=Math.ceil(cl.getBoundingClientRect().height);w=Math.max(W,parts?0:cl.scrollWidth)}finally{host.remove()}
+ await Promise.all(dst.map(async e=>{const at=e.tagName.toLowerCase()==="img"?"src":"href",u=e._u;e.removeAttribute("loading");if(u&&!u.startsWith("data:")){const d=await shData(new URL(u,location.href).href);if(d)e.setAttribute(at,d);else e.remove()}}));
+ const st=document.createElement("style");st.textContent=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");cl.prepend(st);
+ // the SVG is at least as large as the window, so the page's width rules choose the same layout; only the content is kept
+ const vw=Math.max(innerWidth,w),vh=Math.max(innerHeight,H),svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}"><foreignObject width="${vw}" height="${vh}">${new XMLSerializer().serializeToString(cl)}</foreignObject></svg>`;
+ const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error("render"));im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)});
+ const k=Math.min(o.k||2,Math.sqrt(36e6/(w*H))),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(H*k);
+ const g=c.getContext("2d");if(!o.clear){g.fillStyle=TH==="light"?"#f4f5fa":"#0d0b20";g.fillRect(0,0,c.width,c.height)}g.scale(k,k);g.drawImage(im,0,0);
+ return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("png")),"image/png"))}
+const SHO=(()=>{const d={parts:null,k:2,cap:true,clear:false};try{return Object.assign(d,JSON.parse(localStorage.getItem("donut.shot")||"{}"))}catch(e){return d}})();
+const shName=()=>((D&&D.replay)||"stats")+(cur.h!==null&&D?" - "+hn(D.heroes[cur.h]):"")+".png";
+let shLast=null,shSeq=0;
+function shOpen(){if(!D)return;let el=document.getElementById("shot");if(!el){el=document.createElement("div");el.id="shot";document.querySelector(".viz-root").append(el);
+  el.onclick=e=>{if(e.target===el)shClose()};addEventListener("keydown",e=>{if(e.key==="Escape"&&!el.hidden){e.stopImmediatePropagation();shClose()}},true)}
+ el.hidden=false;const av=shAvail();
+ // what was chosen last time, if it is on the screen now; else the open donut, else everything
+ const want=SHO.parts&&SHO.parts.filter(k=>av.includes(k));let parts=want&&want.length?want:null;
+ el.innerHTML=`<div class="box"><button class="x" id="shx">${tr("닫기 ✕","Close ✕")}</button><h3>${tr("그림 복사","Copy picture")}</h3>
+ <div class="shr"><b>${tr("넣을 것","Include")}</b><button data-p="">${tr("화면 전체","Whole page")}</button>${SHP.map(p=>`<button data-p="${p[0]}"${av.includes(p[0])?"":` disabled title="${tr("지금 화면에 없음 — 보기에서 켜거나 영웅을 열면 고를 수 있음","Not on the page now: turn the view on or open a hero first")}"`}>${tr(p[1],p[2])}</button>`).join("")}</div>
+ <div class="shr"><b>${tr("크기","Size")}</b><select id="shk">${[[1,"보통 (1배)","Normal (1×)"],[2,"선명 (2배)","Sharp (2×)"],[3,"아주 선명 (3배)","Very sharp (3×)"]].map(x=>`<option value="${x[0]}"${SHO.k===x[0]?" selected":""}>${tr(x[1],x[2])}</option>`).join("")}</select>
+  <label><input type="checkbox" id="shc"${SHO.cap?" checked":""}> ${tr("경기 이름·범위 적기","Write the game and range")}</label><label><input type="checkbox" id="sht"${SHO.clear?" checked":""}> ${tr("배경 투명","No background")}</label></div>
+ <div class="shr"><button id="shcopy" class="on">${tr("복사","Copy")}</button><button id="shsave">${tr("PNG 파일로 저장","Save as PNG")}</button><span id="shm"></span></div>
+ <div id="shp"></div></div>`;
+ const q=x=>document.getElementById(x),msg=t=>{q("shm").textContent=t};
+ const keep=()=>{SHO.parts=parts;SHO.k=+q("shk").value;SHO.cap=q("shc").checked;SHO.clear=q("sht").checked;try{localStorage.setItem("donut.shot",JSON.stringify(SHO))}catch(e){}};
+ const make=()=>{const n=++shSeq;el.querySelectorAll("[data-p]").forEach(b=>b.classList.toggle("on",b.dataset.p?!!parts&&parts.includes(b.dataset.p):!parts));msg(tr("그리는 중…","Drawing…"));
+  shLast=shDraw(parts,SHO);shLast.then(b=>{if(n!==shSeq)return;const i=new Image();i.onload=()=>{if(n!==shSeq)return;q("shp").replaceChildren(i);msg(`${i.naturalWidth}×${i.naturalHeight} · ${b.size>1e6?(b.size/1e6).toFixed(1)+"MB":Math.round(b.size/1e3)+"KB"}`);setTimeout(()=>URL.revokeObjectURL(i.src),60000)};i.src=URL.createObjectURL(b)}).catch(e=>{if(n===shSeq)msg(tr("그리지 못했습니다: ","Could not draw it: ")+e.message)})};
+ el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const p=b.dataset.p;if(!p)parts=null;else{parts=parts?parts.includes(p)?parts.filter(x=>x!==p):[...parts,p]:[p];if(!parts.length)parts=null}keep();make()});
+ ["shk","shc","sht"].forEach(x=>q(x).onchange=()=>{keep();make()});q("shx").onclick=shClose;
+ q("shcopy").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":shLast})]);msg(tr("✔ 복사했습니다 — 카톡·디스코드·글쓰기 창에 Ctrl+V","✔ Copied: paste it with Ctrl+V"))}
+  catch(e){msg(tr("브라우저가 복사를 막았습니다 — 아래 그림을 오른쪽 클릭(폰은 길게) → 이미지 복사, 또는 파일로 저장","The browser blocked copying: right-click (long-press) the picture below → Copy image, or save it"))}};
+ q("shsave").onclick=async()=>{try{const b=await shLast,a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=shName();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}catch(e){}};
+ make()}
+function shClose(){const el=document.getElementById("shot");if(el)el.hidden=true;shSeq++;shLast=null}
+document.getElementById("snapb").onclick=shOpen;
 // "집계 범위": per hero, every ability and talent — counted from the records for certain, estimated, or not known
 // (coverage.json, judged from the game's data: does the effect leave a record, does it add to a score)
 const COVALL=__COVALL__;
@@ -2373,10 +2428,12 @@ function relShow(){const el=document.getElementById("cov");el.style.display="blo
  ${XC?`<li>${tr("<b>경험치</b>는 효과 기록이 아니라 리플레이의 1분마다 팀 출처별 경험치를 이 칸의 규칙(구슬은 주운 사람, 처치 관여는 명수로 나눔, 캠프 8칸·전장 목표 12.75칸 안)으로 나눈 값 — 게임의 경험치 기여 점수와 맞는 정도(100% − |이 규칙 ÷ 점수 − 1|). 팀 합계는 리플레이 값 그대로이고, 차이는 영웅끼리 나누는 방식에서 나옵니다.","<b>XP</b> is not from effect records: the replay's per-minute team XP by source split by this view's rules (globes to the collector, kills shared by the heroes that took part, camps 8 / objectives 12.75 tiles) — how well it matches the game's XP contribution score (100% − |rule ÷ score − 1|). Team totals are the replay's own; the gap is only in how heroes share them.")}</li>`:""}
  <li><span class="rg">&nbsp;95%↑&nbsp;</span> <span class="ry">&nbsp;85~95%&nbsp;</span> <span class="rr">&nbsp;85%↓&nbsp;</span></li></ul>${meas}</div>`;
  document.getElementById("covx").onclick=()=>{el.style.display="none"};el.onclick=e=>{if(e.target===el)el.style.display="none"}}
-function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.querySelector(".viz-root").style.zoom=Z;document.getElementById("zv").textContent=Math.round(Z*100)+"%";
- try{localStorage.setItem("donut.zoom",Z)}catch(e){}if(D){board();show()}}
-document.getElementById("zoom").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=+b.dataset.z;setZoom(d?Z+d*0.1:1)};
-try{const z=+localStorage.getItem("donut.zoom");if(z)setTimeout(()=>setZoom(z))}catch(e){}
+// the size kept apart for the narrow panel inside the 2D replay
+const ZK=document.documentElement.classList.contains("embed")?"donut.zoom.embed":"donut.zoom";
+function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.querySelector(".viz-root").style.zoom=Z;document.getElementById("zs").value=String(Z);
+ try{localStorage.setItem(ZK,Z)}catch(e){}if(D){board();show()}}
+document.getElementById("zs").onchange=e=>setZoom(+e.target.value);document.getElementById("zs").value="1";
+try{const z=+localStorage.getItem(ZK);if(z)setTimeout(()=>setZoom(z))}catch(e){}
 const SKD=()=>cur.m==="xp"&&cur.tab!=="death"?tr("출처","source"):tr("기술","skill");
 const H=()=>D.heroes[cur.h], M=()=>cur.tab==="death"?H().deaths[cur.dj]:H().m[cur.m], MT=()=>{if(cur.tab==="death")return ["d",tr("죽은 원인","Death recap"),tr("때린 쪽","attacker")];const x=MET.find(x=>x[0]===cur.m);return [x[0],tr(x[1],x[3]),tr(x[2],x[4])]},
  CMP=()=>cur.tab!=="death"&&cur.view==="cmp"&&(cur.sel.size>0||cur.tab==="stat"),CMPT=()=>cur.tab==="stat"&&cur.view==="cmp", unit=()=>{if(VM()==="n")return tr("회"," hits");const m=CMP()?D.heroes[0].m[cur.m]:M();return m.unit?" "+(m.unit==="초"?tr("초","s"):m.unit):""};
@@ -2468,8 +2525,15 @@ function refresh(){board();show();routeTell()}
 let routeQuiet=false;
 addEventListener("message",async e=>{const m=e.data;if(e.origin!==location.origin||!m||!m.donut)return;
  if(m.donut==="open"){try{await openBytes(m.buf);e.source.postMessage({donut:"opened"},location.origin)}catch(x){e.source.postMessage({donut:"error",msg:String(x&&x.message||x)},location.origin)}}
+ // {donut:"hero",player,team}: that player's donuts (a hero picked on the replay's side)
+ else if(m.donut==="hero"&&D){const c=D.heroes.map((h,i)=>[h,i]).filter(([h])=>h.player===m.player),x=c.find(([h])=>h.team===m.team)||c[0];
+  if(x&&cur.h!==x[1]&&cur.tab!=="death"){if(!PN().includes("donut"))cur.panes=[PN()[0],"donut"];cur.h=x[1];cur.a=cur.b=null;cur.view="one";refresh()}}
+ // {donut:"shot",id,ask|parts,k,cap,clear}: what can be drawn now / that picture, for the replay's own "그림 복사"
+ else if(m.donut==="shot"){const a={donut:"shot",id:m.id};try{if(!D)throw new Error("empty");if(m.ask)a.avail=shAvail();else a.blob=await shDraw(m.parts,m)}catch(x){a.err=String(x&&x.message||x)}e.source.postMessage(a,location.origin)}
  else if(m.donut==="range"&&D){const g=cur.rg;if(!m.r)g.mode="all";else{g.mode="time";g.lo=m.r[0]/60;g.hi=m.r[1]/60}cur.a=cur.b=null;routeQuiet=true;try{refresh()}finally{routeQuiet=false}}});
-function routeTell(){if(routeQuiet||window.parent===window)return;const g=cur.rg;try{window.parent.postMessage({donut:"range",r:g.mode==="all"?null:g.mode==="time"?[g.lo*60,g.hi*60]:undefined},location.origin)}catch(e){}}
+const ROUTE_HOST=document.documentElement.classList.contains("embed")?window.parent!==window?window.parent:window.opener:null;   // the replay page: around this one, or the one that opened it as a window
+if(ROUTE_HOST&&ROUTE_HOST===window.opener)addEventListener("load",()=>{try{ROUTE_HOST.postMessage({donut:"ready"},location.origin)}catch(e){}});
+function routeTell(){if(routeQuiet||!ROUTE_HOST)return;const g=cur.rg;try{ROUTE_HOST.postMessage({donut:"range",r:g.mode==="all"?null:g.mode==="time"?[g.lo*60,g.hi*60]:undefined},location.origin)}catch(e){}}
 // what the panel shows on the stats tab: one hero (view "one") or the picked heroes of each team side by side ("cmp")
 function show(){if(cur.tab==="death"){undoMark();return}if(CMP())drawCmp();else if(cur.h!==null)draw();save();undoMark()}
 /* undo: every change of the view (picks, metric, tab, range, open panel ...) is remembered as a copy of `cur`;
