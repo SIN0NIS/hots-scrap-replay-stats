@@ -32,9 +32,9 @@ GLOBE_LIFE = 96             # loops: a globe still there this long timed out (no
 NEAR = 4                    # loops: a live point this close counts (live points are 2 loops apart)
 SRC = ("MinionXP", "CreepXP", "StructureXP", "HeroXP", "TrickleXP")
 # event labels: ko, en
-LAB = {"lh": ("돌격병 막타", "Minion last hits"), "globe": ("경험치 구슬", "XP globes"),
-       "camp": ("용병 캠프", "Merc camps"), "obj": ("오브젝트", "Objectives"), "struct": ("건물", "Structures"),
-       "hero": ("영웅 처치", "Hero kills"), "time": ("시간 흐름 (팀 공통)", "Over time (whole team)"),
+LAB = {"lh": ("돌격병 처치", "Minion last hits"), "globe": ("경험치 구슬", "XP globes"),
+       "camp": ("용병 캠프", "Merc camps"), "obj": ("전장 목표", "Objectives"), "struct": ("구조물", "Structures"),
+       "hero": ("영웅 처치", "Hero kills"), "time": ("시간 경과 (팀 공통)", "Over time (whole team)"),
        "team": ("팀 몫 (아무도 없음)", "Team share (nobody there)")}
 
 
@@ -302,6 +302,6 @@ if __name__ == "__main__":
         for _, key, v in r["xp"].get(p, ()):
             c[key] += v
         contrib = sum(v for kk, v in c.items() if kk != "time")
-        print(f"{p:2} {str(names[p])[:6]:6} 막타 {row[0]:3} 관여 {row[1]:3} 단독 {row[2]:3} 함께 {row[3]:3} 몫 {row[4]:5.1f} 구슬 {row[7]:3}"
+        print(f"{p:2} {str(names[p])[:6]:6} 처치 {row[0]:3} 관여 {row[1]:3} 단독 {row[2]:3} 함께 {row[3]:3} 몫 {row[4]:5.1f} 구슬 {row[7]:3}"
               f" | 기여 계산 {contrib:6.0f} 점수 {xpsc[p]:6} ({100 * (contrib / xpsc[p] - 1) if xpsc[p] else 0:+.1f}%) "
               + " ".join(f"{k} {v:.0f}" for k, v in sorted(c.items())))

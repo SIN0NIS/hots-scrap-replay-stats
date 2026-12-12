@@ -20,7 +20,7 @@ import json, math, bisect, pathlib, collections
 
 HERE = pathlib.Path(__file__).resolve().parent
 _TABLE = None
-GLOBE, FOUNTAIN = "회복 구슬", "치유의 샘"
+GLOBE, FOUNTAIN = "재생의 구슬", "치유의 샘"
 EN = {GLOBE: "Regeneration Globe", FOUNTAIN: "Healing Fountain"}
 
 

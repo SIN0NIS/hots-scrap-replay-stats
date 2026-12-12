@@ -13,18 +13,18 @@ TIER_NAMES = ("1-3", "4-6", "7-9", "10-12", "13-15", "16-19", "20+")
 # cumulative values the keyframes give every 10 s (replay_analyze.py): split by talent tier
 TIER_KEYS = ("HeroDamage", "SiegeDamage", "Healing", "DamageTaken", "ExperienceContribution")
 SCORE_LABELS = [
-    ("HeroDamage", "영웅 피해"), ("SiegeDamage", "공성 피해"), ("StructureDamage", "└ 건물"),
+    ("HeroDamage", "영웅 피해"), ("SiegeDamage", "공성 피해"), ("StructureDamage", "└ 구조물"),
     ("MinionDamage", "└ 돌격병"), ("CreepDamage", "└ 용병·캠프"), ("SummonDamage", "└ 소환수"),
     ("DamageTaken", "받은 피해"), ("DamageSoaked", "받아 낸 피해"), ("Healing", "치유"), ("SelfHealing", "자기 치유"),
     ("ProtectionGivenToAllies", "보호막(아군)"), ("ExperienceContribution", "경험치 기여"),
     ("Takedowns", "관여"), ("SoloKill", "처치"), ("Assists", "도움"), ("Deaths", "죽음"),
     ("TimeSpentDead", "죽어 있던 시간(초)"), ("TimeCCdEnemyHeroes", "적 군중 제어(초)"),
-    ("TimeStunningEnemyHeroes", "기절(초)"), ("TimeRootingEnemyHeroes", "속박(초)"), ("TimeSilencingEnemyHeroes", "침묵(초)"),
+    ("TimeStunningEnemyHeroes", "기절(초)"), ("TimeRootingEnemyHeroes", "이동 불가(초)"), ("TimeSilencingEnemyHeroes", "침묵(초)"),
     ("TeamfightHeroDamage", "한타 영웅 피해"), ("TeamfightDamageTaken", "한타 받은 피해"), ("TeamfightHealingDone", "한타 치유"),
     ("MinionKills", "돌격병 처치"), ("RegenGlobes", "재생의 구슬"), ("MercCampCaptures", "용병 점령"),
     ("EscapesPerformed", "탈출"), ("OutnumberedDeaths", "수적 열세 죽음"), ("HighestKillStreak", "최고 연속 처치"),
 ]
-XP_LABELS = [("MinionXP", "돌격병"), ("CreepXP", "용병·캠프"), ("StructureXP", "건물"), ("HeroXP", "영웅 처치"), ("TrickleXP", "자동 획득")]
+XP_LABELS = [("MinionXP", "돌격병"), ("CreepXP", "용병·캠프"), ("StructureXP", "구조물"), ("HeroXP", "영웅 처치"), ("TrickleXP", "자동 획득")]
 
 
 def names(lang="kokr"):

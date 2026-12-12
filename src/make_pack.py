@@ -122,7 +122,7 @@ def main(build):
             "names_en": GD.strings(build, "en")["strings"],
             "herodata": hd, "buttons": buttons, "portraits": portraits, "cc": cc(build), "units": units(build),
             "adjust": __import__("adjust").table(build),      # estimated damage / healing breakdown (added later)
-            "labels3": 1,   # anchors corrected 2026-12-12 (gamedata.NEED)
+            "labels4": 1, "labels3": 1,   # anchors corrected 2026-12-12 (gamedata.NEED)
             "labels2": 1}   # effect naming of 2026-12-10 (borrowed anchors): in NEED, so older packs are fetched again
     try:    # quest talent -> token behavior (2026-12-10; not in NEED: a pack without it borrows the nearest pack's,
         # quest_table.quests). A patch with no extracted XML (97039-98285) has none of its own.

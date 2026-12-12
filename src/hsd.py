@@ -309,7 +309,7 @@ def save_quick(replay, out_dir):
     D = MD.build(None, meta)
     out = pathlib.Path(out_dir) / f"{D['replay']} (간이).hsd"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(dumps(D, [None, "간이 통계 — 리플레이 파일만으로 만든 값(기록 점수·킬/죽음·레벨·특성). 기술별·대상별 나눔과 "
+    out.write_bytes(dumps(D, [None, "간이 통계 — 리플레이 파일만으로 만든 값(기록 점수·처치/죽음·레벨·특성). 기술별·대상별 나눔과 "
                                    "시간 범위의 피해·치유는 [통계 만들기]로 재생해서 만든 자세한 통계에서 볼 수 있습니다" + note[0],
                                    "Quick stats — from the replay file alone (recorded scores, kills / deaths, levels, talents). The split by "
                                    "skill and target and damage / healing over a time range need the detailed stats ([Make stats], played through)" + note[1]]))
@@ -334,15 +334,20 @@ function decodeHsd(o){
  const I=o.icons,ic=i=>i>=0?I[i]:null,rows=(f,c,J)=>{const r=[];for(let i=0;i<f.length;i+=4)r.push(f.slice(i,i+4));if(c||J)r.forEach((x,j)=>x.push(c?c[j]:null));if(J)r.forEach((x,j)=>{if(J[j])x.push(J[j])});return r};
  const d={gd:o.gd||null,cv:o.cv||0,replay:o.replay,ver:o.ver||"",gates:o.gates,slot:o.slot,end:o.end,teams:o.teams,who:o.who,whoE:o.whoE,why:WHY0,whyE:WHYE0,check:o.check,quick:!!o.quick,events:o.events||null,whoIcon:{}};
  for(const k in o.whoIcon)d.whoIcon[k]=ic(o.whoIcon[k]);
+ // files made before 2026-12-12 hold our own words: shown in the game's official Korean (skill names like 속박의 원반 stay)
+ const KW=[["기타 (전장 오브젝트 등)","기타 (전장 목표 등)"],["전장 오브젝트","전장 목표"],["오브젝트","전장 목표"],["막타","처치"],["라인 용병","공격로 용병"],["평타는","일반 공격은"],["평타로","일반 공격으로"],["평타","일반 공격"],["건물","구조물"],["둔화","감속"],["(속박)","(이동 불가)"],["기절·속박","기절·이동 불가"],["회복 구슬","재생의 구슬"],["자가 치유","자신 치유"],["비컨","신호기"],["공성 용병","공성 캠프"],["투사 용병","투사 캠프"],["해적 용병","금화 캠프"],["지원 용병","지원 캠프"],["시간 흐름은","시간 경과는"],["시간 흐름을","시간 경과를"],["시간 흐름","시간 경과"],["CC ","군중 제어 "]],
+  KX={"골렘":"무덤 골렘","로봇":"트리글라브 수호자"},ko=s=>typeof s!=="string"||!/[가-힣]/.test(s)?s:KX[s]||KW.reduce((x,[a,b])=>x.split(a).join(b),s),kd=x=>Array.isArray(x)?x.map(kd):x&&typeof x==="object"?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,kd(v)])):ko(x);
+ d.who=kd(o.who);if(d.events)d.events=kd(d.events);d.whoIcon=Object.fromEntries(Object.entries(d.whoIcon).map(([k,v])=>[ko(k),v]));
+ o.sk.forEach(s=>{s[0]=ko(s[0]);if(/^\(|^[가-힣]/.test(s[5]||""))s[5]=ko(s[5])});o.heroes.forEach(h=>{for(const k in h.m)if(h.m[k].note)h.m[k].note=ko(h.m[k].note)});
  d.sk=o.sk.map(([n,t,ob,u,i,id,e])=>({n,e,t:!!t,o:!!ob,u:u||null,i:ic(i),id}));
  const RAWSK={VehicleDragonKnightBullRushDamage:["용기사 · 맹렬한 돌진","Dragon Knight · Savage Charge","abilitytalents/storm_ui_icon_dragonknight_savagecharge.png"],
   DragonFireBreathDamage:["용기사 · 화염 숨결","Dragon Knight · Flame Breath","abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"],
   VehicleDragonDragonFireBreathNapalmDamage:["용기사 · 화염 숨결 (불길)","Dragon Knight · Flame Breath (burn)","abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"],
-  VehicleDragonKnightAttackDamage:["용기사 · 평타","Dragon Knight · Basic attack","abilitytalents/storm_ui_icon_talent_autoattack_base.png"],
-  ZagaraRoachAttackDamage:["감염된 강하 · 바퀴 평타","Infested Drop · Roach attack","abilitytalents/storm_ui_icon_zagara_infesteddrop.png"],
-  TassadarArchonSplashDamage:["집정관 · 평타 (튀는 피해)","Archon · Basic attack (splash)","abilitytalents/storm_ui_icon_tassadar_archon.png"],
-  TassadarArchonWeaponDamage:["집정관 · 평타","Archon · Basic attack","abilitytalents/storm_ui_icon_tassadar_archon.png"],
-  AnubarakShieldRefreshDummyDamage:["평타","Basic attack","abilitytalents/storm_ui_icon_talent_autoattack_base.png"]};   // effects the game files give no name: shown by their raw id before (Dragon Knight, 2026-12-09)
+  VehicleDragonKnightAttackDamage:["용기사 · 일반 공격","Dragon Knight · Basic attack","abilitytalents/storm_ui_icon_talent_autoattack_base.png"],
+  ZagaraRoachAttackDamage:["감염된 강하 · 바퀴 일반 공격","Infested Drop · Roach attack","abilitytalents/storm_ui_icon_zagara_infesteddrop.png"],
+  TassadarArchonSplashDamage:["집정관 · 일반 공격 (튀는 피해)","Archon · Basic attack (splash)","abilitytalents/storm_ui_icon_tassadar_archon.png"],
+  TassadarArchonWeaponDamage:["집정관 · 일반 공격","Archon · Basic attack","abilitytalents/storm_ui_icon_tassadar_archon.png"],
+  AnubarakShieldRefreshDummyDamage:["일반 공격","Basic attack","abilitytalents/storm_ui_icon_talent_autoattack_base.png"]};   // effects the game files give no name: shown by their raw id before (Dragon Knight, 2026-12-09)
  d.sk.forEach(s=>{const r=RAWSK[s.n];if(r){s.n=r[0];s.e=r[1];if(!s.i)s.i=r[2]}});
  d.heroes=o.heroes.map(h=>{const x=Object.assign({},h);x.icon=ic(h.icon);x.m={};
   for(const k in h.m){const v=Object.assign({},h.m[k]);v.rows=rows(v.r,v.c,v.j);if(v.raw)v.raw=rows(v.raw.r,v.raw.c);delete v.r;delete v.c;delete v.j;x.m[k]=v}
@@ -395,7 +400,7 @@ function emptyText(){const R="https://github.com/SIN0NIS/hots-scrap-replay-stats
   :tr("설치 없이 사이트에서도 열 수 있습니다(폰 포함): ","You can also open files on the site, nothing to install (phones too): ")+a(S,"hotscrap.com/donut"))+"</div>"}
 // the loader's own words, again on a language switch
 function loaderLang(){const t=(id,k,e)=>{const x=document.getElementById(id);if(x)x.textContent=tr(k,e)};
- t("pick","경기 파일 열기 (.hsd)","Open game file (.hsd)");t("hint","파일을 이 창에 끌어다 놓아도 됩니다","or drop a file on this window");
+ t("pick","경기 파일 열기 (.hsd)","Open game file (.hsd)");t("fxgo","패치별 효과 통계","Effects per patch");t("hint","파일을 이 창에 끌어다 놓아도 됩니다","or drop a file on this window");
  const em=document.getElementById("empty");if(em)em.innerHTML=emptyText();
  const o=document.querySelector("#list option[value='']");if(o)o.textContent=tr("내 경기 목록…","My games…");
  if(D)gameHead();else document.getElementById("title").textContent=tr("리플레이 세부 통계","Replay Detailed Stats")}
@@ -404,6 +409,8 @@ function openFile(f){f.arrayBuffer().then(openBytes).catch(e=>alert(tr("파일�
 (function(){
  const root=document.querySelector(".viz-root"),bar=document.createElement("div");bar.id="loadbar";
  bar.innerHTML='<button id="pick">경기 파일 열기 (.hsd)</button><input type="file" id="fileIn" hidden><select id="list" hidden></select><span id="hint">파일을 이 창에 끌어다 놓아도 됩니다</span>';
+ // the site: the per-patch effect statistics stay one click away, a game open or not
+ if(window.DONUT_SITE){const f=document.createElement("button");f.id="fxgo";f.onclick=()=>{location.href="effects/"};bar.querySelector("#pick").after(f)}
  root.insertBefore(bar,root.firstChild);
  const em=document.createElement("div");em.id="empty";em.innerHTML=emptyText();
  document.querySelector(".wrap").before(em);

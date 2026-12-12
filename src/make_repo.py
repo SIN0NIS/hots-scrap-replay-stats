@@ -59,7 +59,7 @@ def site():
     if fx.exists():
         (SITE / "effects").mkdir(exist_ok=True)
         t = fx.read_text(encoding="utf-8")
-        t = t.replace("</head>", '<meta name="description" content="히오스 리플레이에 남는 효과를 패치별로 영웅·돌격병·캠프·건물·오브젝트로 나눠 보는 통계"></head>', 1)
+        t = t.replace("</head>", '<meta name="description" content="히오스 리플레이에 남는 효과를 패치별로 영웅·돌격병·캠프·구조물·전장 목표로 나눠 보는 통계"></head>', 1)
         t = t.replace("<main>", '<main data-no-i18n><p><a href="../" style="color:inherit">‹ 리플레이 세부 통계</a></p>', 1)
         t = t.replace("</body>", '<script src="../../shared/scrap.js" defer></script></body>', 1)
         (SITE / "effects" / "index.html").write_text(t, encoding="utf-8")

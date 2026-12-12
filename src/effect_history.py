@@ -182,7 +182,8 @@ class Names:
             return self.exact[num]
         k = bisect.bisect_right(self.keys, num) - 1
         offs = []
-        for i in (k, k + 1, k - 1, k + 2):
+        # past the last anchor only its own offset holds: an earlier one would pull a battleground's number into the list
+        for i in (k, k + 1, k - 1, k + 2) if k < len(self.anc) - 1 else (k,):
             if 0 <= i < len(self.anc) and self.anc[i][1] not in offs and \
                     (self.anc[i][0] not in self.lone or abs(num - self.anc[i][0]) <= 3):
                 offs.append(self.anc[i][1])

@@ -51,20 +51,20 @@ KS_FIELD = {"HeroDamage": "hero", "StructureDamage": "struct", "SiegeDamage": "s
             "Healing": "heal", "ExperienceContribution": "xp"}
 
 OUT_DIR = HERE.parent / "통계 결과"
-OTHER = {11: "돌격병·건물", 12: "돌격병·건물", 15: "용병·중립"}
-AA_BASE = "평타"
-AA_PLUS = "평타 추가분 (추정)"
+OTHER = {11: "돌격병·구조물", 12: "돌격병·구조물", 15: "용병·중립"}
+AA_BASE = "일반 공격"
+AA_PLUS = "일반 공격 추가분 (추정)"
 BOARD = ["SoloKill", "Assists", "Deaths", "SiegeDamage", "HeroDamage", "Healing", "SelfHealing", "ExperienceContribution",
          "CreepDamage", "DamageTaken", "TimeCCdEnemyHeroes", "TimeSpentDead"]   # from CreepDamage on: extra columns, not on the game's board
-OBJ = "전장 오브젝트 (탑승 등)"
+OBJ = "전장 목표 (탑승 등)"
 RECAP = 15 * 16       # death recap window: the last 15 s before a death (game loops)
-XP_WHO = {"lh": "돌격병", "globe": "돌격병", "camp": "용병", "obj": "기타 (전장 오브젝트 등)", "struct": "건물", "hero": "적 영웅",
+XP_WHO = {"lh": "돌격병", "globe": "돌격병", "camp": "용병", "obj": "기타 (전장 목표 등)", "struct": "구조물", "hero": "적 영웅",
           "time": "시간", "team": "팀"}     # experience: where it came from (the donut's second split)
 SLOT = 5               # seconds per time slot of the rows (the page's time / level range filter; 15 before 2026-12-10)
 # what is not read straight off the game's records: shown hatched (slice) or flagged (whole measure), with why and how
 WHY = {
-    "aa": ("평타 추가분 (추정)",
-           "게임 기록에는 평타 한 방의 최종 피해만 남고, 기본 공격력과 특성·버프·치명타로 늘어난 몫이 나뉘어 있지 않음.",
+    "aa": ("일반 공격 추가분 (추정)",
+           "게임 기록에는 일반 공격 한 방의 최종 피해만 남고, 기본 공격력과 특성·버프·치명타로 늘어난 몫이 나뉘어 있지 않음.",
            "영웅 기본 공격력(영웅 데이터의 무기 피해) × (1 + 레벨당 성장률)^(그 순간 팀 레벨 − 1) 을 기본 몫으로 두고, "
            "실제 한 방 피해에서 그걸 넘은 만큼을 추가분으로 셈. 상대 방어력·피해 감소가 있으면 추가분이 실제보다 작게 잡힘."),
     "other": ("이름 확인 안 됨",
@@ -82,28 +82,28 @@ WHY = {
            "(1~3칸 어긋날 수 있음).",
            "후보 중 기록 종류(피해/치유)와 맞고, 이 영웅 이름이 들어가고, 가장 가까운 것. 양과 대상은 기록 그대로(정확)."),
     "none": ("기록 없음 (점수 나머지)",
-             "리플레이 점수에는 있지만 그 몫에 해당하는 효과 기록이 하나도 잡히지 않음. 치유·자가 치유에서는 주로 버프로 "
-             "계속 차는 지속 회복과 치유의 샘·회복 구슬(영웅 기술 기록이 아님), 미니언을 때려 얻은 흡혈(미니언이 저장 전에 죽으면 기록이 사라짐).",
+             "리플레이 점수에는 있지만 그 몫에 해당하는 효과 기록이 하나도 잡히지 않음. 치유·자신 치유에서는 주로 버프로 "
+             "계속 차는 지속 회복과 치유의 샘·재생의 구슬(영웅 기술 기록이 아님), 돌격병을 때려 얻은 흡혈(돌격병이 저장 전에 죽으면 기록이 사라짐).",
              "이 조각 = 점수 − 기록으로 나눈 몫. 기술·대상은 알 수 없음."),
     "scaled": ("합계는 정확, 비율은 추정",
                "돌격병·용병·소환수는 게임이 10초마다 저장하기 전에 죽으면 그 기록이 사라져 일부만 잡힘.",
                "합계 = 리플레이에 저장된 점수(정확). 기술·대상 비율 = 잡힌 기록의 비율로 나눔. 범위를 지정하면 경기 전체의 "
                "배율을 그대로 씀."),
     "lust": ("남에게 준 흡혈 (추정)",
-             "이 기술은 아군에게 평타 흡혈 버프를 걸고 그 회복을 시전자의 치유 점수로 치지만, 버프가 붙여 준 흡혈은 게임 기록에 "
+             "이 기술은 아군에게 일반 공격 흡혈 버프를 걸고 그 회복을 시전자의 치유 점수로 치지만, 버프가 붙여 준 흡혈은 게임 기록에 "
              "남지 않음.",
              "리플레이 명령 기록에서 시전 시점을 찾고(특성을 고른 뒤 처음 쓴 기술, 재사용 대기시간 간격), 그 뒤 지속시간 동안 "
-             "아군 평타 피해 기록 × 흡혈 비율. '기록 없음' 몫을 넘지 않게 자름. 시전 범위 밖 아군도 넣고, 죽은 미니언에게 준 "
-             "평타는 기록이 빠져 조금 적게 잡힐 수 있음."),
+             "아군 일반 공격 피해 기록 × 흡혈 비율. '기록 없음' 몫을 넘지 않게 자름. 시전 범위 밖 아군도 넣고, 죽은 돌격병에게 준 "
+             "일반 공격은 기록이 빠져 조금 적게 잡힐 수 있음."),
     "lustrec": ("남에게 준 흡혈",
-                "이 기술은 아군에게 평타 흡혈 버프를 걸고, 게임은 그 흡혈을 시전자의 치유 점수로 침(흡혈한 아군의 자가 치유가 "
-                "아님: 12-08 용의 둥지 그레이메인 자가 치유 0, 11-28 블랙하트 항만 레가르 치유 점수 − 기록 = 아군·자신 흡혈 합과 같음).",
-                "회복량은 흡혈 기록 그대로(정확). 리플레이 명령 기록에서 시전 시각을 찾고 지속시간 안에 아군 평타로 생긴 회복 기록을 "
+                "이 기술은 아군에게 일반 공격 흡혈 버프를 걸고, 게임은 그 흡혈을 시전자의 치유 점수로 침(흡혈한 아군의 자신 치유가 "
+                "아님: 12-08 용의 둥지 그레이메인 자신 치유 0, 11-28 블랙하트 항만 레가르 치유 점수 − 기록 = 아군·자신 흡혈 합과 같음).",
+                "회복량은 흡혈 기록 그대로(정확). 리플레이 명령 기록에서 시전 시각을 찾고 지속시간 안에 아군 일반 공격으로 생긴 회복 기록을 "
                 "시전자 쪽으로 옮김, 대상 = 흡혈한 아군. 그 시간에 아군이 원래 가진 흡혈(특성 등)도 같이 옮겨질 수 있음."),
     "leechfit": ("남에게 준 흡혈 (XML 규칙)",
                  "게임 데이터(XML)가 이 버프의 흡혈을 거는 사람의 치유 점수로 정해 둠(VitalDamageLeechScoreArray = Healing: 아나 "
                  "나노 강화제, 말가니스 흡혈 오라). 흡혈 기록은 흡혈한 아군 이름으로 남음.",
-                 "10초 칸마다, 아군의 평타 흡혈 기록 중 그 아군의 자가 치유 점수를 넘는 몫이면서 거는 사람의 치유 점수에 빈자리가 "
+                 "10초 칸마다, 아군의 일반 공격 흡혈 기록 중 그 아군의 자신 치유 점수를 넘는 몫이면서 거는 사람의 치유 점수에 빈자리가 "
                  "있는 만큼만 옮김. 대상 = 흡혈한 아군."),
     "ashield": ("아군에게 건 보호막",
                 "게임 데이터(XML)가 이 보호막이 막은 피해를 거는 사람의 치유 점수로 정해 둠(ModifyScoreArray = Healing). 자기에게 "
@@ -111,29 +111,29 @@ WHY = {
                 "팀원이 맞을 때 보호막에 막힌 양을 10초 칸마다 더해, 그 칸의 치유 점수 중 기록으로 설명 안 되는 몫까지만 넣음. "
                 "누구의 보호막인지는 기록에 없어서, 같은 팀에 보호막 주는 영웅이 둘이면 서로 섞일 수 있음."),
     "shield": ("자기 보호막 (막은 피해)",
-               "게임은 자기 보호막이 막은 피해를 자가 치유 점수에 넣지만, 보호막은 치유 기록을 남기지 않음. 아군이 걸어 준 보호막은 "
-               "받은 쪽 자가 치유에 들어가지 않음(받기만 한 영웅은 자가 치유 0).",
-               "맞은 기록의 '보호막에 막힘' 양을 10초 칸마다 더해, 그 칸의 자가 치유 점수 중 기록으로 설명 안 되는 몫까지만 넣음. "
-               "기록으로는 누가 건 보호막인지 몰라서, 같은 칸에 아군 보호막과 회복 구슬 등이 겹치면 조금 섞일 수 있음."),
-    "cc": ("가한 CC 전체가 추정",
-           "게임은 CC 시간을 종류별(기절·속박·침묵·나머지) 합계로만 저장하고, 어떤 기술로 누구에게 걸었는지는 남기지 않음.",
-           "적 영웅을 맞힌 기록마다 그 기술의 효과 트리(게임 XML)에서 찾은 CC 지속시간을 더해 기술·대상 비율을 내고, "
-           "종류별 점수에 맞춤. 같은 CC 는 앞의 것이 끝난 뒤에만 다시 셈. 정화·CC 감소·특성의 지속시간 변화는 반영 안 됨."),
+               "게임은 자기 보호막이 막은 피해를 자신 치유 점수에 넣지만, 보호막은 치유 기록을 남기지 않음. 아군이 걸어 준 보호막은 "
+               "받은 쪽 자신 치유에 들어가지 않음(받기만 한 영웅은 자신 치유 0).",
+               "맞은 기록의 '보호막에 막힘' 양을 10초 칸마다 더해, 그 칸의 자신 치유 점수 중 기록으로 설명 안 되는 몫까지만 넣음. "
+               "기록으로는 누가 건 보호막인지 몰라서, 같은 칸에 아군 보호막과 재생의 구슬 등이 겹치면 조금 섞일 수 있음."),
+    "cc": ("군중 제어 전체가 추정",
+           "게임은 군중 제어 시간을 종류별(기절·이동 불가·침묵·나머지) 합계로만 저장하고, 어떤 기술로 누구에게 걸었는지는 남기지 않음.",
+           "적 영웅을 맞힌 기록마다 그 기술의 효과 트리(게임 XML)에서 찾은 군중 제어 지속시간을 더해 기술·대상 비율을 내고, "
+           "종류별 점수에 맞춤. 같은 군중 제어는 앞의 것이 끝난 뒤에만 다시 셈. 정화·군중 제어 감소·특성의 지속시간 변화는 반영 안 됨."),
 }
 # heroics / talents whose healing the game credits to the caster but leaves no record (a buff gives allies life steal)
 LEECH_GIVERS = {"RehgarBloodlust": ("RehgarBloodlust", 6, 0.3, 90)}
-CC_KINDS = [("TimeStunningEnemyHeroes", "기절"), ("TimeRootingEnemyHeroes", "속박"), ("TimeSilencingEnemyHeroes", "침묵")]
+CC_KINDS = [("TimeStunningEnemyHeroes", "기절"), ("TimeRootingEnemyHeroes", "이동 불가"), ("TimeSilencingEnemyHeroes", "침묵")]
 # English: the .hsd carries both languages (the viewer switches); game names come from the enus strings, the tool's
 # own labels from here
-TERM_EN = {"돌격병 막타": "Minion last hits", "경험치 구슬": "XP globes", "용병 캠프": "Merc camps", "오브젝트": "Objectives",
-           "영웅 처치": "Hero kills", "시간 흐름 (팀 공통)": "Over time (whole team)", "팀 몫 (아무도 없음)": "Team share (nobody there)",
-           "시간": "Time", "팀": "Team", "자신": "Self", "돌격병·건물": "Minions·Structures", "용병·중립": "Mercs·Neutral", "기타": "Other",
-           "적 영웅": "Enemy heroes", "건물": "Structures", "돌격병": "Minions", "라인 용병": "Lane mercs",
-           "용병": "Mercenaries", "기타 유닛": "Other units", "소환수": "Summons", "기타 (전장 오브젝트 등)": "Other (objectives etc.)",
+TERM_EN = {"돌격병 처치": "Minion last hits", "경험치 구슬": "XP globes", "용병 캠프": "Merc camps", "전장 목표": "Objectives",
+           "영웅 처치": "Hero kills", "시간 경과 (팀 공통)": "Over time (whole team)", "팀 몫 (아무도 없음)": "Team share (nobody there)",
+           "시간": "Time", "팀": "Team", "자신": "Self", "돌격병·구조물": "Minions·Structures", "용병·중립": "Mercs·Neutral", "기타": "Other",
+           "적 영웅": "Enemy heroes", "구조물": "Structures", "돌격병": "Minions", "공격로 용병": "Lane mercs",
+           "용병": "Mercenaries", "기타 유닛": "Other units", "소환수": "Summons", "기타 (전장 목표 등)": "Other (objectives etc.)",
            "전체": "All", AA_BASE: "Basic attack", AA_PLUS: "Basic attack bonus (est.)", OBJ: "Battleground objective (mounts etc.)",
            "(기록 없음)": "(no record)", "(점수 합계)": "(score total)", "(기술 미확인)": "(skill unknown)",
            "(확인 안 된 효과)": "(unconfirmed effect)", "(알 수 없음)": "(unknown)",
-           "기절": "Stun", "속박": "Root", "침묵": "Silence", "둔화 등 기타": "Slow etc.", "둔화": "Slow"}
+           "기절": "Stun", "이동 불가": "Root", "침묵": "Silence", "감속 등 기타": "Slow etc.", "감속": "Slow"}
 WHY_EN = {
     "aa": ("Basic attack bonus (estimate)",
            "The game records only the final damage of each basic attack; the base attack damage and what talents, buffs "
@@ -204,7 +204,7 @@ def term_en(s):
     """English for one of the tool's own Korean labels ("<label> (<CC kind>)" too); other text unchanged"""
     if s in TERM_EN:
         return TERM_EN[s]
-    m = re.fullmatch(r"(.*) \((기절|속박|침묵|둔화 등 기타|둔화|기타)\)", s or "")
+    m = re.fullmatch(r"(.*) \((기절|이동 불가|침묵|감속 등 기타|감속|기타)\)", s or "")
     return f"{term_en(m.group(1))} ({TERM_EN[m.group(2)]})" if m else s
 
 
@@ -679,8 +679,8 @@ def build(sync, meta_path):
             if (lab[0] == eff or lab[0] == "(알 수 없음)") and p not in players:
                 # not a hero's: name it by who owns it (the AI side's towers / minions, neutral mercenaries)
                 e = eff or ""
-                lab = ((("건물" if re.search(r"Tower|Fort|Keep|Core|Cannon|Structure|Moonwell|Town|Wall|Gate", e) else
-                         "라인 용병" if e.startswith("MercLaner") else "돌격병") if p in (11, 12) else
+                lab = ((("구조물" if re.search(r"Tower|Fort|Keep|Core|Cannon|Structure|Moonwell|Town|Wall|Gate", e) else
+                         "공격로 용병" if e.startswith("MercLaner") else "돌격병") if p in (11, 12) else
                         "용병" if p == 15 else "기타 유닛"), False, None)
                 ucode[num, p, kind] = None
             elif lab[0] == eff or lab[0] == "(알 수 없음)":
@@ -885,13 +885,13 @@ def build(sync, meta_path):
     RAW_SK = {"VehicleDragonKnightBullRushDamage": ("용기사 · 맹렬한 돌진", "Dragon Knight · Savage Charge", "abilitytalents/storm_ui_icon_dragonknight_savagecharge.png"),
               "DragonFireBreathDamage": ("용기사 · 화염 숨결", "Dragon Knight · Flame Breath", "abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"),
               "VehicleDragonDragonFireBreathNapalmDamage": ("용기사 · 화염 숨결 (불길)", "Dragon Knight · Flame Breath (burn)", "abilitytalents/storm_ui_icon_dragonknight_flamebreath.png"),
-              "VehicleDragonKnightAttackDamage": ("용기사 · 평타", "Dragon Knight · Basic attack", "abilitytalents/storm_ui_icon_talent_autoattack_base.png"),
+              "VehicleDragonKnightAttackDamage": ("용기사 · 일반 공격", "Dragon Knight · Basic attack", "abilitytalents/storm_ui_icon_talent_autoattack_base.png"),
               # older builds' strings have no name for these (2026-12-10 audit)
-              "ZagaraRoachAttackDamage": ("감염된 강하 · 바퀴 평타", "Infested Drop · Roach attack", "abilitytalents/storm_ui_icon_zagara_infesteddrop.png"),
-              "TassadarArchonSplashDamage": ("집정관 · 평타 (튀는 피해)", "Archon · Basic attack (splash)", "abilitytalents/storm_ui_icon_tassadar_archon.png"),
-              "TassadarArchonWeaponDamage": ("집정관 · 평타", "Archon · Basic attack", "abilitytalents/storm_ui_icon_tassadar_archon.png"),
+              "ZagaraRoachAttackDamage": ("감염된 강하 · 바퀴 일반 공격", "Infested Drop · Roach attack", "abilitytalents/storm_ui_icon_zagara_infesteddrop.png"),
+              "TassadarArchonSplashDamage": ("집정관 · 일반 공격 (튀는 피해)", "Archon · Basic attack (splash)", "abilitytalents/storm_ui_icon_tassadar_archon.png"),
+              "TassadarArchonWeaponDamage": ("집정관 · 일반 공격", "Archon · Basic attack", "abilitytalents/storm_ui_icon_tassadar_archon.png"),
               # 97605: a basic attack (root AnubarakWeaponDamage, no ability) read one number off
-              "AnubarakShieldRefreshDummyDamage": ("평타", "Basic attack", "abilitytalents/storm_ui_icon_talent_autoattack_base.png")}
+              "AnubarakShieldRefreshDummyDamage": ("일반 공격", "Basic attack", "abilitytalents/storm_ui_icon_talent_autoattack_base.png")}
 
     def pic(rel):
         """icon file (relative to the image library); the page embeds it, the .hsd viewer loads it"""
@@ -911,7 +911,7 @@ def build(sync, meta_path):
     def skill_en(lab):
         if lab[0] in cand_en:
             return cand_en[lab[0]]
-        m = re.fullmatch(r"(.*) \((기절|속박|침묵|둔화 등 기타|둔화|기타)\)", lab[0])
+        m = re.fullmatch(r"(.*) \((기절|이동 불가|침묵|감속 등 기타|감속|기타)\)", lab[0])
         base, kind = (m.group(1), m.group(2)) if m else (lab[0], None)
         en = NE.get(f"Button/Name/{lab[2]}") if lab[2] and lab[2] != "@AA" else None
         en = en or term_en(base)
@@ -977,6 +977,7 @@ def build(sync, meta_path):
                 if kind not in best or sc_ > best[kind][0]:
                     best[kind] = (sc_, b, dur)
             for kind, (_, b, dur) in best.items():
+                kind = {"둔화": "감속", "속박": "이동 불가"}.get(kind, kind)    # the packs keep the old kind words
                 k = (b, tu)
                 if k in last and loop < last[k]:
                     continue
@@ -1242,10 +1243,10 @@ def build(sync, meta_path):
         B, S_ = (a["bs"], an["bs"], aw["bs"]), (a["summ"], an["summ"], aw["summ"])
         w_b, w_m, w_s, w_g = (wdelta(k, p) for k in ("StructureDamage", "MinionDamage", "SummonDamage", "SiegeDamage"))
         w_r = [max(0, g - x - y - z) for g, x, y, z in zip(w_g, w_b, w_m, w_s)] if w_g else None
-        d["m"]["siege"] = {"rows": rowsn(split([("건물", s_b, [B], w_b), ("돌격병", s_m, [B], w_m), ("소환수", s_s, [S_], w_s),
-                                                 ("기타 (전장 오브젝트 등)", rest, [B, S_], w_r)])), "est": "scaled", "note": (
-            f"합계 = 리플레이 기록 공성 점수 {sc('SiegeDamage', p):,} (건물·돌격병·소환수 점수, 나머지는 기타). "
-            f"기술 비율은 잡힌 기록으로 나눔(돌격병은 다음 저장 전에 죽으면 기록이 사라짐). 건물과 돌격병은 같은 기록에서 나눠 기술 비율이 같음"),
+        d["m"]["siege"] = {"rows": rowsn(split([("구조물", s_b, [B], w_b), ("돌격병", s_m, [B], w_m), ("소환수", s_s, [S_], w_s),
+                                                 ("기타 (전장 목표 등)", rest, [B, S_], w_r)])), "est": "scaled", "note": (
+            f"합계 = 리플레이 기록 공성 점수 {sc('SiegeDamage', p):,} (구조물·돌격병·소환수 점수, 나머지는 기타). "
+            f"기술 비율은 잡힌 기록으로 나눔(돌격병은 다음 저장 전에 죽으면 기록이 사라짐). 구조물과 돌격병은 같은 기록에서 나눠 기술 비율이 같음"),
             "ne": f"Total = replay siege score {sc('SiegeDamage', p):,} (structure / minion / summon scores, the rest is other). "
                   "Skill split from the records caught (minions dying before the next save lose theirs); structures and minions share one split"}
         d["m"]["merc"] = {"rows": rowsn(split([("용병", sc("CreepDamage", p), [(a["merc"], an["merc"], aw["merc"])], wdelta("CreepDamage", p))])), "est": "scaled", "note": (
@@ -1454,9 +1455,9 @@ def build(sync, meta_path):
                   "(what went in, overhealing left out); damage absorbed by shields the game data scores as the caster's healing → "
                   "'Shields', life steal given to allies → 'Life steal granted'; regeneration from buffs leaves no record → the '(no record)' slice"}
         d["m"]["self"] = {"rows": rowsn(exact(sc("SelfHealing", p), sl + shc, sln + shn, slw_all, wdelta("SelfHealing", p), nl_s), adj[p]["self"]), "note": (
-            f"합계 = 리플레이 기록 자가 치유 점수 {sc('SelfHealing', p):,}. 기술별 값은 기록 그대로. 게임은 자기 보호막이 막은 피해도 자가 치유로 쳐서 "
-            f"'자기 보호막' 조각은 맞은 기록의 보호막 몫. 버프로 차는 지속 회복·치유의 샘·회복 구슬과 "
-            f"미니언을 때려 얻은 흡혈 일부는 기록이 없어 '기록 없음' 조각"),
+            f"합계 = 리플레이 기록 자신 치유 점수 {sc('SelfHealing', p):,}. 기술별 값은 기록 그대로. 게임은 자기 보호막이 막은 피해도 자신 치유로 쳐서 "
+            f"'자기 보호막' 조각은 맞은 기록의 보호막 몫. 버프로 차는 지속 회복·치유의 샘·재생의 구슬과 "
+            f"돌격병을 때려 얻은 흡혈 일부는 기록이 없어 '기록 없음' 조각"),
             "ne": f"Total = replay self healing score {sc('SelfHealing', p):,}. Per-skill values are the records as they are; "
                   "the game counts damage absorbed by the hero's own shields as self healing ('Own shields': the shield part of the hits taken); "
                   "regeneration from buffs, fountains, regen globes and some life steal off minions leave no record → the '(no record)' slice"}
@@ -1469,9 +1470,9 @@ def build(sync, meta_path):
         for key, lab in CC_KINDS:
             parts.append((lab, sc(key, p), est.get(lab, collections.Counter()), estn.get(lab, collections.Counter())))
             done += sc(key, p)
-        rest_est = est.get("둔화", collections.Counter()) + est.get("기타", collections.Counter())
-        rest_n = estn.get("둔화", collections.Counter()) + estn.get("기타", collections.Counter())
-        parts.append(("둔화 등 기타", sc("TimeCCdEnemyHeroes", p) - done, rest_est, rest_n))
+        rest_est = est.get("감속", collections.Counter()) + est.get("기타", collections.Counter())
+        rest_n = estn.get("감속", collections.Counter()) + estn.get("기타", collections.Counter())
+        parts.append(("감속 등 기타", sc("TimeCCdEnemyHeroes", p) - done, rest_est, rest_n))
         cc, ccn = collections.Counter(), collections.Counter()
         for kind, total, samp, sampn in parts:
             got = sum(samp.values())
@@ -1503,7 +1504,7 @@ def build(sync, meta_path):
                 hr[k] += x
                 hrn[k] += an["hero"].get((lab, w), 0)
             d["m"]["hero"]["raw"] = rows(hr, cnt=hrn)
-            d["m"]["siege"]["raw"] = raw([(a["bs"], an["bs"], "돌격병·건물"), (a["summ"], an["summ"], "소환수")], sc("SiegeDamage", p))
+            d["m"]["siege"]["raw"] = raw([(a["bs"], an["bs"], "돌격병·구조물"), (a["summ"], an["summ"], "소환수")], sc("SiegeDamage", p))
             d["m"]["merc"]["raw"] = raw([(a["merc"], an["merc"], "용병")], sc("CreepDamage", p))
             d["m"]["healed"]["raw"] = raw([(hl_rec, hln_rec, None)], sc("Healing", p), nl_h)
             d["m"]["self"]["raw"] = raw([(sl, sln, None)], sc("SelfHealing", p), nl_s)
@@ -1518,8 +1519,8 @@ def build(sync, meta_path):
             if xr:
                 mt = XPS["tab"].get(p) or [0] * 8
                 got = sum(xv for (xl, _), xv in xr.items() if xl[0] != MS_.LAB["time"][0])
-                kn = (f"돌격병: 막타 {mt[0]} · 처치 관여 {mt[1]} (단독 {mt[2]} · 함께 {mt[3]}, 나눈 몫 {mt[4]:.1f}) · 구슬 {mt[7]} · "
-                      f"용병·중립: 막타 {mt[5]} · 처치 관여 {mt[6]}. ")
+                kn = (f"돌격병: 처치 {mt[0]} · 처치 관여 {mt[1]} (단독 {mt[2]} · 함께 {mt[3]}, 나눈 몫 {mt[4]:.1f}) · 구슬 {mt[7]} · "
+                      f"용병·중립: 처치 {mt[5]} · 처치 관여 {mt[6]}. ")
                 ke = (f"Minions: last hits {mt[0]} · took part {mt[1]} (solo {mt[2]} · shared {mt[3]}, share {mt[4]:.1f}) · globes {mt[7]} · "
                       f"Mercs / neutral: last hits {mt[5]} · took part {mt[6]}. ")
                 # estimates on: the slices scaled so they add up to the game's XP contribution score (the board's number), no
@@ -1530,12 +1531,12 @@ def build(sync, meta_path):
                 xs = collections.Counter({xl: xv * xf for xl, xv in xr.items() if xl[0][0] != tl})   # on: no over time slice
                 tsum = sum(xv for xl, xv in xr.items() if xl[0][0] == tl)
                 d["m"]["xp"] = {"rows": rows(xs, cnt=xn), "raw": rows(xr, cnt=xn), "mk": [round(x, 1) for x in mt], "chk": [sc('ExperienceContribution', p), round(got)], "note": kn + (
-                    f"게임의 경험치 기여 점수 {sc('ExperienceContribution', p):,} · 이 규칙 합계(시간 흐름 빼고) {round(got):,}. "
-                    "돌격병 막타 = 막타 친 영웅, 경험치 구슬 = 주운 영웅, 용병 캠프 = 점령 때 캠프 8칸 안 영웅, 오브젝트·건물 = 12.75칸 안 영웅, "
+                    f"게임의 경험치 기여 점수 {sc('ExperienceContribution', p):,} · 이 규칙 합계(시간 경과 빼고) {round(got):,}. "
+                    "돌격병 처치 = 처치한 영웅, 경험치 구슬 = 주운 영웅, 용병 캠프 = 점령 때 캠프 8칸 안 영웅, 전장 목표·구조물 = 12.75칸 안 영웅, "
                     "영웅 처치 = 처치 관여 영웅 (여럿이면 명수로 나눔). 양은 리플레이의 1분마다 팀 출처별 경험치를 그 분의 일에 고르게 나눔. "
-                    "시간 흐름은 팀 전체 공통(5명이 1/5씩)이라 게임의 기여 점수에는 안 들어감. "
-                    f"[보정 켬] 시간 흐름을 빼고 조각들을 기여 점수에 맞게 늘이거나 줄임(×{xf:.3f}) → 도넛 합계 = 기여 점수 {xsc:,} (왼쪽 표와 같음). "
-                    f"[보정 끔] 규칙 그대로 + 시간 흐름 {round(tsum):,} (팀 공통으로 받은 경험치까지 다 보임)"),
+                    "시간 경과는 팀 전체 공통(5명이 1/5씩)이라 게임의 기여 점수에는 안 들어감. "
+                    f"[보정 켬] 시간 경과를 빼고 조각들을 기여 점수에 맞게 늘이거나 줄임(×{xf:.3f}) → 도넛 합계 = 기여 점수 {xsc:,} (왼쪽 표와 같음). "
+                    f"[보정 끔] 규칙 그대로 + 시간 경과 {round(tsum):,} (팀 공통으로 받은 경험치까지 다 보임)"),
                     "ne": ke + f"Game XP contribution score {sc('ExperienceContribution', p):,} · these rules' total (without over time) {round(got):,}. "
                           "Minion last hits = the last hitter, XP globes = who picked it up, merc camps = heroes within 8 of the camp when taken, "
                           "objectives / structures = heroes within 12.75, hero kills = the kill's credited heroes (shared evenly). Amounts: the replay's "
@@ -1543,8 +1544,8 @@ def build(sync, meta_path):
                           f"[Estimates on] over time left out, the slices scaled to the contribution score (×{xf:.3f}) → donut total = score {xsc:,} (as on the board). "
                           f"[Estimates off] the rules as they are + over time {round(tsum):,} (the whole team's XP too)"}
         d["m"]["cc"] = {**d["m"].get("cc", {}), "rows": rows(cc, 2, ccn), "unit": "초", "est": "cc", "note": (
-            f"추정치. 합계 = 리플레이 기록 CC 점수 {sc('TimeCCdEnemyHeroes', p):,}초(기절·속박·침묵 점수, 나머지는 둔화 등). "
-            "적 영웅 적중 기록 × XML 의 CC 지속시간으로 기술·대상 비율을 나눔 — 정화·CC 감소·특성 지속시간 변화는 반영 안 됨"),
+            f"추정치. 합계 = 리플레이 기록 군중 제어 점수 {sc('TimeCCdEnemyHeroes', p):,}초(기절·이동 불가·침묵 점수, 나머지는 감속 등). "
+            "적 영웅 적중 기록 × XML 의 군중 제어 지속시간으로 기술·대상 비율을 나눔 — 정화·군중 제어 감소·특성 지속시간 변화는 반영 안 됨"),
             "ne": f"Estimate. Total = replay CC score {sc('TimeCCdEnemyHeroes', p):,} s (stun / root / silence scores, the rest is slows etc.). "
                   "Skill / target split = enemy-hero hits × the CC duration in the XML — cleanse, CC reduction and talent duration changes not included"}
         tp = trk["players"].get(p, {})
@@ -1683,8 +1684,8 @@ def build(sync, meta_path):
 STRUCT_EV = (("TownTownHallL2", "요새", "Fort", "fort"), ("TownTownHallL3", "성채", "Keep", "keep"),
              ("TownCannonTower", "포탑", "Tower", "tower"), ("TownMoonwell", "샘", "Fountain", "town"),
              ("KingsCore", "핵", "Core", "keep"))
-CAMP_KO = {"Siege Camp": "공성 용병", "Bruiser Camp": "투사 용병", "Boss Camp": "우두머리", "Doubloons Camp": "해적 용병",
-           "Support Camp": "지원 용병"}
+CAMP_KO = {"Siege Camp": "공성 캠프", "Bruiser Camp": "투사 캠프", "Boss Camp": "우두머리", "Doubloons Camp": "금화 캠프",
+           "Support Camp": "지원 캠프"}
 # short name (the label on a run's bar), then what happened and how a run ended: ko, en
 OBJ_EV = {"TributeCollected": ("공물", "Tribute", "공물 획득", "took a tribute"),
        "RavenCurseActivated": ("저주", "Curse", "공물 3개 · 까마귀 군주의 저주 (적 포탑·성채 공격 못 함)", "3 tributes: Raven Lord's curse (enemy towers can't shoot)"),
@@ -1696,7 +1697,7 @@ OBJ_EV = {"TributeCollected": ("공물", "Tribute", "공물 획득", "took a tri
                                 "장악 풀림", "hold broken"),
        "DragonKnightActivated": ("용기사", "Dragon Knight", "용기사 획득", "took the Dragon Knight", "용기사 쓰러짐", "the knight fell"),
        "SkyTempleActivated": ("사원", "Temple", "사원 깨어남", "temples awaken"),
-       "SkyTempleShotsFired": ("사원 포격", "Temple shots", "사원 점령 · 적 건물 포격", "temple held: shooting enemy buildings",
+       "SkyTempleShotsFired": ("사원 포격", "Temple shots", "사원 점령 · 적 구조물 포격", "temple held: shooting enemy buildings",
                                "포격 끝", "shots ended"),
        "SoulEatersSpawned": ("거미", "Webweavers", "보석 바침 · 거미 출격", "gems turned in: Webweavers sent", "거미 모두 쓰러짐",
                              "all Webweavers fell"),
@@ -1708,10 +1709,10 @@ OBJ_EV = {"TributeCollected": ("공물", "Tribute", "공물 획득", "took a tri
        "WarheadJunctionNukeFired": ("핵", "Nuke", "핵 발사", "nuke launched"),
        "WarheadJunctionNukeDropped": ("핵탄두", "Warhead", "핵탄두 떨굼 (든 영웅이 죽음)", "warhead dropped (its carrier died)"),
        "VolskayaCapturePointSpawned": ("점령 지점", "Control point", "점령 지점 등장", "control point appears"),
-       "VolskayaCapturePointComplete": ("로봇", "Protector", "점령 · 트리글라브 수호자 획득", "point taken: Triglav Protector",
-                                        "로봇 파괴", "the robot was destroyed"),
-       "BraxisHoldoutMapEventComplete": ("저그", "Zerg", "비컨 우세 · 저그 공세 출격", "beacons won: Zerg wave sent"),
-       "HauntedMinesGolemsSpawned": ("골렘", "Golem", "해골 모음 · 골렘 소환", "skulls gathered: golem summoned"),
+       "VolskayaCapturePointComplete": ("트리글라브 수호자", "Protector", "점령 · 트리글라브 수호자 획득", "point taken: Triglav Protector",
+                                        "트리글라브 수호자 파괴", "the robot was destroyed"),
+       "BraxisHoldoutMapEventComplete": ("저그", "Zerg", "신호기 우세 · 저그 공세 출격", "beacons won: Zerg wave sent"),
+       "HauntedMinesGolemsSpawned": ("무덤 골렘", "Golem", "해골 모음 · 무덤 골렘 소환", "skulls gathered: golem summoned"),
        "GardenTerror": ("정원 공포", "Garden Terror", "씨앗 모음 · 정원 공포 소환", "seeds gathered: Garden Terror summoned",
                         "공포 쓰러짐", "the Terror fell"),
        "AllianceCavalry": ("기병대", "Cavalry", "포로 구출 · 기병대 출격", "prisoners freed: cavalry charges", "기병대 전멸", "cavalry gone"),
@@ -2182,7 +2183,7 @@ h1#title{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0 0 8px;lin
 </div><div id="more"></div><div id="cmp" style="display:none"></div></div></div>
 <div class="note" id="note">엔진의 효과 기록(죽은 원인 화면의 원본)을 경기 전체로 늘려 모은 값. 왼쪽 도넛 조각을 누르면 가운데 도넛이 그 조각을 반대 기준(기술↔대상)으로 나누고,
 가운데 조각을 누르면 오른쪽에 그 둘이 겹친 기록이 나옴. <b>보정 켬</b>: 막대 밑 가는 띠 = 추정 나눔(XML 기본값×레벨 / 고른 특성 / 공격자 강화 / 대상 방어·감소 / 기타, 빗금 = 깎인 몫) — 영웅끼리 피해와 영웅 치유만.
-<b>보정 끔</b>: 게임 기록 그대로만. (옛 파일의 "평타 추가분 (추정)" = 영웅 기본 공격력을 넘은 몫을 합친 추정치.)
+<b>보정 끔</b>: 게임 기록 그대로만. (옛 파일의 "일반 공격 추가분 (추정)" = 영웅 기본 공격력을 넘은 몫을 합친 추정치.)
 "특성" 표시는 그 피해를 시작한 것이 특성일 때. 기술 이름은 번호→이름 보정표로 붙였고 일부는 빗나갈 수 있음(영문 그대로 보이는 것).</div>
 <div id="tip"></div>
 <div id="why" hidden><div class="box"><button class="x" id="wx">닫기 ✕</button><h3 id="wt"></h3><div class="wl" id="wl1">왜 확실하지 않나</div><p id="ww"></p><div class="wl" id="wl2">어떻게 추산했나</div><p id="wh"></p></div></div>
@@ -2200,13 +2201,13 @@ function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const
  t("zl","글자","Text");t("z0","기본","Reset");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
  document.getElementById("langb").textContent=LANG==="en"?"한국어":"English";document.getElementById("note").innerHTML=LANG==="en"?NOTE_EN:NOTE_KO;
  if(window.loaderLang)loaderLang()}
-const MET=[["hero","영웅 피해","대상","Hero damage","target"],["xp","경험치","대상","Experience","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자가 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","가한 CC","대상","CC dealt","target"]];
+const MET=[["hero","영웅 피해","대상","Hero damage","target"],["xp","경험치","대상","Experience","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자신 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","군중 제어","대상","CC dealt","target"]];
 const COLORS=["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"];
 const css=v=>getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
 const WC={};
 function colorsFor(){for(const k in WC)delete WC[k];let wi=0;D.heroes.forEach(h=>{WC[h.name]=COLORS[wi++%8]});
- ["자신","돌격병·건물","용병·중립","기타","적 영웅"].forEach(n=>WC[n]="--muted")}
-const WCAT={"건물":"--s4","돌격병":"--s1","용병":"--s6","소환수":"--s7","기타 (전장 오브젝트 등)":"--s5","적 영웅":"--s2","시간":"--s8","팀":"--muted"};
+ ["자신","돌격병·구조물","용병·중립","기타","적 영웅"].forEach(n=>WC[n]="--muted")}
+const WCAT={"구조물":"--s4","돌격병":"--s1","용병":"--s6","소환수":"--s7","기타 (전장 목표 등)":"--s5","적 영웅":"--s2","시간":"--s8","팀":"--muted"};
 let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,cd2:0,ca:[null,null],keepH:null,adj:true,sc:4,scum:false,more:[],side:{}};
 // more donuts: other heroes shown under the first one, each with its own clicked slices ({h,a,b}); same stat / range
 const inMore=i=>cur.more.some(s=>s.h===i),addMore=ids=>{ids.forEach(i=>{if(i!==cur.h&&!inMore(i))cur.more.push({h:i,a:null,b:null})})};
@@ -2226,7 +2227,7 @@ function formula(m){if(!m||cur.tab==="death")return "";const hd0=`<b>${tr("보�
   if(!ADJ()){const rw=(m.raw||m.rows).reduce((s,r)=>s+r[2],0);return hd0+tr(`보정 끔: 치유 기록 그대로 — 대상은 모두 자신 (합계 ${f(rw)})`,`off: the heal records as they are — every target is self (${f(rw)})`)}
   return hd0+(
    tr(`대상 = 추정: 때려서 생긴 회복 ${f(m.moved)} 를 같은 기술·같은 15초에 때린 대상별 피해 비율로 나눔. 나머지 ${f(all-m.moved)} 는 자신(재생·보호막 등 때리지 않고 생긴 회복)`,`target = estimate: healing that came from hitting (${f(m.moved)}) split by the damage that skill dealt to each target in the same 15 s; the rest (${f(all-m.moved)}) stays on self (regen, shields etc.)`))
-   +FX([tr("같은 기술·같은 15초 칸에 영웅·건물·돌격병·용병에게 준 피해 비율","the skill's damage to heroes / structures / minions / mercenaries in the same 15 s slot"),tr("그 칸에 피해가 없으면 그 기술의 경기 전체 대상 비율","no hit in that slot → the skill's whole-game target split"),tr("합계·기술별 값은 그대로 (대상만 나눔)","totals and per-skill values unchanged (only the target is split)")],
+   +FX([tr("같은 기술·같은 15초 칸에 영웅·구조물·돌격병·용병에게 준 피해 비율","the skill's damage to heroes / structures / minions / mercenaries in the same 15 s slot"),tr("그 칸에 피해가 없으면 그 기술의 경기 전체 대상 비율","no hit in that slot → the skill's whole-game target split"),tr("합계·기술별 값은 그대로 (대상만 나눔)","totals and per-skill values unchanged (only the target is split)")],
      [tr("대상마다 다른 흡혈률 (예: 영웅을 때릴 때만 더 회복하는 특성)","life steal that differs by target (e.g. a talent that heals more off heroes)"),tr("방어력으로 깎이기 전·후 차이","armor before / after"),tr("15초 칸 안의 정확한 순서","the exact order inside a 15 s slot"),tr("피해와 관계없는 회복은 나누지 않음","healing unrelated to damage is not split")])}
  if(!m.raw)return "";
  const sum=a=>a.reduce((s,r)=>s+r[2],0),nr=r=>D.sk[r[0]]&&/^\((기록 없음|점수 합계)\)/.test(D.sk[r[0]].n),f=v=>fmt(Math.round(v)),X=sum(m.rows),raw=m.raw.filter(r=>!nr(r)),Y=sum(raw),Z=sum(m.raw)-Y;
@@ -2234,14 +2235,14 @@ function formula(m){if(!m||cur.tab==="death")return "";const hd0=`<b>${tr("보�
  if(m.est==="scaled"){if(!(Y>0))return hd+tr(`잡힌 기록 없음 → 점수 합계 ${f(X)} 를 한 조각으로`,`no records caught → the score total ${f(X)} as one slice`);
   const k=(X/Y).toFixed(3),same=Math.abs(X/Y-1)<0.005&&Z<=Math.max(1,X*0.005)?`<span class="same">${tr(" — 이 항목은 기록이 점수를 거의 다 잡아서 보정 켜도 꺼도 사실상 같음"," — the records caught almost the whole score here, so on and off are practically the same")}</span>`:"";return hd+same.replace(/^ — /,"")+(same?"<br>":"")+(off?tr(`보정 끔: 잡힌 기록 ${f(Y)} + 기록 없음 ${f(Z)} = 점수 ${f(Y+Z)} (보정 켜면 각 기록 × ${k})`,`off: records caught ${f(Y)} + no record ${f(Z)} = score ${f(Y+Z)} (on: each record × ${k})`)
    :tr(`보이는 값 = 잡힌 기록 × (점수 합계 ${f(X)} ÷ 잡힌 기록 합계 ${f(Y)}) = 기록 × ${k}`,`shown = record × (score total ${f(X)} ÷ records caught ${f(Y)}) = record × ${k}`)
-   +(cur.m==="siege"?tr(" — 공성은 건물·돌격병·소환수·기타 종류마다 따로 맞춤(위 배율은 평균)"," — siege is matched per kind: structures / minions / summons / other (the factor above is the average)"):""))
-   +(off?"":FX([tr("게임 점수 합계 (정답으로 둠)","the game's score total (taken as truth)"),tr("잡힌 기록의 기술·대상·시간 비율","the skill / target / time split of the records caught"),tr("공성은 종류(건물·돌격병·소환수·기타)마다 따로","siege: each kind on its own")],
+   +(cur.m==="siege"?tr(" — 공성은 구조물·돌격병·소환수·기타 종류마다 따로 맞춤(위 배율은 평균)"," — siege is matched per kind: structures / minions / summons / other (the factor above is the average)"):""))
+   +(off?"":FX([tr("게임 점수 합계 (정답으로 둠)","the game's score total (taken as truth)"),tr("잡힌 기록의 기술·대상·시간 비율","the skill / target / time split of the records caught"),tr("공성은 종류(구조물·돌격병·소환수·기타)마다 따로","siege: each kind on its own")],
      [tr("빠진 기록이 특정 기술·대상·시간에 몰렸을 가능성 — 모두 같은 배율","records missing more for one skill / target / time — one factor for all"),tr("기록이 하나도 없는 몫의 출처","where shares with no record came from")]))}
  if(m.est==="cc"){const sec=v=>(Math.round(v*10)/10)+tr("초","s");return hd+(off?tr(`보정 끔: 게임 점수의 종류별 합계만 (합계 ${sec(sum(m.raw))})`,`off: the score's totals by kind only (${sec(sum(m.raw))})`)
-  :tr(`기술·대상별 = 적 영웅 적중 수 × XML 의 CC 지속시간 → 종류(기절·속박·침묵)마다 점수 합계에 맞춰 늘리거나 줄임 (합계 ${sec(X)})`,`by skill / target = enemy-hero hits × the CC duration in the XML → scaled per kind (stun / root / silence) to the score (total ${sec(X)})`)
-  +(off?"":FX([tr("적 영웅 적중 수","enemy-hero hits"),tr("XML 의 CC 지속시간 (레벨·특성 반영)","the CC duration in the XML (level / talents)"),tr("종류(기절·속박·침묵 등)별 게임 점수 합계","the score's total per kind (stun / root / silence ...)")],
-     [tr("강인함·CC 감소·정화로 줄어든 시간 — 점수에 맞추며 평균으로만 반영","tenacity / CC reduction / cleanse — only on average through the score"),tr("겹쳐 걸린 CC 의 중복 시간","overlapping CC"),tr("대상이 죽어 일찍 끝난 CC","CC cut short by death")])))}
- if(cur.m==="hero")return hd+(off?tr(`보정 끔: 기록 그대로 ${f(sum(m.raw))} (평타는 나누지 않음)`,`off: the records as they are ${f(sum(m.raw))} (basic attacks unsplit)`)
+  :tr(`기술·대상별 = 적 영웅 적중 수 × XML 의 군중 제어 지속시간 → 종류(기절·이동 불가·침묵)마다 점수 합계에 맞춰 늘리거나 줄임 (합계 ${sec(X)})`,`by skill / target = enemy-hero hits × the CC duration in the XML → scaled per kind (stun / root / silence) to the score (total ${sec(X)})`)
+  +(off?"":FX([tr("적 영웅 적중 수","enemy-hero hits"),tr("XML 의 군중 제어 지속시간 (레벨·특성 반영)","the CC duration in the XML (level / talents)"),tr("종류(기절·이동 불가·침묵 등)별 게임 점수 합계","the score's total per kind (stun / root / silence ...)")],
+     [tr("강인함·군중 제어 감소·정화로 줄어든 시간 — 점수에 맞추며 평균으로만 반영","tenacity / CC reduction / cleanse — only on average through the score"),tr("겹쳐 걸린 군중 제어의 중복 시간","overlapping CC"),tr("대상이 죽어 일찍 끝난 군중 제어","CC cut short by death")])))}
+ if(cur.m==="hero")return hd+(off?tr(`보정 끔: 기록 그대로 ${f(sum(m.raw))} (일반 공격은 나누지 않음)`,`off: the records as they are ${f(sum(m.raw))} (basic attacks unsplit)`)
   :tr(`합계 = 기록 그대로 ${f(X)}. 막대 밑 띠만 추정: 기본(XML 기본값 × 레벨 성장) / 특성 / 공격자 강화 / 대상 방어·감소 / 기타 = 나머지`,`total = the records ${f(X)}. Only the strip under a bar is estimated: base (XML base × level scaling) / talents / attacker buffs / target armor etc. / other = the rest`)
   +(off?"":FX([tr("XML 기본값 × 레벨 성장","XML base × level scaling"),tr("고른 특성","picked talents"),tr("공격자 강화 (공격력·주문력 증가)","attacker buffs (attack / spell power)"),tr("대상 방어력·피해 감소","target armor / damage reduction")],
      [tr("버프가 켜지고 꺼진 정확한 순간 — 맞지 않는 몫은 '기타'","the exact moment buffs start / end — what doesn't fit goes to 'other'"),tr("기록에 없는 숨은 배율","hidden multipliers not in the records")])));
@@ -2277,10 +2278,10 @@ document.getElementById("snapb").onclick=snap;
 // (coverage.json, judged from the game's data: does the effect leave a record, does it add to a score)
 const COVALL=__COVALL__;
 const COVS={ok:["확실","Certain","기록에 그대로 남음 — 정확히 집계","left in the records — counted exactly"],
- est:["추정","Estimated","일부만 기록되거나(CC·특성 보너스·기록 안 되는 부분) 추산함","partly recorded (crowd control, talent bonuses, unrecorded parts): estimated"],
+ est:["추정","Estimated","일부만 기록되거나(군중 제어·특성 보너스·기록 안 되는 부분) 추산함","partly recorded (crowd control, talent bonuses, unrecorded parts): estimated"],
  none:["모름","Unknown","점수엔 들어가지만 기록이 없음 — '(기록 없음)' 조각의 후보","adds to the score but leaves no record — a candidate of the '(no record)' slice"],
- na:["해당 없음","Not measured","피해·치유·CC 가 없음(이동·시야·마나·재사용 등)","no damage / healing / crowd control (movement, vision, mana, cooldowns ...)"]};
-const COVW={rec:["기록됨","recorded"],unrec:["기록 안 되는 부분 있음","has unrecorded parts"],cc:["CC 시간 추정","CC time estimated"],in:["기술 합계에 포함(이 특성 몫만 따로 못 나눔)","inside the ability's total (this talent's share not separable)"]};
+ na:["해당 없음","Not measured","피해·치유·군중 제어가 없음(이동·시야·마나·재사용 등)","no damage / healing / crowd control (movement, vision, mana, cooldowns ...)"]};
+const COVW={rec:["기록됨","recorded"],unrec:["기록 안 되는 부분 있음","has unrecorded parts"],cc:["군중 제어 시간 추정","CC time estimated"],in:["기술 합계에 포함(이 특성 몫만 따로 못 나눔)","inside the ability's total (this talent's share not separable)"]};
 const IC=k=>k?(D&&D.icons&&D.icons[k])||"https://hotscrap.com/cdn/images/"+k:"";
 // the table's state (kept between visits): whose rows — this game's ten (+ picked), every hero, or only the picked
 // ones — which kinds of icons, a name search, icons or a named list (2026-12-09: "모든 영웅 집계범위도 · 원하는 영웅 ·
@@ -2369,7 +2370,7 @@ function relShow(){const el=document.getElementById("cov");el.style.display="blo
  <div class="rlh"><b>${tr("영웅별","Per hero")}</b></div>${hero}
  <div class="rlh"><b>${tr("항목별 — 기록이 잡은 몫","Per measure — share the records caught")}</b></div>
  <ul class="rlx"><li>${tr("항목 점수 중 효과 기록으로 잡힌 몫. 나머지는 '(기록 없음)' 조각이나 [보정 켬]의 추정으로 채웁니다 — 낮을수록 기술별 나눔에 추정이 많이 섞임. 합계 자체는 언제나 게임 점수.","The share of each score that effect records caught. The rest is the '(no record)' slice or the [Adjust on] estimate — the lower, the more of the per-skill split is estimated. The totals are always the game's scores.")}</li>
- ${XC?`<li>${tr("<b>경험치</b>는 효과 기록이 아니라 리플레이의 1분마다 팀 출처별 경험치를 이 칸의 규칙(구슬은 주운 사람, 처치 관여는 명수로 나눔, 캠프 8칸·오브젝트 12.75칸 안)으로 나눈 값 — 게임의 경험치 기여 점수와 맞는 정도(100% − |이 규칙 ÷ 점수 − 1|). 팀 합계는 리플레이 값 그대로이고, 차이는 영웅끼리 나누는 방식에서 나옵니다.","<b>XP</b> is not from effect records: the replay's per-minute team XP by source split by this view's rules (globes to the collector, kills shared by the heroes that took part, camps 8 / objectives 12.75 tiles) — how well it matches the game's XP contribution score (100% − |rule ÷ score − 1|). Team totals are the replay's own; the gap is only in how heroes share them.")}</li>`:""}
+ ${XC?`<li>${tr("<b>경험치</b>는 효과 기록이 아니라 리플레이의 1분마다 팀 출처별 경험치를 이 칸의 규칙(구슬은 주운 사람, 처치 관여는 명수로 나눔, 캠프 8칸·전장 목표 12.75칸 안)으로 나눈 값 — 게임의 경험치 기여 점수와 맞는 정도(100% − |이 규칙 ÷ 점수 − 1|). 팀 합계는 리플레이 값 그대로이고, 차이는 영웅끼리 나누는 방식에서 나옵니다.","<b>XP</b> is not from effect records: the replay's per-minute team XP by source split by this view's rules (globes to the collector, kills shared by the heroes that took part, camps 8 / objectives 12.75 tiles) — how well it matches the game's XP contribution score (100% − |rule ÷ score − 1|). Team totals are the replay's own; the gap is only in how heroes share them.")}</li>`:""}
  <li><span class="rg">&nbsp;95%↑&nbsp;</span> <span class="ry">&nbsp;85~95%&nbsp;</span> <span class="rr">&nbsp;85%↓&nbsp;</span></li></ul>${meas}</div>`;
  document.getElementById("covx").onclick=()=>{el.style.display="none"};el.onclick=e=>{if(e.target===el)el.style.display="none"}}
 function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.querySelector(".viz-root").style.zoom=Z;document.getElementById("zv").textContent=Math.round(Z*100)+"%";
@@ -2386,7 +2387,7 @@ const GUESS={pre:1,nm:1,other:1};
 function name(dim,k){if(dim===0)return (LANG==="en"&&D.sk[k].e?D.sk[k].e:D.sk[k].n)+(!ADJ()&&GUESS[D.sk[k].u]?" ?":"");if(dim===2)return hn(D.heroes[k]);return (LANG==="en"&&D.whoE?D.whoE[k]:D.who[k])??tr("전체","All")}   // older files: a score with no records had no side
 function icon(dim,k){if(dim===0)return D.sk[k].i;if(dim===2)return D.heroes[k].icon;const n=D.who[k];return D.whoIcon[n]||(n==="자신"&&!CMP()&&cur.h!==null?H().icon:null)}
 function color(dim,k,rank){if(dim===2)return css(WC[D.heroes[k].name]||"--muted");if(dim===1){const n=D.who[k];return css(WCAT[n]||WC[n]||"--muted")}return css(COLORS[rank%8])}
-function tag(dim,k){return dim!==0?"":(D.sk[k].t?'<span class="tag">'+tr("특성","Talent")+'</span>':"")+(D.sk[k].o?'<span class="tag obj">'+tr("오브젝트","Objective")+'</span>':"")+
+function tag(dim,k){return dim!==0?"":(D.sk[k].t?'<span class="tag">'+tr("특성","Talent")+'</span>':"")+(D.sk[k].o?'<span class="tag obj">'+tr("전장 목표","Objective")+'</span>':"")+
  (D.sk[k].u&&ADJ()?`<span class="tag unc" data-u="${D.sk[k].u}" title="${WHYD()[D.sk[k].u].t} — ${tr("눌러서 근거 보기","click for the basis")}">${tr("추정","est.")} ?</span>`:"")}
 const unc=(dim,k)=>dim===0&&D.sk[k].u&&ADJ()?D.sk[k].u:null;
 function showWhy(u){const w=WHYD()[u];if(!w)return;document.getElementById("wt").textContent=w.t;document.getElementById("ww").textContent=w.why;document.getElementById("wh").textContent=w.how;document.getElementById("why").hidden=false}
@@ -2521,13 +2522,13 @@ function tlEvents(X,HH,BY,BH,L,R,E){
  const campK=en=>/Siege/.test(en)?"siege":/Boss/.test(en)?"boss":/Doubloon/.test(en)?"coin":"c";
  // the rows: a faint band each (behind everything), minute lines through them, the name and count at the left
  const EV=D.events||[],n=(k,t)=>D.events?EV.filter(e=>e[1]===k&&e[2]===t).length:"–",
-  none=tr("이 파일엔 건물·캠프·오브젝트 기록이 없음 — 프로그램(HotSDonut)을 켜면 리플레이에서 읽어 채웁니다","no structure / camp / objective records in this file: the program (HotSDonut) fills them in from the replay when it starts"),
+  none=tr("이 파일엔 구조물·캠프·전장 목표 기록이 없음 — 프로그램(HotSDonut)을 켜면 리플레이에서 읽어 채웁니다","no structure / camp / objective records in this file: the program (HotSDonut) fills them in from the replay when it starts"),
   vs=(t,a,b)=>`${a}: ${TN(t)} ${b(t)} · ${TN(1-t)} ${b(1-t)}`;
  const ks=[[],[]];D.heroes.forEach(h=>(h.deaths||[]).forEach(d=>{const t=(d.loop-D.gates)/16;if(t>=0)ks[1-h.team].push({t,h})}));
- const rows=[[KY,tr("킬","Kills"),t=>ks[t].length,t=>vs(t,tr("킬","kills"),u=>ks[u].length)],
-  [SY,tr("철거","Bldg."),t=>n("s",t),t=>D.events?vs(t,tr("철거한 건물","structures destroyed"),u=>n("s",u)):none],
+ const rows=[[KY,tr("처치","Kills"),t=>ks[t].length,t=>vs(t,tr("처치","kills"),u=>ks[u].length)],
+  [SY,tr("철거","Bldg."),t=>n("s",t),t=>D.events?vs(t,tr("철거한 구조물","structures destroyed"),u=>n("s",u)):none],
   [CY,tr("캠프","Camps"),t=>n("c",t),t=>D.events?vs(t,tr("점령한 용병 캠프","mercenary camps taken"),u=>n("c",u)):none],
-  [OY,tr("오브젝트","Obj."),t=>n("o",t),t=>D.events?vs(t,tr("오브젝트","objectives"),u=>n("o",u)):none]];
+  [OY,tr("전장 목표","Obj."),t=>n("o",t),t=>D.events?vs(t,tr("전장 목표","objectives"),u=>n("o",u)):none]];
  let bg="";
  rows.forEach(([Y,nm,c,tip],ri)=>[0,1].forEach(t=>{const y=Y[t],col=css(tc[t]),win=c(t)>c(1-t);
   bg+=`<rect x="${L}" y="${y-9.5}" width="${R-L}" height="19" rx="4" fill="${col}" opacity="${ri%2?.06:.12}"/><g class="evrow"><title>${tip(t)}</title><rect x="0" y="${y-9.5}" width="${L-2}" height="19" fill="transparent"/>`+
@@ -2544,7 +2545,7 @@ ${mmss(t1)} ${d.z?tr(...d.z):tr("끝","ended")} · ${tr(dur(t1-t)+" 동안","las
  // heroes dying within 8 s side by side
  ks.forEach((K,team)=>{K.sort((a,b)=>a.t-b.t);let c=null;const cl=[],endx=c=>X(c[0].t)+(Math.min(c.length,3)-1)*13;
   K.forEach(x=>{if(c&&(x.t-c[0].t<=8||X(x.t)-endx(c)<18))c.push(x);else cl.push(c=[x])});   // + badges that would overlap (phone: 2026-12-09)
-  cl.forEach(c=>{const x=X(c[0].t),y=KY[team],n=c.length,ring=css(tc[team]),long=c[n-1].t-c[0].t>8,tt=`${mmss(c[0].t)}${long?"~"+mmss(c[n-1].t):""} ${TN(team)} ${tr("킬","kill")}${n>1?" "+n:""} — ${tr("죽은 영웅","died")}: `+c.map(z=>`${hn(z.h)} (${TS(z.h.team)})${long?" "+mmss(z.t):""}`).join(", ");
+  cl.forEach(c=>{const x=X(c[0].t),y=KY[team],n=c.length,ring=css(tc[team]),long=c[n-1].t-c[0].t>8,tt=`${mmss(c[0].t)}${long?"~"+mmss(c[n-1].t):""} ${TN(team)} ${tr("처치","kill")}${n>1?" "+n:""} — ${tr("죽은 영웅","died")}: `+c.map(z=>`${hn(z.h)} (${TS(z.h.team)})${long?" "+mmss(z.t):""}`).join(", ");
    const one=(x,h)=>`<circle cx="${x}" cy="${y}" r="9" fill="${DK}" stroke="${ring}" stroke-width="2"/>`+(h.icon?`<image href="${D.icons[h.icon]}" x="${x-7.6}" y="${y-7.6}" width="15.2" height="15.2" clip-path="url(#evc)" preserveAspectRatio="xMidYMid slice" filter="url(#evdim)"/>`:"")+
     `<circle cx="${x+6.2}" cy="${y+6.2}" r="3.6" fill="#d63c46" stroke="${DK}" stroke-width="1"/><path d="M${x+4.8},${y+4.8}L${x+7.6},${y+7.6}M${x+7.6},${y+4.8}L${x+4.8},${y+7.6}" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`;
    const more=n>3?`<circle cx="${x+26}" cy="${y}" r="9" fill="${DK}" stroke="${ring}" stroke-width="2"/><text x="${x+26}" y="${y+3.6}" text-anchor="middle" font-size="10" font-weight="700" fill="${css("--text-primary")}">+${n-2}</text>`:"";
@@ -2556,7 +2557,7 @@ ${mmss(t1)} ${d.z?tr(...d.z):tr("끝","ended")} · ${tr(dur(t1-t)+" 동안","las
   const tt=k==="s"?`${mmss(t)} ${TN(team)} — ${d.w?tr(...d.w)+" · ":""}${nm}${tr(" 파괴"," destroyed")}`:k==="c"?`${mmss(t)} ${TN(team)} — ${nm}${tr(" 점령"," taken")}`:`${mmss(t)} ${TN(team)} — ${what(e,d)}${cnt(d)}`;
   g+=`<g class="ev"><title>${tt}</title>${badge(k==="c"?campK(en):k==="s"?d.g||"fort":k,x,k==="s"?SY[team]:k==="c"?CY[team]:OY[team],css(tc[team]),k==="o")}</g>`});
  return g}
-const TL_HELP=()=>tr("파랑팀 것은 막대 위, 빨강팀 것은 아래 — 막대에서 바깥으로 킬 · 철거 · 캠프 · 오브젝트 줄. 킬 = 죽은 영웅 초상화(빨간 ✕, 테두리는 잡은 팀, 8초 안에 함께 죽으면 나란히) · 철거 = 탑/성/금빛 큰 성(포탑/요새/성채, 마우스를 올리면 진영·길) · 캠프 = 칼/폭탄/왕관/동전(투사/공성/우두머리/해적) · 오브젝트 = 금색 별(막대 = 획득~끝, 마우스를 올리면 무엇·어떻게 끝났는지·얼마 동안), 흐린 점선 = 오브젝트 등장",
+const TL_HELP=()=>tr("파랑팀 것은 막대 위, 빨강팀 것은 아래 — 막대에서 바깥으로 처치 · 철거 · 캠프 · 전장 목표 줄. 처치 = 죽은 영웅 초상화(빨간 ✕, 테두리는 잡은 팀, 8초 안에 함께 죽으면 나란히) · 철거 = 탑/성/금빛 큰 성(포탑/요새/성채, 마우스를 올리면 진영·길) · 캠프 = 칼/폭탄/왕관/동전(투사/공성/우두머리/해적) · 전장 목표 = 금색 별(막대 = 획득~끝, 마우스를 올리면 무엇·어떻게 끝났는지·얼마 동안), 흐린 점선 = 전장 목표 등장",
  "Blue's above its bar, red's below — outward from the bar: kills · structures · camps · objectives. Kill = the dead hero's portrait (red ✕, ring = the killing team, deaths within 8 s side by side) · structure = turret / castle / gold keep (tower / fort / keep; hover for side and lane) · camp = swords / bomb / crown / coin (bruiser / siege / boss / doubloon) · objective = gold star (bar = taken to end; hover for what, how it ended, how long), faint dashes = objective spawns");
 // the bars, level marks and (when on) the event rows for a width W -> the svg and its scale
 function tlSvg(W,ev){
@@ -2585,7 +2586,7 @@ function timeline(){
  const el=document.getElementById("tl");el.style.visibility=cur.tab!=="death"?"":"hidden";if(cur.tab==="death")return;
  const W=Math.max(300,el.clientWidth),{h,X,T,E,BY,BH,HH,wins,g}=tlSvg(W);el.style.height=HH+"px";
  el.innerHTML=h;
- el.insertAdjacentHTML("afterbegin",`<button class="tlev${TLEV?" on":""}" title="${tr("이벤트 켜기/끄기 — ","Events on / off — ")+TL_HELP()+(D.events?"":tr(" (이 파일엔 킬만 — 철거·캠프·오브젝트는 프로그램이 리플레이에서 채움)"," (kills only in this file: the program fills in structures / camps / objectives from the replay)"))}">${tr("이벤트","Events")} <b>${TLEV?"ON":"OFF"}</b></button><button class="tlbig" title="${tr("타임라인을 화면 가득 크게 봅니다","Show the timeline full-window")}">⤢ ${tr("크게 보기","Large")}</button>`);
+ el.insertAdjacentHTML("afterbegin",`<button class="tlev${TLEV?" on":""}" title="${tr("이벤트 켜기/끄기 — ","Events on / off — ")+TL_HELP()+(D.events?"":tr(" (이 파일엔 킬만 — 철거·캠프·전장 목표는 프로그램이 리플레이에서 채움)"," (kills only in this file: the program fills in structures / camps / objectives from the replay)"))}">${tr("이벤트","Events")} <b>${TLEV?"ON":"OFF"}</b></button><button class="tlbig" title="${tr("타임라인을 화면 가득 크게 봅니다","Show the timeline full-window")}">⤢ ${tr("크게 보기","Large")}</button>`);
  el.querySelector(".tlbig").onclick=e=>{e.stopPropagation();tlBig()};
  el.querySelector(".tlev").onclick=e=>{e.stopPropagation();TLEV=!TLEV;try{localStorage.setItem("donut.tlev2",TLEV?"1":"0")}catch(_){}timeline()};
  const svg=el.querySelector("svg"),sel=el.querySelector("#tlsel"),snaps=[0,E,...D.teams.flatMap(t=>TIERS.map(l=>t.at[l]).filter(v=>v!==undefined))];
@@ -2634,11 +2635,11 @@ function tlLegend(el){if(!el.querySelector(".tlhelp")){const b=document.createEl
   it=(i,t)=>`<span>${i}${t}</span>`;
  lg.innerHTML=`<b>${tr("타임라인 읽는 법","Reading the timeline")}</b>`+
   it(lv,tr("막대 위 숫자 = 그 팀이 그 레벨에 닿은 때 (1·4·7·10·13·16·20 = 특성 레벨)","number on a bar = when that team reached the level (1·4·7·10·13·16·20 = talent tiers)"))+
-  it(kill,tr("킬 — 죽은 영웅 초상화, 테두리 = 잡은 팀","kill — the dead hero's portrait, ring = the killing team"))+
+  it(kill,tr("처치 — 죽은 영웅 초상화, 테두리 = 잡은 팀","kill — the dead hero's portrait, ring = the killing team"))+
   it(ic("tower",B)+ic("fort",B)+ic("keep",B),tr("철거 — 포탑 · 요새 · 성채","structures — tower · fort · keep"))+
   it(ic("c",B)+ic("siege",B)+ic("boss",B)+ic("coin",B),tr("캠프 — 투사 · 공성 · 우두머리 · 해적","camps — bruiser · siege · boss · doubloon"))+
-  it(run,tr("오브젝트 — 별 = 얻음, 막대 = 이어진 시간","objective — star = taken, bar = how long it lasted"))+
-  it(`<svg width="14" height="20" viewBox="-7 -10 14 20"><line x1="0" x2="0" y1="-9" y2="9" stroke="#f2c14e" stroke-dasharray="2 3"/><path d="${TLGL.o}" transform="scale(.8)" fill="#f2c14e"/></svg>`,tr("흐린 금색 점선 = 오브젝트 등장","faint gold dashes = objective spawns"))+
+  it(run,tr("전장 목표 — 별 = 얻음, 막대 = 이어진 시간","objective — star = taken, bar = how long it lasted"))+
+  it(`<svg width="14" height="20" viewBox="-7 -10 14 20"><line x1="0" x2="0" y1="-9" y2="9" stroke="#f2c14e" stroke-dasharray="2 3"/><path d="${TLGL.o}" transform="scale(.8)" fill="#f2c14e"/></svg>`,tr("흐린 금색 점선 = 전장 목표 등장","faint gold dashes = objective spawns"))+
   it(`<span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${B}"></span><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${Rd}"></span>`,tr("파랑팀 것은 막대 위쪽, 빨강팀 것은 아래쪽","blue's above the bars, red's below"))+
   it("",tr("막대를 끌면 그 시간만, 숫자 사이를 누르면 그 레벨만 봅니다 · 마우스를 올리면 자세히","drag on a bar for a time range, click between numbers for one level · hover for details"))}
 // the timeline large: a full-window overlay, more room per minute (scrolls sideways), bigger marks, a time guide
@@ -2708,7 +2709,7 @@ function donut(el,lg,items,dim,sel,onpick,caption,size,SIDE){
  const nside=Math.max(1,...[true,false].map(sd=>labels.filter(l=>l.right===sd).length)),TWO=SIDE>=110&&(H-20)/(nside*30)>=1,
   K=TWO?Math.max(1,Math.min(size>=260?1.6:1.35,(H-20)/(nside*30),(SIDE-16)/95)):1,NK=Math.min(K,1.2),GAP=(TWO?5:2)*K;
  // each label is built first and measured (its real box, whatever the font), then stacked by those boxes: never past
- // the top or bottom of the picture (2026-12-09: "돌격병·건물 22%" was cut at the bottom). A side with more labels than
+ // the top or bottom of the picture (2026-12-09: "돌격병·구조물 22%" was cut at the bottom). A side with more labels than
  // fit drops the smallest slices' labels — the list under the donut still names every slice
  const mk=l=>{const side=l.right,g=svgEl("g",{class:"lab"});let x0=0;
    const ic=icon(dim,l.x.k),CMP=MOB()&&ic&&D.icons[ic];   // phone: icon + share only, the list below names it
@@ -2771,7 +2772,7 @@ function barsAvg(title,items,dim,det){
  det.querySelectorAll(".bar").forEach((b,i)=>{const x=ok[i];b.onmousemove=e=>showTip(e,`<b>${name(dim,x.k)}</b>${dim===0?"<br>"+D.sk[x.k].id:""}<br>${tr("1회 평균","per hit")} ${avf(x.a)}${u} = ${fmt(Math.round(x.v))}${u} ÷ ${cnt(x.c)}${tr("회","")}`);b.onmouseleave=hideTip});
 }
 // scoreboard like the game's own: solo kills, assists, deaths, siege, hero damage, healing, self healing, experience
-const COLS=["처치","도움","죽음","공성 피해","영웅 피해","치유","자가 치유","경험치 기여","용병 피해","받은 피해","가한 CC","죽어 있던 시간"],NB=8,
+const COLS=["처치","도움","죽음","공성 피해","영웅 피해","치유","자신 치유","경험치 기여","용병 피해","받은 피해","군중 제어","죽어 있던 시간"],NB=8,
  COLSE=["Kills","Assists","Deaths","Siege dmg","Hero dmg","Healing","Self heal","XP","Merc dmg","Dmg taken","CC dealt","Time dead"],COLN=()=>LANG==="en"?COLSE:COLS;
 const secs=v=>Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0");
 const clock=loop=>{const v=Math.max(0,(loop-D.gates)/16);return Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0")};   // game clock: 0:00 when the gates open
@@ -2788,7 +2789,7 @@ function folds(){const root=document.querySelector(".viz-root");
 function board(){undoMark();
  LAY=layKey();folds();
  const t=document.getElementById("teams");
- t.innerHTML=D.teams.map((x,i)=>`<span class="t${i}">${TN(i)} <b>${x.kills}</b> ${tr("킬","kills")} · ${tr(x.level+" 레벨","level "+x.level)}${x.win?`<em class="win"><i>${tr("승리","Victory")}</i></em>`:""}</span>`).join("");
+ t.innerHTML=D.teams.map((x,i)=>`<span class="t${i}">${TN(i)} <b>${x.kills}</b> ${tr("처치","kills")} · ${tr(x.level+" 레벨","level "+x.level)}${x.win?`<em class="win"><i>${tr("승리","Victory")}</i></em>`:""}</span>`).join("");
  const tg=document.getElementById("tabs");tg.innerHTML="";
  [["stat",tr("통계","Stats")],["cmp",tr("비교","Compare")],["tal",tr("특성","Talents")],["death",tr("죽은 원인","Deaths")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k==="cmp"?CMPT():k==="stat"?cur.tab==="stat"&&!CMPT():k===cur.tab)b.className="on";
   if(k==="cmp")b.title=tr("왼쪽·오른쪽에 아무 영웅이나 넣어 도넛을 나란히 비교 (같은 팀끼리도 됨)","Put any heroes on the left / right and compare their donuts side by side (teammates too)");
@@ -2854,7 +2855,7 @@ const SD=i=>cur.side[i]!==undefined?cur.side[i]:D.heroes[i].team,PK=i=>cur.sel.h
  natural=()=>[...cur.sel].every(i=>SD(i)===D.heroes[i].team),SN=s=>natural()?TS(s):s?tr("오른쪽","Right"):tr("왼쪽","Left"),
  putS=(i,s)=>{if(s===null||cur.sel.has(i)&&SD(i)===s){cur.sel.delete(i);delete cur.side[i]}else{cur.sel.add(i);if(s===D.heroes[i].team)delete cur.side[i];else cur.side[i]=s}cur.ca=[null,null];cur.view="cmp";board();show()};
 const pickH=i=>putS(i,!cur.sel.has(i)?D.heroes[i].team:SD(i)===D.heroes[i].team?1-D.heroes[i].team:null);
-const MORD=[4,3,5,9,7,6,8,10,11],MSH=["","","","공성","영웅 피해","치유","자가 치유","경험치","용병","받은 피해","가한 CC","죽은 시간"],
+const MORD=[4,3,5,9,7,6,8,10,11],MSH=["","","","공성","영웅 피해","치유","자신 치유","경험치","용병","받은 피해","군중 제어","죽은 시간"],
  MSHE=["","","","Siege","Hero dmg","Heal","Self heal","XP","Merc","Taken","CC","Dead"];
 const kfmt=v=>v>=100000?Math.round(v/1000)+"k":v>=1000?(v/1000).toFixed(1)+"k":fmt(Math.round(v));
 // upright phone: the board turned on its side — heroes are columns (portraits), stats are rows; a cell's shade = its
@@ -3057,13 +3058,13 @@ function VITT(ix){let t=document.getElementById("vitb");
  if(!D.heroes.some(h=>h.vit)||!ix.length){if(t)t.remove();return}
  if(!t){t=document.createElement("table");t.id="vitb";t.className="board vitb";document.getElementById("board").after(t)}
  // columns: one state each, or a few summed (title lists the parts). Keys: hsd vit (pos_script.QCC_KEYS)
- const CC=[[["st"],"기절","Stun"],[["ro"],"속박","Root"],[["si"],"침묵","Silence"],[["sl"],"둔화","Slow"],
-  [["bl","ta","fe","zz","sx","ts"],"그 외 제어","Other CC",[["bl","실명","Blind"],["ta","도발","Taunt"],["fe","공포","Fear"],["zz","수면","Sleep"],["sx","정지(가둠)","Stasis"],["ts","시간 정지","Time stop"]]],
+ const CC=[[["st"],"기절","Stun"],[["ro"],"이동 불가","Root"],[["si"],"침묵","Silence"],[["sl"],"감속","Slow"],
+  [["bl","ta","fe","zz","sx","ts"],"그 외 제어","Other CC",[["bl","실명","Blind"],["ta","도발당함","Taunt"],["fe","공포","Fear"],["zz","수면","Sleep"],["sx","정지","Stasis"],["ts","시간 정지","Time stop"]]],
   [["vu"],"취약","Vulnerable"],[["un"],"저지 불가","Unstoppable"],[["iv","pr"],"무적·보호","Invulnerable",[["iv","무적","Invulnerable"],["pr","보호","Protected"]]],
   [["pc","tc"],"은신","Stealth",[["pc","은신","Stealth"],["tc","잠깐 은신","Brief stealth"]]],[["mo"],"탈것","Mounted"]].filter(c=>D.heroes.some(h=>h.vit&&c[0].some(k=>h.vit[k])));
  const sec=v=>v>=60?mmss(v):(Math.round(v*10)/10)+tr("초","s");
  let html=`<tr><td colspan="${4+CC.length+1}" class="tsh">${tr("생존·상태","Life & states")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""} <small style="font-weight:400">${tr("1초마다 읽은 체력, 1/8초마다 센 상태 — 그 상태로 있던 시간","life read every second, states counted every 1/8 s — time spent under each")}</small></td></tr>`
-  +`<tr><th></th><th></th><th>${tr("평균 체력","Avg life")}</th><th>${tr("최저 체력","Lowest")}</th>${CC.map(c=>`<th>${tr(c[1],c[2])}</th>`).join("")}<th>${tr("평균 이속","Avg speed")}</th></tr>`;
+  +`<tr><th></th><th></th><th>${tr("평균 체력","Avg life")}</th><th>${tr("최저 체력","Lowest")}</th>${CC.map(c=>`<th>${tr(c[1],c[2])}</th>`).join("")}<th>${tr("평균 이동 속도","Avg speed")}</th></tr>`;
  D.heroes.forEach((h,i)=>{if(!ix.includes(i)||!h.vit)return;const v=h.vit,w=win(h),L=v.l.length;
   let a=0,b=L-1;if(w){const lo=D.gates+w[0]*16,hi=D.gates+Math.min(w[1],1e6)*16;while(a<L&&v.l[a]<lo)a++;while(b>=a&&v.l[b]>hi)b--}
   if(b<a){html+=`<tr class="hr t${h.team}">${who(h,i)}<td colspan="${3+CC.length}" class="dash">-</td></tr>`;return}
@@ -3089,7 +3090,7 @@ function TALFX(ix){let t=document.getElementById("talfx");
  if(!rows.length){if(t)t.remove();return}
  if(!t){t=document.createElement("table");t.id="talfx";t.className="board vitb";const v=document.getElementById("vitb");(v||document.getElementById("board")).after(t)}
  const cnt=x=>x?`<b>${fmt(x)}</b>`:'<span class="dash">-</span>';
- let html=`<tr><td colspan="${7+used.length}" class="tsh">${tr("특성 효과","Talent effects")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""} <small style="font-weight:400">${tr("시전 = 특성이 발동한 횟수(추정: 기록이 1.5초 넘게 끊기면 새 시전, 아무것도 못 맞힌 시전은 안 셈) · 적중 = 적(영웅·건물·돌격병·용병)에게 터진 횟수(대상마다·틱마다) · 부여 = 아군이나 자신에게 준 횟수(치유 틱마다). 기본 기술을 키우는 특성은 그 기술 기록에 섞여 여기 안 나올 수 있음","Cast = times the talent went off (estimate: its records stopping for over 1.5 s = a new cast; casts that touched nothing are not seen) · Hit = times it landed on enemies (heroes, structures, minions, mercs; each target, each tick) · Given = times it went to allies or itself (each heal tick). Talents that only boost a basic ability stay in that ability's records")}</small></td></tr>`
+ let html=`<tr><td colspan="${7+used.length}" class="tsh">${tr("특성 효과","Talent effects")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""} <small style="font-weight:400">${tr("시전 = 특성이 발동한 횟수(추정: 기록이 1.5초 넘게 끊기면 새 시전, 아무것도 못 맞힌 시전은 안 셈) · 적중 = 적(영웅·구조물·돌격병·용병)에게 터진 횟수(대상마다·틱마다) · 부여 = 아군이나 자신에게 준 횟수(치유 틱마다). 기본 기술을 키우는 특성은 그 기술 기록에 섞여 여기 안 나올 수 있음","Cast = times the talent went off (estimate: its records stopping for over 1.5 s = a new cast; casts that touched nothing are not seen) · Hit = times it landed on enemies (heroes, structures, minions, mercs; each target, each tick) · Given = times it went to allies or itself (each heal tick). Talents that only boost a basic ability stay in that ability's records")}</small></td></tr>`
   +`<tr><th></th><th></th><th>${tr("레벨","Lv")}</th><th>${tr("효과","Effect")}</th><th>${tr("시전","Cast")}</th><th>${tr("적중","Hit")}</th><th>${tr("부여","Given")}</th>${used.map(m=>`<th>${tr(m[1],m[3])}</th>`).join("")}</tr>`;
  let last=-1;rows.forEach(([h,i,k,a,lv,tx,nf,ne,na])=>{const sk=D.sk[k],ic=tx&&tx.icon?D.icons[tx.icon]:null;
   html+=`<tr class="hr t${h.team}">${i!==last?who(h,i):"<td></td><td></td>"}<td>${lv<99?lv:"-"}</td><td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${LANG==="en"&&sk.e?sk.e:sk.n}</td>`
@@ -3161,18 +3162,18 @@ function head(cmp){
  ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("값","Value")+'</span>');
  [["abs",tr("절대값","Amount")],["pct",tr("비율","Share")],["n",tr("횟수","Count")],["avg",tr("평균","Average")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===VM()&&!HPD())b.className="on";
   if(k==="avg"){b.title=tr("도넛은 합계 그대로, 아래 막대는 1회 평균(합계 ÷ 맞힌 횟수)","Donuts keep the totals; the bars below show the amount per hit (total ÷ hits)");
-   if(D._cnt&&AVGOFF()){b.disabled=true;b.title=CMP()?tr("평균은 영웅 한 명의 통계 화면에서만","Averages only in one hero's stats"):tr("점수에 맞춰 늘린 값이라 평균이 커 보임 — 영웅 피해·치유·자가 치유·받은 피해·CC 에서만","Scaled up to the score, an average would read high: hero damage, healing, self healing, damage taken and CC only")}}
+   if(D._cnt&&AVGOFF()){b.disabled=true;b.title=CMP()?tr("평균은 영웅 한 명의 통계 화면에서만","Averages only in one hero's stats"):tr("점수에 맞춰 늘린 값이라 평균이 커 보임 — 영웅 피해·치유·자신 치유·받은 피해·군중 제어에서만","Scaled up to the score, an average would read high: hero damage, healing, self healing, damage taken and CC only")}}
   if((k==="n"||k==="avg")&&!D._cnt){b.disabled=true;b.title=D.quick?tr("간이 통계엔 횟수가 없음 — 재생해서 자세한 통계를 만드세요","Quick stats have no counts: make the full stats by playing the replay"):tr("이 파일엔 횟수가 없음 — 다시 만들면 생김","This file has no counts: make it again")}
   b.onclick=()=>{cur.vm=k;if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
  if(cur.tab==="death"){const x=DLV(),b=document.createElement("button");b.textContent=tr("체력 대비","% of life");if(cur.vm==="hp"&&HPD())b.className="on";
   b.title=x&&x.mx?tr(`받은 피해 ÷ 죽을 때 최대 체력 (${x.lv}레벨 · ${fmt(Math.round(x.mx))})`,`damage taken ÷ life max when it died (level ${x.lv} · ${fmt(Math.round(x.mx))})`):tr("이 결과엔 체력 기록이 없음 — 새로 재생해서 만든 결과에만 있음","No life record in this result: only in results made by a new playback");
   if(!(x&&x.mx))b.disabled=true;b.onclick=()=>{cur.vm="hp";draw()};ds.appendChild(b);
   if(x)ds.insertAdjacentHTML("beforeend",`<span class="team" style="margin-left:14px">${tr(`죽을 때 ${x.lv}레벨`,`Level ${x.lv} at death`)}${x.mx?` · ${tr("최대 체력","life max")} <b>${fmt(Math.round(x.mx))}</b>`:""}</span>`)}
- if(HASADJ()&&cur.tab!=="death"){ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px" title="'+tr("켬: 추정을 넣어 나눔(점수에 맞춤·기본/특성/방어 나눔·CC 기술별). 끔: 게임 기록 그대로만","On: estimates added (scaled to the score, split into base / talents / armor, CC by skill). Off: the game's records only")+'">'+tr("보정","Estimates")+'</span>');
+ if(HASADJ()&&cur.tab!=="death"){ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px" title="'+tr("켬: 추정을 넣어 나눔(점수에 맞춤·기본/특성/방어 나눔·군중 제어 기술별). 끔: 게임 기록 그대로만","On: estimates added (scaled to the score, split into base / talents / armor, CC by skill). Off: the game's records only")+'">'+tr("보정","Estimates")+'</span>');
   [[true,tr("켬","On")],[false,tr("끔","Off")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.adj)b.className="on";b.onclick=()=>{cur.adj=k;cur.a=cur.b=null;cur.ca=[null,null];refresh()};ds.appendChild(b)})}
  else if(D.quick&&cur.tab!=="death"){ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("보정","Estimates")+'</span>');const b=document.createElement("button");b.textContent=tr("없음","None");b.disabled=true;b.title=tr("간이 통계는 점수 합계뿐이라 보정할 것이 없음 — 재생해서 자세한 통계를 만들면 켜고 끌 수 있음","Quick stats are score totals only, nothing to estimate: make the full stats to switch estimates on / off");ds.appendChild(b)}
  const MM=cmp?D.heroes[cur.sel.size?[...cur.sel][0]:0].m[cur.m]:M();
- const nt=(VM()==="n"?tr("횟수 = 잡힌 기록 수 (지속 피해·치유는 틱마다 1회, CC 는 걸린 횟수, 평타 추가분은 0회). 점수로 채운 몫(기록 없음·기술 미확인)은 횟수 없음. 공성은 건물·돌격병에 피해 비율로 나눔. ","Count = records caught (damage / healing over time: one per tick; CC: times applied; the auto-attack bonus: 0). Score-filled shares (no record / skill unknown) have none. Siege counts are split between structures and minions by damage. "):"")+(!ADJ()&&MM.raw?tr("보정 끔: 게임 기록 그대로 — 점수에 맞춰 늘리지 않고, 기록에 없는 점수는 '(기록 없음)' 한 조각. CC 는 게임 점수의 종류별 합계만. 이름 뒤 ? 는 기록 번호로 짐작한 이름. ","Estimates off: the game's records as they are — not scaled to the score; score without records is one '(no record)' slice. CC: the score's totals by kind only. A ? after a name: named from the record number by a guess. "):(NOTE(MM)||""))+((cmp?cur.rg.mode!=="all":win())?tr(" — 범위 지정 중: 기록이 없는 몫(기록 없음·기술 미확인)은 빠지고, 점수로 맞춘 항목은 경기 전체 비율을 그대로 씀"," — range set: shares without records (no record / skill unknown) drop out; score-scaled items keep the whole-game scale"):"");
+ const nt=(VM()==="n"?tr("횟수 = 잡힌 기록 수 (지속 피해·치유는 틱마다 1회, CC 는 걸린 횟수, 일반 공격 추가분은 0회). 점수로 채운 몫(기록 없음·기술 미확인)은 횟수 없음. 공성은 구조물·돌격병에 피해 비율로 나눔. ","Count = records caught (damage / healing over time: one per tick; CC: times applied; the auto-attack bonus: 0). Score-filled shares (no record / skill unknown) have none. Siege counts are split between structures and minions by damage. "):"")+(!ADJ()&&MM.raw?tr("보정 끔: 게임 기록 그대로 — 점수에 맞춰 늘리지 않고, 기록에 없는 점수는 '(기록 없음)' 한 조각. CC 는 게임 점수의 종류별 합계만. 이름 뒤 ? 는 기록 번호로 짐작한 이름. ","Estimates off: the game's records as they are — not scaled to the score; score without records is one '(no record)' slice. CC: the score's totals by kind only. A ? after a name: named from the record number by a guess. "):(NOTE(MM)||""))+((cmp?cur.rg.mode!=="all":win())?tr(" — 범위 지정 중: 기록이 없는 몫(기록 없음·기술 미확인)은 빠지고, 점수로 맞춘 항목은 경기 전체 비율을 그대로 씀"," — range set: shares without records (no record / skill unknown) drop out; score-scaled items keep the whole-game scale"):"");
  document.getElementById("mform").innerHTML=cmp?"":formula(MM);
  const mn=document.getElementById("mnote"),es=cur.tab==="death"||!ADJ()&&MM.raw?null:MM.est;mn.innerHTML=(es?`<button class="mest" data-u="${es}">${WHYD()[es].t} ?</button>`:"")+'<span></span>';mn.lastChild.textContent=nt;mn.title=nt;
  let fv=document.getElementById("ff-v");if(!fv){fv=document.createElement("button");fv.id="ff-v";fv.className="fold";ds.before(fv);
