@@ -501,6 +501,56 @@ def stripe(t, parent=""):
     walk(parent)
 
 
+_DROP_KEEP = []       # the window procedures handed to Windows: never freed while the program runs
+
+
+def accept_drop(win, put):
+    """files / folders dropped from Explorer on a Tk window -> put([paths]). The window procedure only notes the names
+    (no Tk call is safe inside it); a Tk timer hands them over"""
+    from ctypes import wintypes as W
+    u32, sh = ctypes.WinDLL("user32"), ctypes.WinDLL("shell32")
+    proc_t = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, W.HWND, W.UINT, ctypes.c_size_t, ctypes.c_ssize_t)
+    u32.SetWindowLongPtrW.argtypes, u32.SetWindowLongPtrW.restype = [W.HWND, ctypes.c_int, ctypes.c_void_p], ctypes.c_void_p
+    u32.CallWindowProcW.argtypes = [ctypes.c_void_p, W.HWND, W.UINT, ctypes.c_size_t, ctypes.c_ssize_t]
+    u32.CallWindowProcW.restype = ctypes.c_ssize_t
+    sh.DragAcceptFiles.argtypes = [W.HWND, W.BOOL]
+    sh.DragQueryFileW.argtypes = [ctypes.c_void_p, W.UINT, ctypes.c_wchar_p, W.UINT]
+    sh.DragFinish.argtypes = [ctypes.c_void_p]
+    win.update_idletasks()
+    hwnd, got, old = int(win.wm_frame(), 16), [], [None]
+
+    def proc(h, msg, wp, lp):
+        if msg == 0x0233:                  # WM_DROPFILES
+            try:
+                for i in range(sh.DragQueryFileW(wp, 0xFFFFFFFF, None, 0)):
+                    b = ctypes.create_unicode_buffer(sh.DragQueryFileW(wp, i, None, 0) + 1)
+                    sh.DragQueryFileW(wp, i, b, len(b))
+                    got.append(b.value)
+            finally:
+                sh.DragFinish(wp)
+            return 0
+        return u32.CallWindowProcW(old[0], h, msg, wp, lp)
+
+    cb = proc_t(proc)
+    _DROP_KEEP.append((cb, old))
+    for m in (0x0233, 0x0049):             # run as administrator: Explorer may still drop here
+        u32.ChangeWindowMessageFilterEx(W.HWND(hwnd), m, 1, None)
+    u32.GetWindowLongPtrW.argtypes, u32.GetWindowLongPtrW.restype = [W.HWND, ctypes.c_int], ctypes.c_void_p
+    old[0] = u32.GetWindowLongPtrW(hwnd, -4)
+    u32.SetWindowLongPtrW(hwnd, -4, ctypes.cast(cb, ctypes.c_void_p))
+    sh.DragAcceptFiles(hwnd, True)
+
+    def poll():
+        if not win.winfo_exists():
+            return
+        if got:
+            ps = [pathlib.Path(x) for x in got]
+            got.clear()
+            put(ps)
+        win.after(150, poll)
+    win.after(150, poll)
+
+
 class App:
     def __init__(self, root):
         self.root, self.job = root, None
@@ -530,6 +580,7 @@ class App:
             pass
         root.after(1000, self.show_req_poll)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
+        self.drop_on(root)
         threading.Thread(target=self.renew, daemon=True).start()
         threading.Thread(target=self.index_all, daemon=True).start()
         threading.Thread(target=self.cache_back, args=(False,), daemon=True).start()   # a random-hero map left in the cache
@@ -1479,9 +1530,9 @@ class App:
         ttk.Label(w, text=L("연속 재생 목록", "Auto-play list"), style="H.TLabel").pack(anchor="w", padx=12, pady=(12, 0))
         ttk.Label(w, style="Muted.TLabel", wraplength=int(720 * k), justify="left", text=L(
             "왼쪽 리플레이 목록에서 Ctrl·Shift 로 여러 판을 고르고 [고른 것 넣기] (계정 폴더를 고르면 그 계정 판 전부). "
-            "검색·필터로 거른 뒤 [거른 것 모두 넣기]도 됩니다. 목록은 저장돼서 다음에 열어도 남아 있습니다.",
+            "검색·필터로 거른 뒤 [거른 것 모두 넣기]도 되고, 탐색기에서 리플레이나 폴더를 이 창에 끌어다 놓아도 됩니다. 목록은 저장돼서 다음에 열어도 남아 있습니다.",
             "Pick several replays on the left with Ctrl / Shift and press [Add picked] (an account folder adds all its "
-            "replays), or filter the list and press [Add all filtered]. The list is kept for next time.")).pack(anchor="w", padx=12, pady=(4, 8))
+            "replays), or filter the list and press [Add all filtered]. You can also drop replays or folders from Explorer on this window. The list is kept for next time.")).pack(anchor="w", padx=12, pady=(4, 8))
         pc = self.auto_panel = ttk.Frame(w, style="Card.TFrame", padding=(14, 10))
         self.auto_pv = {k: tk.StringVar() for k in ("big", "now", "phase", "time", "counts")}
         ph = ttk.Frame(pc, style="Card.TFrame", borderwidth=0)
@@ -1537,6 +1588,7 @@ class App:
             self.auto_go_btn.configure(state="disabled")
         self.auto_list = self.auto_files()
         self.auto_win_fill()
+        self.drop_on(w)
         if getattr(self, "auto_prog", None):
             self.auto_render()
         if add:
@@ -1586,6 +1638,28 @@ class App:
         self.auto_win_fill(new)
         self.status.set(L(f"연속 재생 목록에 {len(new)}판 넣음", f"Added {len(new)} to the auto-play list")
                         + (L(f" (이미 있던 {len(ps) - len(new)}판 제외)", f" ({len(ps) - len(new)} already there)") if len(ps) > len(new) else ""))
+
+    def drop_on(self, win):
+        try:
+            accept_drop(win, self.dropped)
+        except Exception:
+            traceback.print_exc()          # without it the buttons still do
+
+    def dropped(self, ps):
+        """replays, or folders of them, dropped on the main window or the auto-play list: into that list"""
+        fs = []
+        for p in ps:
+            try:
+                fs += sorted((f for f in p.rglob("*") if f.suffix.lower() == ".stormreplay"), key=lambda f: f.stat().st_mtime,
+                             reverse=True) if p.is_dir() else [p] if p.suffix.lower() == ".stormreplay" else []
+            except OSError:
+                pass
+        fs = [f for f in fs if not any(x in f.stem for x in SKIP)]
+        if not fs:
+            self.status.set(L("놓은 것에 리플레이(.StormReplay)가 없습니다", "No replay (.StormReplay) in what was dropped"))
+            return
+        self.auto()
+        self.auto_win_add(fs)
 
     def auto_win_add_filtered(self):
         ps = self.filtered_rows()
