@@ -320,6 +320,13 @@ BASE_QUESTS = {
                _H("MedivhArcaneRiftDamage", dd=["reset"], lk=40, drop=1)],
     "Zuljin": ["!Zuljin", "도끼 맛 좀 보여줄까?", "You Want Axe?", _AT + "talent_seasonedmarksman.png", 30, None,
                _H("ZuljinWeaponDamage", v=.2, dd=["sub", 3], drop=1)],
+    # +1 a hero hit. A death below 20: back to 0; above: -6, never below a milestone (20, 60) once reached (filmed: 40 -> 34, 72 -> 66)
+    "Xalatath": ["!Xalatath", "공허의 속삭임", "Void Whispers", _AT + "xalatath_trait.png", 100, 100,
+                 _H("XalatathVoidVolleyDamage", dd=["bands", [[60, 6, 60], [20, 6, 20], [0, 999, 0]]], lk=100, drop=1)],
+    # first lash +1, second lash +2, every third basic attack on a hero +1; no goal
+    "Whitemane": ["!Whitemane", "이글거리는 채찍", "Searing Lash", _AT + "whitemane_lash.png", None, None,
+                  _H("WhitemaneSearingLashDamage", **{"and": [_H("WhitemaneSearingLashSecondStrikeDamage", v=2),
+                                                              _H("WhitemaneWeaponDamage", v=1 / 3)]})],
 }
 
 
@@ -404,6 +411,8 @@ def after_death(dd, n):
         return 0
     if dd[0] == "sub":          # ["sub", n, [checkpoints]]: never below a checkpoint once reached
         return max([0, n - dd[1]] + [c for c in (dd[2] if len(dd) > 2 else ()) if n >= c])
+    if dd[0] == "bands":        # ["bands", [[from, minus, floor], ...]] highest first: what a death costs depends on the count
+        return next((max(lo, n - sub) for at, sub, lo in dd[1] if n >= at), n)
     if dd[0] == "floor":
         return min(n // dd[1] * dd[1], dd[2] if len(dd) > 2 else n)
     if dd[0] == "cap":
