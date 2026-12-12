@@ -1257,6 +1257,8 @@ const QOF=(h,x)=>(h.quest||[]).find(q=>q[0]===x.id),QAT=(ch,lp)=>{let v=0;for(co
 // the target: q[5].g, quest_table.globe_quest); reach = the estimate
 // got to the target (shown "≈", never ✔) (2026-12-11)
 function QSTAT(q){const ch=q[3]||[],fin=ch.length?ch[ch.length-1][1]:0,mx=Math.max(0,...ch.map(c=>c[1])),tg=q[1],x=q[5]&&q[5].x,done=x?[x,tg]:null,reach=!x&&tg?ch.find(c=>c[1]>=tg):null;return {fin,mx,tg,done,reach}}
+// the hero's own quest (no talent, the "!" column of the game's panel): q[6] = [name ko, en, icon], shown as a talent of level 0
+const QBX=q=>q&&q[6]?{id:q[0],name:q[6][0],ne:q[6][1],icon:q[6][2],loop:0,lv:0}:undefined,QBASE=h=>QBX((h.quest||[]).find(q=>q[6]));
 const QNO=q=>q[4]===3||!q[3];   // a quest we can't count
 const QQ=`<span class="qno" title="${tr("추적 못 하는 퀘스트 — 리플레이 기록으로 스택을 셀 수 없음","quest we can't track — the replay's records can't count its stacks")}">?</span>`;
 function QCELL(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
@@ -1316,7 +1318,7 @@ function TALFX(ix){let t=document.getElementById("talfx");
 // quest stacks by section (2026-12-11): one row a quest, a column a section — every 5 minutes or the team's talent
 // tiers (1·4·7·10·13·16·20). Cell = stacks gained in it (big) and held at its end (small); ✔ = completed there
 function QSEG(ix){let t=document.getElementById("questseg");
- const rows=[];D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;(h.quest||[]).forEach(q=>{if(!QNO(q)&&!q[3].length&&!(q[5]&&q[5].x))return;const x=h.talents.find(y=>y.id===q[0]);rows.push([h,i,q,x])})});
+ const rows=[];D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;(h.quest||[]).forEach(q=>{if(!QNO(q)&&!q[3].length&&!(q[5]&&q[5].x))return;const x=h.talents.find(y=>y.id===q[0])||QBX(q);rows.push([h,i,q,x])})});
  if(!rows.length){if(t)t.remove();return}
  if(!t){t=document.createElement("table");t.id="questseg";t.className="board vitb";const v=document.getElementById("talfx")||document.getElementById("vitb");(v||document.getElementById("board")).after(t)}
  const md=cur.qseg||"time",end=D.end;   // D.end: seconds from the gates
@@ -1336,12 +1338,12 @@ function QSEG(ix){let t=document.getElementById("questseg");
     return `<td${g||dn?"":' class="dash"'}>${g?`<b>${g>0?"+":""}${fmt(g)}</b>`:"0"}${dn?` ✔`:rc?` <span title="${tr("추정 스택이 목표에 닿음 (완료 시점은 리플레이에 기록되지 않음)","the estimate reached the target (completion isn't recorded)")}">≈${tr("도달","reached")}</span>`:""}<br><small>${fmt(vb)}</small></td>`}).join("")+'<td></td>'.repeat(ncol-c.length)+"</tr>";last=i;lt=h.team});
  t.innerHTML=html;t.querySelectorAll("[data-qseg]").forEach(b=>b.onclick=()=>{cur.qseg=b.dataset.qseg;QSEG(ix)})}
 function talents(){
- const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20];tb.className="board tal";
- tb.innerHTML="<tr><th></th><th></th>"+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+(window.DONUT_SITE?"<th></th>":"")+"</tr>";
+ const tb=document.getElementById("board"),T=[1,4,7,10,13,16,20],BQ=D.heroes.some(QBASE);tb.className="board tal";
+ tb.innerHTML="<tr><th></th><th></th>"+(BQ?`<th class="tc" title="${tr("영웅 기본 퀘스트 (특성 없이 처음부터)","The hero's own quest (no talent needed)")}">${tr("기본 퀘스트","Own quest")}</th>`:"")+T.map(t=>`<th class="tc">${tr(t+"레벨","Level "+t)}</th>`).join("")+(window.DONUT_SITE?"<th></th>":"")+"</tr>";
  const ix=IDX();if(!ix.length)tb.innerHTML+=HINT();
  D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const r=tb.insertRow();r.className="hr t"+h.team;
-  r.innerHTML=who(h,i)+T.map(t=>{const x=h.talents.find(y=>y.lv===t);
-   return x?`<td class="tc" title="${TLN(x)} (${clock(x.loop)})${QTIP(h,x)}">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small>${QCELL(h,x)}</td>`:'<td class="tc dash">-</td>'}).join("")+buildGo(h);
+  r.innerHTML=who(h,i)+(BQ?[0]:[]).concat(T).map(t=>{const x=t?h.talents.find(y=>y.lv===t):QBASE(h);
+   return x?`<td class="tc" title="${TLN(x)}${t?` (${clock(x.loop)})`:""}${QTIP(h,x)}">${x.icon?`<img class="tal" src="${D.icons[x.icon]}" alt="">`:""}<small>${TLN(x)}</small>${QCELL(h,x)}</td>`:'<td class="tc dash">-</td>'}).join("")+buildGo(h);
   r.style.cursor="pointer";r.title=tr("눌러서 이 영웅의 세부 통계","Click for this hero's detail stats");if(!CMP()&&cur.h===i)r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk");
   r.onclick=e=>{if(e.target.closest("button,a"))return;if(!CMP()&&cur.h===i){cur.h=null;cur.view=null}else{cur.h=i;cur.view="one";cur.a=cur.b=null}board();show()}});
  VITT(ix.length?ix:D.heroes.map((_,i)=>i));TALFX(ix.length?ix:D.heroes.map((_,i)=>i));QSEG(ix.length?ix:D.heroes.map((_,i)=>i));

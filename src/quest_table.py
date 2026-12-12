@@ -303,6 +303,26 @@ TAKEDOWN_QUESTS = {
 }
 
 
+# the hero's own quest (no talent: the "!" column of the game's talent panel). Rules read from the XML and checked against
+# the numbers on that panel, filmed in normal playbacks (2026-12-12).
+# hero -> [id, name ko, name en (the game's own), icon, goal, cap, rule]
+_AT = "abilitytalents/storm_ui_icon_"
+BASE_QUESTS = {
+    "KelThuzad": ["!KelThuzad", "차디찬 어둠의 지배자", "Master of the Cold Dark", _AT + "kel'thuzad_powerofthecolddark.png", 30, 30,
+                  _H(["KelThuzadFrostNovaRootDamage", "KelThuzadChainsDamage", "KelThuzadChainsLinkDamage"])],
+    "Jaina": ["!Jaina", "동상", "Frostbite", _AT + "jaina_frostbite.png", 12000, 30000,
+              _H(["JainaBlizzardDamageChilled", "JainaFrostboltDamageChilled", "JainaConeOfColdDamageChilled",
+                  "JainaWaterElementalWeaponFrostbiteDamage", "JainaWaterElementalWeaponFrostbiteSplashDamage",
+                  "JainaRingOfFrostImpactDamageChilled"], m="w")],
+    "NexusHunter": ["!NexusHunter", "피의 분노", "Blood Rage", _AT + "nexushunter_w.png", 150, None,
+                    _H("NexusHunterBloodRageDoTDamage")],
+    "Medivh": ["!Medivh", "비전 균열", "Arcane Rift", _AT + "medivh_arcanemissile.png", 40, 40,
+               _H("MedivhArcaneRiftDamage", dd=["reset"], lk=40, drop=1)],
+    "Zuljin": ["!Zuljin", "도끼 맛 좀 보여줄까?", "You Want Axe?", _AT + "talent_seasonedmarksman.png", 30, None,
+               _H("ZuljinWeaponDamage", v=.2, dd=["sub", 3], drop=1)],
+}
+
+
 def takedowns(trk):
     """{player: [(loop, victim, the player was alive)]} from the replay's PlayerDeath events"""
     out = collections.defaultdict(list)
@@ -694,10 +714,27 @@ def globe_pickups(replay):
     return out
 
 
-def globe_quest(loops, since, target, cap):
-    """[[loop, count], ...] from the pick on (+1 a pickup, at most cap) and the loop the count reached the target"""
+def phylactery_uses(deaths, revives):
+    """Kel'Thuzad's Phylactery used = back within seconds of the death (an ordinary respawn takes 13 s and more by the
+    time the quest can be complete): [loop of the revive]. The quest then starts over from 0 (2026-12-12)"""
+    out = []
+    for d in deaths:
+        r = min((x for x in revives if x >= d), default=None)
+        if r is not None and r - d < 120:
+            out.append(r)
+    return out
+
+
+def globe_quest(loops, since, target, cap, resets=()):
+    """[[loop, count], ...] from the pick on (+1 a pickup, at most cap) and the loop the count reached the target.
+    resets: loops a full quest starts over at"""
     ch, n, done = [], 0, None
-    for lp in sorted(loops):
+    for lp, z in sorted([(x, 1) for x in loops] + [(x, 0) for x in resets]):
+        if not z:
+            if cap and n >= cap:
+                n = 0
+                ch.append([int(lp), 0])
+            continue
         if lp < since or (cap and n >= cap):     # full: the token stays at its Max
             continue
         n += 1
