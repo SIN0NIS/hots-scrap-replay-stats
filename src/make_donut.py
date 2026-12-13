@@ -16,6 +16,7 @@ import adjust as AJ              # noqa: E402  (estimated breakdown of hero dama
 import kf_score as KS            # noqa: E402  (the game's own scores every keyframe: exact 10 s window totals)
 import bisect                    # noqa: E402
 import heal_cands as HC          # noqa: E402  (likely sources of the healing no record shows)
+import heal_cut as HCUT          # noqa: E402  (healing prevented by healing-reduction debuffs)
 _COV = None
 
 
@@ -119,6 +120,15 @@ WHY = {
            "게임은 군중 제어 시간을 종류별(기절·이동 불가·침묵·나머지) 합계로만 저장하고, 어떤 기술로 누구에게 걸었는지는 남기지 않음.",
            "적 영웅을 맞힌 기록마다 그 기술의 효과 트리(게임 XML)에서 찾은 군중 제어 지속시간을 더해 기술·대상 비율을 내고, "
            "종류별 점수에 맞춤. 같은 군중 제어는 앞의 것이 끝난 뒤에만 다시 셈. 정화·군중 제어 감소·특성의 지속시간 변화는 반영 안 됨."),
+    "blind": ("실명으로 막은 피해 (치유 점수)",
+              "게임은 적을 실명시켜 막은 평타 피해를 실명 건 영웅의 치유 점수에 넣음. 하지만 어떤 평타가 얼마였는지는 저장하지 않음.",
+              "실명 중에 친 평타는 피해가 빈 기록으로 남음. 그 평타의 평소 피해를 더하되, 10초 칸마다 치유 점수 중 다른 기록으로 설명 안 되는 몫까지만 넣음. "
+              "아군을 치유하지 않는 영웅은 치유 점수가 거의 다 이 값이라 점수와 견줘 확인함."),
+    "hcut": ("막은 치유 전체가 추정",
+             "게임은 치유 감소로 막은 양을 화면에 잠깐 띄우기만 하고, 점수에도 리플레이에도 남기지 않음. 남는 것은 줄어든 뒤의 치유뿐.",
+             "치유 감소를 거는 공격이 맞은 순간부터 지속시간(게임 XML) 동안 그 적이 받은 치유를 거꾸로 셈: 막은 양 = 받은 치유 × 감소율 ÷ (1 − 감소율). "
+             "아나의 생체 수류탄처럼 100% 막는 것은 같은 치유의 평소 양으로 셈. 자연 재생이 줄어든 몫은 기록이 없어 빠짐. "
+             "실제 경기에서 치유가 정확히 그 비율로 줄어든 것을 확인한 영웅만 셈: 바리안, 누더기, 요한나, 루시우, 줄, 아나."),
 }
 # heroics / talents whose healing the game credits to the caster but leaves no record (a buff gives allies life steal)
 LEECH_GIVERS = {"RehgarBloodlust": ("RehgarBloodlust", 6, 0.3, 90)}
@@ -197,6 +207,15 @@ WHY_EN = {
            "Every enemy-hero hit adds the CC duration found in that skill's effect tree (game XML), giving the skill / "
            "target split, scaled to the per-kind score. The same CC counts again only after it ran out. Cleanse, CC "
            "reduction and talent duration changes are not included."),
+    "blind": ("Damage blocked by blinding (healing score)",
+              "The game scores basic attack damage blocked by a blind as the blinder's healing, but not which attack or how much each.",
+              "A basic attack made blind is recorded with nothing in it. Its usual damage is added up, per 10 s window only up to the "
+              "healing score nothing else explains. Checked on heroes who heal no allies, whose healing score is almost all this."),
+    "hcut": ("All of the healing prevented is an estimate",
+             "The game only flashes the prevented amount on screen; neither the score nor the replay keeps it. What is left is the healing after the cut.",
+             "The heals an enemy got from the moment a healing-reduction hit landed until it ran out (game XML) are worked back: prevented = healed x cut / (1 - cut). "
+             "A 100% cut (Ana's Biotic Grenade) uses the usual amount of the same heal. Natural regeneration lost has no record and is left out. "
+             "Only heroes whose heals were seen to drop by exactly that share in real games are counted: Varian, Stitches, Johanna, Lucio, Xul, Ana."),
 }
 
 
@@ -754,6 +773,17 @@ def build(sync, meta_path):
     for r in recs:
         if 1 <= r["src"][1] <= 10:
             mapu[r["effect"], r["src"][1]] += 1 if r["src"] in HU else -1
+    try:
+        HCUTS = HCUT.prevented(recs, players, HU, trk.get("talents", []), lambda e, p: skill(e, p, 0)[1] or "") if recs else []
+    except Exception as e:
+        print("heal cut:", e)
+        HCUTS = []
+    try:
+        BLKS = HCUT.blinded(recs, players, HU, lambda e, p: skill(e, p, 0)[1] or "",
+                            lambda e, p: skill(e, p, 0)[0][0] in (AA_BASE, AA_PLUS) or "Weapon" in (skill(e, p, 0)[1] or "")) if recs else []
+    except Exception as e:
+        print("blind:", e)
+        BLKS = []
     HD = HU | _rag_core(recs, HU, {p: v["hero"] for p, v in players.items()}, {p: v["team"] for p, v in players.items()})   # hero damage dealt: + Ragnaros's Molten Core
     # estimated breakdown (base x level / talents / attacker / target / rest) of each hero-vs-hero hit and hero heal:
     # rows carry it as an extra item the viewer shows when "보정" is on (none: an old pack without the table)
@@ -1403,10 +1433,41 @@ def build(sync, meta_path):
                         ahw[k][win(L)] += y
             if ahc:
                 ul[alab]["ashield"] += 1
+        # damage blocked by blinding the attacker: scored as the blinder's healing. Only as much as the score leaves
+        # unexplained in that window; a hero who heals and shields nobody has nothing else in it, so there the
+        # estimate may also be raised to it (up to half more)
+        mine, top = [h for h in BLKS if h[0] == p], 1.0
+        if mine and tot_h > 0:
+            recw = collections.Counter()
+            for ws in list(hlw.values()) + list(ahw.values()):
+                for i, x in ws.items():
+                    recw[i] += x
+            sw = collections.Counter()
+            for _, _, _, x, L in mine:
+                sw[win(L)] += x
+            top = 1.0 if hl or ahc or a_src else 1.5
+            if wt_h and sum(wt_h) > 0:
+                fit = {i: min(top, max(0.0, wt_h[i] * tot_h / sum(wt_h) - recw[i]) / x) if i < len(wt_h) else 0 for i, x in sw.items()}
+            else:
+                fit = dict.fromkeys(sw, min(top, max(0.0, tot_h - sum(hl.values()) - sum(ahc.values())) / sum(sw.values())))
+            for _, be, q, x, L in mine:
+                y = x * fit.get(win(L), 0)
+                if y > 0:
+                    bl = skill(be, p, 0)[0]
+                    blab = ("실명으로 막은 피해: " + bl[0], bl[1], bl[2])
+                    cand_en[blab[0]] = "Blocked by blinding: " + (NE.get(f"Button/Name/{bl[2]}") or term_en(bl[0]))
+                    k = blab, (who(q, p), bk(L))
+                    ahc[k] += y
+                    ahn[k] += 1
+                    ahw[k][win(L)] += y
+                    ul[blab]["blind"] += 1
         hlw = collections.defaultdict(collections.Counter, {**hlw, **ahw})
         hl_rec, hln_rec = hl, hln                 # [보정 끔]: the records only
         hl, hln = hl + ahc, hln + ahn
         nl_h = norec_label(sc("Healing", p), hlw, wdelta("Healing", p), True, tuple(LEECH_GIVERS[k][0] for k in LEECH_GIVERS))
+        if nl_h and mine and top > 1:     # heals and shields nobody: what is left is blinds too (attacks with no record)
+            nl_h = (f"{NOREC} 후보: 실명으로 막은 피해", False, None)
+            cand_en[nl_h[0]] = "(no record) likely: blocked by blinding"
         # own shields (see soaked above): per 10 s window up to the self healing the records leave unexplained
         shc, shn = collections.Counter(), collections.Counter()
         shw = collections.defaultdict(collections.Counter)
@@ -1450,7 +1511,7 @@ def build(sync, meta_path):
         nl_s = norec_label(sc("SelfHealing", p), slw_all, wdelta("SelfHealing", p), False, sh_btn)
         d["m"]["healed"] = {"rows": rowsn(exact(sc("Healing", p), hl + lust, hln, hlw, wdelta("Healing", p), nl_h), adj[p]["healed"]), "note": (
             f"합계 = 리플레이 기록 치유 점수 {sc('Healing', p):,}. 기술·대상별 값은 치유 기록 그대로(실제 들어간 양, 넘친 치유 제외). "
-            f"게임 데이터가 거는 사람 치유로 정한 보호막이 막은 피해는 '보호막' 조각, 아군에게 준 흡혈은 '흡혈 부여' 조각. "
+            f"게임 데이터가 거는 사람 치유로 정한 보호막이 막은 피해는 '보호막' 조각, 아군에게 준 흡혈은 '흡혈 부여' 조각, 적을 실명시켜 막은 평타는 '실명으로 막은 피해' 조각. "
             f"버프로 차는 지속 회복은 기록이 없어 '기록 없음' 조각"),
             "ne": f"Total = replay healing score {sc('Healing', p):,}. Skill / target values are the heal records as they are "
                   "(what went in, overhealing left out); damage absorbed by shields the game data scores as the caster's healing → "
@@ -1549,6 +1610,17 @@ def build(sync, meta_path):
             "적 영웅 적중 기록 × XML 의 군중 제어 지속시간으로 기술·대상 비율을 나눔 — 정화·군중 제어 감소·특성 지속시간 변화는 반영 안 됨"),
             "ne": f"Estimate. Total = replay CC score {sc('TimeCCdEnemyHeroes', p):,} s (stun / root / silence scores, the rest is slows etc.). "
                   "Skill / target split = enemy-hero hits × the CC duration in the XML — cleanse, CC reduction and talent duration changes not included"}
+        hct, hcn = collections.Counter(), collections.Counter()      # healing prevented (heal_cut, 2026-12-13)
+        for _, btn, istal, _, tq, _, x, lp in (h for h in HCUTS if h[0] == p):
+            k = (N["strings"].get(f"Button/Name/{btn}", btn), istal, btn), (who(tq, p), bk(lp))
+            hct[k] += x
+            hcn[k] += 1
+        if sum(hct.values()) >= 1:
+            d["m"]["hcut"] = {"rows": rows(hct, cnt=hcn), "est": "hcut", "note": (
+                f"추정치. 내가 건 치유 감소 때문에 적 영웅이 못 받은 치유 (치유 {sum(hcn.values()):,}번). 게임은 이 값을 저장하지 않아서, "
+                "감소가 걸린 동안 받은 치유와 감소율로 거꾸로 셈"),
+                "ne": f"Estimate. Healing enemy heroes did not get because of this hero's healing reduction ({sum(hcn.values()):,} heals). The game does not "
+                      "save it: worked back from the heals received while the reduction was on and its share"}
         tp = trk["players"].get(p, {})
         d["player"] = tp.get("name", "")
         d["sc"] = [sc(k, p) for k in BOARD]
@@ -1673,6 +1745,9 @@ def build(sync, meta_path):
                                 "rows": rows(hit, cnt=hitn), "note": f"죽기 전 {RECAP // 16}초 동안 받은 피해 (게임의 죽은 원인과 같은 기록)",
                                 "ne": f"Damage taken in the {RECAP // 16} s before dying (the same record as the game's death recap)"})
         heroes.append(d)
+    if any("hcut" in h["m"] for h in heroes):       # one hero has it: the others get an empty one (the page compares heroes)
+        for h in heroes:
+            h["m"].setdefault("hcut", {"rows": [], "est": "hcut", "note": "치유 감소 기록 없음", "ne": "No healing reduction recorded"})
     teams = []
     for t in (0, 1):
         mine = [p for p in players if players[p]["team"] == t]
@@ -2233,7 +2308,7 @@ function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const
  t("zlt","글자","Text");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
  document.getElementById("langb").textContent=LANG==="en"?"한국어":"English";document.getElementById("note").innerHTML=LANG==="en"?NOTE_EN:NOTE_KO;
  if(window.loaderLang)loaderLang()}
-const MET=[["hero","영웅 피해","대상","Hero damage","target"],["xp","경험치","대상","Experience","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자신 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","군중 제어","대상","CC dealt","target"]];
+const MET=[["hero","영웅 피해","대상","Hero damage","target"],["xp","경험치","대상","Experience","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자신 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","군중 제어","대상","CC dealt","target"],["hcut","막은 치유","못 받은 적","Healing prevented","enemy denied"]];
 const COLORS=["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"];
 const css=v=>getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
 const WC={};
@@ -2261,6 +2336,9 @@ function formula(m){if(!m||cur.tab==="death")return "";const hd0=`<b>${tr("보�
    tr(`대상 = 추정: 때려서 생긴 회복 ${f(m.moved)} 를 같은 기술·같은 15초에 때린 대상별 피해 비율로 나눔. 나머지 ${f(all-m.moved)} 는 자신(재생·보호막 등 때리지 않고 생긴 회복)`,`target = estimate: healing that came from hitting (${f(m.moved)}) split by the damage that skill dealt to each target in the same 15 s; the rest (${f(all-m.moved)}) stays on self (regen, shields etc.)`))
    +FX([tr("같은 기술·같은 15초 칸에 영웅·구조물·돌격병·용병에게 준 피해 비율","the skill's damage to heroes / structures / minions / mercenaries in the same 15 s slot"),tr("그 칸에 피해가 없으면 그 기술의 경기 전체 대상 비율","no hit in that slot → the skill's whole-game target split"),tr("합계·기술별 값은 그대로 (대상만 나눔)","totals and per-skill values unchanged (only the target is split)")],
      [tr("대상마다 다른 흡혈률 (예: 영웅을 때릴 때만 더 회복하는 특성)","life steal that differs by target (e.g. a talent that heals more off heroes)"),tr("방어력으로 깎이기 전·후 차이","armor before / after"),tr("15초 칸 안의 정확한 순서","the exact order inside a 15 s slot"),tr("피해와 관계없는 회복은 나누지 않음","healing unrelated to damage is not split")])}
+ if(cur.m==="hcut")return hd0+tr("막은 치유 = 치유 감소가 걸린 동안 적이 받은 치유 × 감소율 ÷ (1 − 감소율)","prevented = healing the enemy got while the reduction was on × cut ÷ (1 − cut)")
+  +FX([tr("치유 감소를 건 공격이 맞은 순간과 지속시간·감소율 (게임 XML)","when the hit that puts it on landed, its duration and cut (game XML)"),tr("여럿이 겹치면 감소율을 더하고 각자의 몫으로 나눔","overlapping reductions add up and are shared by their cuts"),tr("100% 막는 것은 같은 치유의 평소 양","a 100% cut: the usual amount of the same heal")],
+   [tr("자연 재생이 줄어든 몫","natural regeneration lost"),tr("정화·저지 불가로 일찍 풀린 감소","reductions cleansed early"),tr("아직 실제 경기로 확인 못 한 영웅 (가로쉬·데하카·말티엘·발리라·D.Va 등)","heroes not checked in real games yet (Garrosh, Dehaka, Malthael, Valeera, D.Va ...)")]);
  if(!m.raw)return "";
  const sum=a=>a.reduce((s,r)=>s+r[2],0),nr=r=>D.sk[r[0]]&&/^\((기록 없음|점수 합계)\)/.test(D.sk[r[0]].n),f=v=>fmt(Math.round(v)),X=sum(m.rows),raw=m.raw.filter(r=>!nr(r)),Y=sum(raw),Z=sum(m.raw)-Y;
  const off=!ADJ(),hd=`<b>${tr("보정 계산식","How it is computed")}</b> `;
@@ -3237,7 +3315,7 @@ function head(cmp){
  // a stat with nothing for the hero(es) shown (in the range set) gets ✕ and can't be picked; the shown one moves off it
  const who=cmp?[...cur.sel]:cur.h!==null?[cur.h]:[],ok=k=>who.some(i=>{const h=D.heroes[i],x=h.m[k],w=win(h);return !!x&&RW(x).some(r=>r[2]>0&&inW(r,w))});
  if(cur.tab!=="death"&&who.length&&!ok(cur.m)){const f=MET.find(x=>ok(x[0]));if(f){cur.m=f[0];cur.a=cur.b=null}}
- if(cur.tab!=="death")MET.forEach(([k,l,_,le])=>{const b=document.createElement("button");b.textContent=tr(l,le);if(k===cur.m)b.className="on";
+ if(cur.tab!=="death")MET.forEach(([k,l,_,le])=>{if(k==="hcut"&&!D.heroes.some(h=>h.m.hcut))return;const b=document.createElement("button");b.textContent=tr(l,le);if(k===cur.m)b.className="on";
   if(who.length&&!ok(k)){b.disabled=true;b.className="none";b.textContent+=" ✕";b.title=tr("기록 없음 (이 범위)","Nothing recorded (in this range)")}
   b.onclick=()=>{cur.m=k;cur.a=cur.b=null;const c=Object.keys(BM).find(x=>BM[x]===k);if(c!==undefined&&cur.tab!=="death")cur.sc=+c;if(cur.tab==="death")draw();else{board();show();save()}};m.appendChild(b)});   // board: the gold box follows the measure
  const lab=MT()[2],ds=document.getElementById("dims");ds.innerHTML='<span class="team">'+(cmp?tr("나누기","Split"):tr("먼저","First"))+'</span>';
