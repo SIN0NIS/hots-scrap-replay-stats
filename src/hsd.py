@@ -204,8 +204,29 @@ def _add_quest(D, folder, meta):
             if rows and len(rows[0]) >= 15:  # + move speed x100 and the 1/8 s tick sums of each state (pos_script.QCC)
                 keys = pos_script.QCC_KEYS[:len(rows[0]) - 10]
                 h["vit"].update({"sp": [r[9] for r in rows], **{k: [r[10 + j] for r in rows] for j, k in enumerate(keys)}})
+        _add_survive(D, folder, m)
     except Exception:
         pass
+
+
+def _add_survive(D, folder, m):
+    """h["cl"]: the fights a hero nearly died in (survive.fights), where life was read once a second"""
+    try:
+        import effect_history as EH, make_donut as MD, replay_analyze as RA, survive
+        vit = {h["p"]: h["vit"] for h in D["heroes"] if h.get("vit")}
+        if not vit:
+            return
+        trk = RA.from_tracker(m["replay"])
+        recs = EH.records(folder)
+        recs, _ = MD._with_dth(recs, folder, int(str(m["build"]).rsplit(".", 1)[-1]))
+        dt = trk["scores"].get("DamageTaken") or []
+        hu = EH.hero_units(recs, trk["players"], {p: dt[p - 1] for p in trk["players"] if p - 1 < len(dt) and dt[p - 1]}, MD._not_heroes())
+        got = survive.fights(recs, trk["players"], hu, trk["deaths"], vit)
+        for h in D["heroes"]:
+            if h["p"] in got:
+                h["cl"] = got[h["p"]]
+    except Exception as e:
+        print("survive:", e)
 
 
 SRC = "원본"      # <results>/원본/<game>/: records.json.gz, meta.json, the replay — enough to compute the game again

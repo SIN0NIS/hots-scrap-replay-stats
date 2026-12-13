@@ -364,7 +364,7 @@ function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const
  t("zlt","글자","Text");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
  document.getElementById("langb").textContent=LANG==="en"?"한국어":"English";document.getElementById("note").innerHTML=LANG==="en"?NOTE_EN:NOTE_KO;
  if(window.loaderLang)loaderLang()}
-const MET=[["hero","영웅 피해","대상","Hero damage","target"],["xp","경험치","대상","Experience","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자신 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","군중 제어","대상","CC dealt","target"],["hcut","막은 치유","못 받은 적","Healing prevented","enemy denied"]];
+const MET=[["hero","영웅 피해","대상","Hero damage","target"],["kdmg","처치로 이어진 피해","대상","Damage into kills","target"],["xp","경험치","대상","Experience","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자신 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","군중 제어","대상","CC dealt","target"],["hcut","막은 치유","못 받은 적","Healing prevented","enemy denied"]];
 const COLORS=["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"];
 const css=v=>getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
 const WC={};
@@ -1005,7 +1005,7 @@ function folds(){const root=document.querySelector(".viz-root");
    b.onclick=()=>{FOLD[k]=!FOLD[k];document.body.classList.toggle("f-"+k,!!FOLD[k]);try{localStorage.setItem("donut.fold",JSON.stringify(FOLD))}catch(e){}if(k==="r"&&FOLD[k])timeline()}}
   document.body.classList.toggle("f-"+k,!!FOLD[k]||k==="c"&&CMPT());document.body.classList.toggle("cmpt",CMPT());b.innerHTML=`<span>${t}</span><small>${sub}</small><i>▾</i>`;
   b.classList.toggle("off",k==="c"&&cur.tab!=="stat"||k==="r"&&cur.tab==="death")})}
-function board(){undoMark();
+function board(){if(cur.tab!=="death"&&!D.heroes.some(h=>h.m[cur.m]))cur.m="hero";undoMark();
  LAY=layKey();folds();
  const t=document.getElementById("teams");
  t.innerHTML=D.teams.map((x,i)=>`<span class="t${i}">${TN(i)} <b>${x.kills}</b> ${tr("처치","kills")} · ${tr(x.level+" 레벨","level "+x.level)}${x.win?`<em class="win"><i>${tr("승리","Victory")}</i></em>`:""}</span>`).join("");
@@ -1284,14 +1284,18 @@ function VITT(ix){let t=document.getElementById("vitb");
   [["vu"],"취약","Vulnerable"],[["un"],"저지 불가","Unstoppable"],[["iv","pr"],"무적·보호","Invulnerable",[["iv","무적","Invulnerable"],["pr","보호","Protected"]]],
   [["pc","tc"],"은신","Stealth",[["pc","은신","Stealth"],["tc","잠깐 은신","Brief stealth"]]],[["mo"],"탈것","Mounted"]].filter(c=>D.heroes.some(h=>h.vit&&c[0].some(k=>h.vit[k])));
  const sec=v=>v>=60?mmss(v):(Math.round(v*10)/10)+tr("초","s");
- let html=`<tr><td colspan="${4+CC.length+1}" class="tsh">${tr("생존·상태","Life & states")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""} <small style="font-weight:400">${tr("1초마다 읽은 체력, 1/8초마다 센 상태 — 그 상태로 있던 시간","life read every second, states counted every 1/8 s — time spent under each")}</small></td></tr>`
-  +`<tr><th></th><th></th><th>${tr("평균 체력","Avg life")}</th><th>${tr("최저 체력","Lowest")}</th>${CC.map(c=>`<th>${tr(c[1],c[2])}</th>`).join("")}<th>${tr("평균 이동 속도","Avg speed")}</th></tr>`;
+ // fights a hero nearly died in (h.cl: survive.py): [first hit, last hit, damage, life then, lowest %, over, died]
+ const CL=D.heroes.some(h=>h.cl),LP=l=>(l-D.gates)/16,clc=(h,w,f,say)=>{if(!h.cl)return '<td class="dash">-</td>';
+  const xs=h.cl.filter(x=>f(x)&&(!w||LP(x[0])>=w[0]&&LP(x[0])<w[1])),ok=xs.filter(x=>!x[6]);if(!xs.length)return '<td><span class="dash">-</span></td>';
+  return `<td title="${ok.map(x=>mmss(Math.max(0,LP(x[0])))+" "+say(x)).join("&#10;")}"><b>${ok.length}</b><small>/${xs.length} · ${Math.round(100*ok.length/xs.length)}%</small></td>`};
+ let html=`<tr><td colspan="${4+CC.length+1+(CL?2:0)}" class="tsh">${tr("생존·상태","Life & states")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""} <small style="font-weight:400">${tr("1초마다 읽은 체력, 1/8초마다 센 상태 — 그 상태로 있던 시간","life read every second, states counted every 1/8 s — time spent under each")}</small></td></tr>`
+  +`<tr><th></th><th></th><th>${tr("평균 체력","Avg life")}</th><th>${tr("최저 체력","Lowest")}</th>${CL?`<th title="${tr("적 영웅과 싸우다 체력이 20% 아래로 떨어졌거나 죽은 교전 중 살아남은 횟수. 8경기에서 재 보니 20% 아래로 떨어지면 58%가 죽음. 1초마다 읽은 체력이라 그 사이 순간은 놓칠 수 있음","Fights with enemy heroes where life fell under 20% (or the hero died): how many it lived through. Under 20%, 58% ended in death over 8 games. Life is read once a second, so a shorter dip can be missed")}">${tr("위기 생존","Close calls")}</th><th title="${tr("한 교전에서 시작할 때 체력+보호막보다 많은 피해를 받은 횟수 중 살아남은 횟수. 치유나 보호막이 없었으면 죽었을 교전","Fights where the hero took more damage than the life + shield it began with: how many it lived through. Without healing or shields it would have died")}">${tr("체력 넘게 맞고 생존","Outlived its life")}</th>`:""}${CC.map(c=>`<th>${tr(c[1],c[2])}</th>`).join("")}<th>${tr("평균 이동 속도","Avg speed")}</th></tr>`;
  D.heroes.forEach((h,i)=>{if(!ix.includes(i)||!h.vit)return;const v=h.vit,w=win(h),L=v.l.length;
   let a=0,b=L-1;if(w){const lo=D.gates+w[0]*16,hi=D.gates+Math.min(w[1],1e6)*16;while(a<L&&v.l[a]<lo)a++;while(b>=a&&v.l[b]>hi)b--}
-  if(b<a){html+=`<tr class="hr t${h.team}">${who(h,i)}<td colspan="${3+CC.length}" class="dash">-</td></tr>`;return}
+  if(b<a){html+=`<tr class="hr t${h.team}">${who(h,i)}<td colspan="${3+CC.length+(CL?2:0)}" class="dash">-</td></tr>`;return}
   let s=0,n=0,mn=1,sp=0,ns=0;for(let k=a;k<=b;k++){if(v.mx[k]>0&&v.hp[k]>0){const f=v.hp[k]/v.mx[k];s+=f;n++;if(f<mn)mn=f}if(v.sp&&v.sp[k]>0){sp+=v.sp[k];ns++}}
   const d=key=>v[key]?Math.max(0,v[key][b]-(a>0?v[key][a-1]:0))/8:null;
-  html+=`<tr class="hr t${h.team}">${who(h,i)}<td>${n?Math.round(100*s/n)+"%":"-"}</td><td>${n?Math.round(100*mn)+"%":"-"}</td>${CC.map(c=>{const xs=c[0].map(d),x=xs.some(y=>y!==null)?xs.reduce((p,y)=>p+(y||0),0):null;
+  html+=`<tr class="hr t${h.team}">${who(h,i)}<td>${n?Math.round(100*s/n)+"%":"-"}</td><td>${n?Math.round(100*mn)+"%":"-"}</td>${CL?clc(h,w,x=>x[6]||x[4]<20,x=>tr("체력 ","life ")+x[4]+"%")+clc(h,w,x=>x[5],x=>tr("피해 ","damage ")+fmt(x[2])+tr(" / 체력 "," / life ")+fmt(x[3])):""}${CC.map(c=>{const xs=c[0].map(d),x=xs.some(y=>y!==null)?xs.reduce((p,y)=>p+(y||0),0):null;
    const tip=c[3]?` title="${c[3].map(([k,ko,en])=>tr(ko,en)+" "+sec(d(k)||0)).join(" · ")}"`:"";
    return `<td${tip}>${x===null?"-":x?sec(x):'<span class="dash">0</span>'}</td>`}).join("")}<td title="${tr("움직인 동안의 평균","average while moving")}">${ns?(sp/ns/100).toFixed(2):"-"}</td></tr>`});
  t.innerHTML=html}
@@ -1300,7 +1304,7 @@ function VITT(ix){let t=document.getElementById("vitb");
 function TALFX(ix){let t=document.getElementById("talfx");
  // cast = times it went off (its records stopping for over 1.5 s = a new one; h.tf), hit = its records on enemies
  // (heroes, structures / minions, mercs: each target, each tick), given = its records on allies or itself (heals)
- const ms=MET.filter(m=>m[0]!=="xp"&&m[0]!=="taken"),ENEMY=["hero","siege","merc"],ALLY=["healed","self"],rows=[];
+ const ms=MET.filter(m=>m[0]!=="xp"&&m[0]!=="taken"&&m[0]!=="kdmg"),ENEMY=["hero","siege","merc"],ALLY=["healed","self"],rows=[];
  D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const w=win(h),acc=new Map();
   for(const m of ms){const mm=h.m[m[0]];if(!mm)continue;for(const r of (mm.raw||mm.rows)){const sk=D.sk[r[0]];if(!sk||!sk.t||!inW(r,w)||!(r[2]>0))continue;
    const a=acc.get(r[0])||{};const c=a[m[0]]||[0,0];c[0]+=r[2];c[1]+=r[4]||0;a[m[0]]=c;acc.set(r[0],a)}}
@@ -1371,7 +1375,7 @@ function head(cmp){
  // a stat with nothing for the hero(es) shown (in the range set) gets ✕ and can't be picked; the shown one moves off it
  const who=cmp?[...cur.sel]:cur.h!==null?[cur.h]:[],ok=k=>who.some(i=>{const h=D.heroes[i],x=h.m[k],w=win(h);return !!x&&RW(x).some(r=>r[2]>0&&inW(r,w))});
  if(cur.tab!=="death"&&who.length&&!ok(cur.m)){const f=MET.find(x=>ok(x[0]));if(f){cur.m=f[0];cur.a=cur.b=null}}
- if(cur.tab!=="death")MET.forEach(([k,l,_,le])=>{if(k==="hcut"&&!D.heroes.some(h=>h.m.hcut))return;const b=document.createElement("button");b.textContent=tr(l,le);if(k===cur.m)b.className="on";
+ if(cur.tab!=="death")MET.forEach(([k,l,_,le])=>{if((k==="hcut"||k==="kdmg")&&!D.heroes.some(h=>h.m[k]))return;const b=document.createElement("button");b.textContent=tr(l,le);if(k===cur.m)b.className="on";
   if(who.length&&!ok(k)){b.disabled=true;b.className="none";b.textContent+=" ✕";b.title=tr("기록 없음 (이 범위)","Nothing recorded (in this range)")}
   b.onclick=()=>{cur.m=k;cur.a=cur.b=null;const c=Object.keys(BM).find(x=>BM[x]===k);if(c!==undefined&&cur.tab!=="death")cur.sc=+c;if(cur.tab==="death")draw();else{board();show();save()}};m.appendChild(b)});   // board: the gold box follows the measure
  const lab=MT()[2],ds=document.getElementById("dims");ds.innerHTML='<span class="team">'+(cmp?tr("나누기","Split"):tr("먼저","First"))+'</span>';
