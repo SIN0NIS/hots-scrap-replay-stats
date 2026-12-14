@@ -6,6 +6,8 @@
 #            41 / 38 % died within 5 s, so the lines differ in how rare they are, not in how deadly: a hero lived
 #            through 3.0 / 1.7 / 0.9 / 0.6 / 0.2 a game.
 #   over   = the fight's damage was at least the life + shield the hero had when it began: dead without healing
+#   others = the same for structures, minions and mercenaries: a chain of hits with theirs in it that took the hero under
+#            20 % (or killed it) outside those fights. Not "over": a hero laning is hit for minutes on end
 #   died   = it died in the fight or within 5 s of its last hit
 import bisect, collections
 
@@ -68,9 +70,9 @@ def lows(v, ev, dead, hero=None):
 
 def fights(recs, players, heroes, deaths, vit):
     """{player: [[first hit, last hit, damage, life + shield at the start, lowest life in % (0: died), over, died, alive,
-    the loop of that lowest life]]},
+    the loop of that lowest life, 1 if not a fight with heroes: structures, minions, mercenaries]]},
     only the fights that were a crisis, over or a death"""
-    hit, ev = collections.defaultdict(list), collections.defaultdict(list)
+    hit, npc, ev = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
     for r in recs:
         a, b = r["src"][1], r["tgt"][1]
         if r["tgt"] in heroes and r["kind"] in (0, 2):
@@ -81,6 +83,10 @@ def fights(recs, players, heroes, deaths, vit):
             x = r["amt"].get(32, 0) + r["amt"].get(92, 0)
             if x > 0:
                 hit[b].append((r["loop"], x))
+        elif r["kind"] == 0 and r["tgt"] in heroes and a not in players and b in players:
+            x = r["amt"].get(32, 0) + r["amt"].get(92, 0)
+            if x > 0:
+                npc[b].append((r["loop"], x))
     dead = collections.defaultdict(list)
     for d in deaths:
         dead[d["player"]].append(d["loop"])
@@ -89,17 +95,20 @@ def fights(recs, players, heroes, deaths, vit):
         if p not in players or players[p]["hero"] in NOT:
             continue
         dead[p] += ghosts(v, players[p]["hero"])
-        fs = []
-        for loop, x in sorted(hit[p]):
-            if fs and loop - fs[-1][1] <= GAP and not any(fs[-1][1] <= d < loop for d in dead[p]):
-                fs[-1][1] = loop
-                fs[-1][2] += x
-            else:
-                fs.append([loop, loop, x])
+
+        def chain(hits):
+            fs = []
+            for loop, x in sorted(hits):
+                if fs and loop - fs[-1][1] <= GAP and not any(fs[-1][1] <= d < loop for d in dead[p]):
+                    fs[-1][1] = loop
+                    fs[-1][2] += x
+                else:
+                    fs.append([loop, loop, x])
+            return fs
         rows, std = [], lows(v, sorted(ev[p]), sorted(dead[p]), players[p]["hero"])
         if players[p]["hero"] in BODY:
             std = [x for x in std if x[1] > 0.05]
-        for a, b, x in fs:
+        for a, b, x, other in [f + [0] for f in chain(hit[p])] + [f + [1] for f in chain(hit[p] + npc[p]) if npc[p]]:
             i = bisect.bisect_left(v["l"], a) - 1           # the last reading before the first hit
             if i < 0 or v["hp"][i] <= 0 or v["mx"][i] <= 0 or a - v["l"][i] > 48:
                 continue
@@ -107,10 +116,19 @@ def fights(recs, players, heroes, deaths, vit):
             if players[p]["hero"] == "HeroDVaMech":     # her mech blowing up is no death: its life says nothing here
                 life = 1e9
             died = any(a <= d <= b + AFTER for d in dead[p])
-            low, at = min(((y, l) for l, y in std[bisect.bisect_left(std, (a, 0)):bisect.bisect_right(std, (b + 24, 1e9))]), default=(100, b))
-            if died or low < LOW * 100 or x >= life:
-                rows.append([a, b, round(x), round(life) if life < 1e9 else 0, 0 if died else int(low), int(x >= life), int(died), round(low, 1), at])
-        out[p] = rows
+            w = std[bisect.bisect_left(std, (a, 0)):bisect.bisect_right(std, (b + 24, 1e9))]
+            if other:           # only what no fight with heroes tells already
+                told = [f for f in rows if len(f) == 9]
+                if died and any(f[6] and f[0] <= d <= f[1] + AFTER for d in dead[p] if a <= d <= b + AFTER for f in told):
+                    continue
+                if not died and v["hp"][i] < LOW * v["mx"][i]:      # low already when they began
+                    continue
+                w = [x for x in w if not any(f[0] - 24 <= x[0] <= f[1] + 160 for f in told)]
+            low, at = min(((y, l) for l, y in w), default=(100, b))
+            if died or low < LOW * 100 or x >= life and not other:
+                rows.append([a, b, round(x), round(life) if life < 1e9 else 0, 0 if died else int(low), int(x >= life and not other), int(died),
+                             round(low, 1), at] + [1] * other)
+        out[p] = sorted(rows)
     return out
 
 
