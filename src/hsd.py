@@ -54,10 +54,12 @@ def encode(D, check=None):
     I = lambda r: ix.get(r, -1) if r else -1
     heroes = []
     for h in D["heroes"]:
-        x = {k: v for k, v in h.items() if k not in ("m", "deaths", "talents", "icon")}
+        x = {k: v for k, v in h.items() if k not in ("m", "deaths", "saves", "talents", "icon")}
         x["icon"] = I(h["icon"])
         x["m"] = {k: _pack(v) for k, v in h["m"].items()}
         x["deaths"] = [_pack(d) for d in h["deaths"]]
+        if h.get("saves") is not None:
+            x["saves"] = [_pack(d) for d in h["saves"]]
         x["talents"] = [[t["lv"], t["loop"], t["id"], t["name"], I(t["icon"]), t.get("ne", t["name"])] for t in h["talents"]]
         heroes.append(x)
     return {"v": VERSION, "cv": int(os.environ.get("HOTSDONUT_CODE") or 0), **({"gd": D["gd"]} if D.get("gd") else {}), "replay": D["replay"], **({"ver": D["ver"]} if D.get("ver") else {}), "gates": D["gates"], "slot": D["slot"], "end": D["end"],
@@ -79,10 +81,12 @@ def decode(o):
     I = lambda i: o["icons"][i] if i >= 0 else None
     heroes = []
     for h in o["heroes"]:
-        x = {k: v for k, v in h.items() if k not in ("m", "deaths", "talents", "icon")}
+        x = {k: v for k, v in h.items() if k not in ("m", "deaths", "saves", "talents", "icon")}
         x["icon"] = I(h["icon"])
         x["m"] = {k: _unpack(v) for k, v in h["m"].items()}
         x["deaths"] = [_unpack(d) for d in h["deaths"]]
+        if h.get("saves") is not None:
+            x["saves"] = [_unpack(d) for d in h["saves"]]
         x["talents"] = [{"lv": t[0], "loop": t[1], "id": t[2], "name": t[3], "icon": I(t[4]), **({"ne": t[5]} if len(t) > 5 else {})} for t in h["talents"]]
         heroes.append(x)
     return {"replay": o["replay"], **({"ver": o["ver"]} if o.get("ver") else {}), "gates": o["gates"], "slot": o["slot"], "end": o["end"], "heroes": heroes,
@@ -204,29 +208,8 @@ def _add_quest(D, folder, meta):
             if rows and len(rows[0]) >= 15:  # + move speed x100 and the 1/8 s tick sums of each state (pos_script.QCC)
                 keys = pos_script.QCC_KEYS[:len(rows[0]) - 10]
                 h["vit"].update({"sp": [r[9] for r in rows], **{k: [r[10 + j] for r in rows] for j, k in enumerate(keys)}})
-        _add_survive(D, folder, m)
     except Exception:
         pass
-
-
-def _add_survive(D, folder, m):
-    """h["cl"]: the fights a hero nearly died in (survive.fights), where life was read once a second"""
-    try:
-        import effect_history as EH, make_donut as MD, replay_analyze as RA, survive
-        vit = {h["p"]: h["vit"] for h in D["heroes"] if h.get("vit")}
-        if not vit:
-            return
-        trk = RA.from_tracker(m["replay"])
-        recs = EH.records(folder)
-        recs, _ = MD._with_dth(recs, folder, int(str(m["build"]).rsplit(".", 1)[-1]))
-        dt = trk["scores"].get("DamageTaken") or []
-        hu = EH.hero_units(recs, trk["players"], {p: dt[p - 1] for p in trk["players"] if p - 1 < len(dt) and dt[p - 1]}, MD._not_heroes())
-        got = survive.fights(recs, trk["players"], hu, trk["deaths"], vit)
-        for h in D["heroes"]:
-            if h["p"] in got:
-                h["cl"] = got[h["p"]]
-    except Exception as e:
-        print("survive:", e)
 
 
 SRC = "원본"      # <results>/원본/<game>/: records.json.gz, meta.json, the replay — enough to compute the game again
@@ -372,7 +355,7 @@ function decodeHsd(o){
  d.sk.forEach(s=>{const r=RAWSK[s.n];if(r){s.n=r[0];s.e=r[1];if(!s.i)s.i=r[2]}});
  d.heroes=o.heroes.map(h=>{const x=Object.assign({},h);x.icon=ic(h.icon);x.m={};
   for(const k in h.m){const v=Object.assign({},h.m[k]);v.rows=rows(v.r,v.c,v.j);if(v.raw)v.raw=rows(v.raw.r,v.raw.c);delete v.r;delete v.c;delete v.j;x.m[k]=v}
-  x.deaths=h.deaths.map(z=>{const v=Object.assign({},z);v.rows=rows(v.r,v.c);delete v.r;delete v.c;return v});
+  const dr=z=>{const v=Object.assign({},z);v.rows=rows(v.r,v.c);delete v.r;delete v.c;return v};x.deaths=h.deaths.map(dr);if(h.saves)x.saves=h.saves.map(dr);
   x.talents=h.talents.map(([lv,loop,id,name,i,ne])=>({lv,loop,id,name,ne,icon:ic(i)}));return x});
  d.icons=new Proxy({},{get:(_,k)=>typeof k==="string"&&k&&!k.startsWith("__")?ICON_BASE+k:undefined});
  return d}

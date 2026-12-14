@@ -17,6 +17,7 @@ import kf_score as KS            # noqa: E402  (the game's own scores every keyf
 import bisect                    # noqa: E402
 import heal_cands as HC          # noqa: E402  (likely sources of the healing no record shows)
 import heal_cut as HCUT          # noqa: E402  (healing prevented by healing-reduction debuffs)
+import survive                   # noqa: E402  (fights a hero nearly died in, where life was read once a second)
 _COV = None
 
 
@@ -58,6 +59,28 @@ AA_PLUS = "일반 공격 추가분 (추정)"
 BOARD = ["SoloKill", "Assists", "Deaths", "SiegeDamage", "HeroDamage", "Healing", "SelfHealing", "ExperienceContribution",
          "CreepDamage", "DamageTaken", "TimeCCdEnemyHeroes", "TimeSpentDead"]   # from CreepDamage on: extra columns, not on the game's board
 OBJ = "전장 목표 (탑승 등)"
+# Self healing that leaves no record (2026-12-14). The game scores what an evasion / a parry kept away, and healing spread
+# over time, as self healing (XML: StormEvasion / StormProtect ModifyScoreArray, StormSelfOnlyHealingSpell). Regeneration
+# globes and fountains are NOT scored (no AmountScoreArray; warriors with neither have 0 % unexplained).
+# SURE: the 10 s windows with unexplained self healing are those with the ability's casts in every kept game (Evasion 100 %
+# of it, Parry 93-100, Mend Pet 99, Bone Armor 100), or what the allies' shields soaked in them (Anduin 98-100). Guitar
+# Solo is on nearly all the time, so that test says little: it is the only such source ETC has.
+# Chen: 2,747 - 25,619 with Elusive Brawler, 0 - 151 without (5 games); Kihira: 863 - 6,004 with Upstage, 0 - 571 without.
+# (kind, [(button, talent or None)], the talent it takes): several buttons are named together
+SELF_SURE = {"HeroIllidan": ("guard", [("IllidanEvasion", None)], None), "HeroVarian": ("guard", [("VarianParry", None)], None),
+             "HeroNecromancer": ("guard", [("NecromancerBoneArmorShade", "NecromancerTalentBoneArmorShade")], "NecromancerTalentBoneArmorShade"),
+             "HeroChen": ("guard", [("ChenElusiveBrawler", "ChenElusiveBrawler"), ("ChenStormEarthFire", "ChenHeroicAbilityStormEarthFire")], "ChenElusiveBrawler"),
+             "HeroNexusHunter": ("guard", [("NexusHunterUpstage", "NexusHunterUpstage"), ("NexusHunterRevolvingSweep", None)], None),
+             "HeroGenji": ("guard", [("GenjiCyberAgilityCyberShield", "GenjiCyberAgilityCyberShield")], "GenjiCyberAgilityCyberShield"),
+             "HeroAnduin": ("given", [("AnduinDivineStarPowerWordShield", "AnduinDivineStarPowerWordShield")], "AnduinDivineStarPowerWordShield"),
+             "HeroRexxar": ("regen", [("RexxarMendPet", None)], None), "HeroL90ETC": ("regen", [("L90ETCGuitarSolo", None)], None)}
+# the candidates of the rest, where the tooltip table (heal_sources.json) was wrong: Genji without Cyber Shield has none. Abathur: see LOCUST_LEECH
+SELF_MAYBE = {"HeroAbathur": [("AbathurLocustStrain", None), ("AbathurUltimateEvolution", "AbathurHeroicAbilityUltimateEvolution")], "HeroGenji": []}
+# Abathur's unexplained self healing = the life his Locusts leech (CEffectDamage AbathurLocustWeaponDamage, LeechFraction
+# Life 0.2) + what shields soaked on his Ultimate Evolution clone (2026-12-14, builds 97039 - 97771 played back: 3,762 of
+# 3,743, r 0.999; 8,498 of 8,416, r 0.98; 2,686 of 2,440; 9,602 of 7,942: a full Locust leeches nothing). From 98304 on the
+# score no longer holds it, so it is only given out up to what each 10 s window leaves unexplained
+LOCUST_LEECH = 0.2
 KILLWIN = 10 * 16     # damage that led to a kill: what the victim took in its last 10 s (game loops)
 RECAP = 15 * 16       # death recap window: the last 15 s before a death (game loops)
 XP_WHO = {"lh": "돌격병", "globe": "돌격병", "camp": "용병", "obj": "기타 (전장 목표 등)", "struct": "구조물", "hero": "적 영웅",
@@ -85,7 +108,7 @@ WHY = {
            "후보 중 기록 종류(피해/치유)와 맞고, 이 영웅 이름이 들어가고, 가장 가까운 것. 양과 대상은 기록 그대로(정확)."),
     "none": ("기록 없음 (점수 나머지)",
              "리플레이 점수에는 있지만 그 몫에 해당하는 효과 기록이 하나도 잡히지 않음. 치유·자신 치유에서는 주로 버프로 "
-             "계속 차는 지속 회복과 치유의 샘·재생의 구슬(영웅 기술 기록이 아님), 돌격병을 때려 얻은 흡혈(돌격병이 저장 전에 죽으면 기록이 사라짐).",
+             "계속 차는 지속 회복, 회피·보호로 막은 피해, 돌격병을 때려 얻은 흡혈(돌격병이 저장 전에 죽으면 기록이 사라짐).",
              "이 조각 = 점수 − 기록으로 나눈 몫. 기술·대상은 알 수 없음."),
     "scaled": ("합계는 정확, 비율은 추정",
                "돌격병·용병·소환수는 게임이 10초마다 저장하기 전에 죽으면 그 기록이 사라져 일부만 잡힘.",
@@ -116,7 +139,24 @@ WHY = {
                "게임은 자기 보호막이 막은 피해를 자신 치유 점수에 넣지만, 보호막은 치유 기록을 남기지 않음. 아군이 걸어 준 보호막은 "
                "받은 쪽 자신 치유에 들어가지 않음(받기만 한 영웅은 자신 치유 0).",
                "맞은 기록의 '보호막에 막힘' 양을 10초 칸마다 더해, 그 칸의 자신 치유 점수 중 기록으로 설명 안 되는 몫까지만 넣음. "
-               "기록으로는 누가 건 보호막인지 몰라서, 같은 칸에 아군 보호막과 재생의 구슬 등이 겹치면 조금 섞일 수 있음."),
+               "기록으로는 누가 건 보호막인지 몰라서, 같은 칸에 아군 보호막 등이 겹치면 조금 섞일 수 있음."),
+    "guard": ("회피·막기로 막은 피해",
+              "게임은 회피나 막기로 막은 피해를 자신 치유 점수에 넣지만(게임 데이터의 StormEvasion·StormProtect), 막은 공격은 피해 0 인 기록으로만 남음.",
+              "자신 치유 점수 − 기록으로 나눈 몫. 보관 경기를 10초 칸마다 맞춰 보니 이 몫은 이 기술을 쓴 칸에서만 생기거나(일리단·바리안·줄 93~100%), 이 특성을 고른 경기에서만 생김(첸·키히라). "
+              "대상 = 막은 공격을 한 쪽(막힌 기록 그대로, 10초 칸마다 점수에 맞춤). 기록이 사라진 몫은 '전체'로 둠."),
+    "given": ("아군에게 준 보호막 (막은 피해)",
+              "게임이 이 보호막이 막은 피해를 준 사람의 자신 치유 점수에 넣음. 보호막은 치유 기록을 남기지 않음.",
+              "자신 치유 점수 − 기록으로 나눈 몫. 보관 2경기에서 아군이 보호막으로 막은 양이 10초 칸마다 이 몫의 98~100%를 설명함."),
+    "regen": ("지속 회복 (기록 없음)",
+              "이 기술의 회복은 시간에 걸쳐 차서 효과 기록을 남기지 않음.",
+              "자신 치유 점수 − 기록으로 나눈 몫. 게임 데이터에서 이 영웅의 자신 치유 점수를 올리면서 기록이 없는 회복은 이 기술뿐이라 이 이름을 붙임. "
+              "렉사르는 미샤가 회복한 양(게임이 렉사르의 자신 치유로 셈)."),
+    "leech": ("식충이 흡혈한 양",
+              "옛 빌드(97771 까지 확인)는 식충 공격의 흡혈(피해의 20%, 게임 데이터 LeechFraction)을 아바투르의 자신 치유 점수에 넣음. 치유 기록은 사라진 식충에 있어 남지 않음.",
+              "식충이 준 피해 × 20% 를 10초 칸마다 더해, 그 칸의 자신 치유 점수 중 기록으로 설명 안 되는 몫까지만 넣음. 체력이 가득한 식충은 흡혈이 없어 실제보다 조금 크게 잡힐 수 있음."),
+    "clone": ("복제체의 보호막 (막은 피해)",
+              "게임은 최종 진화물 복제체의 보호막이 막은 피해를 아바투르의 자신 치유 점수에 넣음.",
+              "복제체가 맞은 기록의 '보호막에 막힘' 양을 10초 칸마다 더해, 그 칸의 점수 중 기록으로 설명 안 되는 몫까지만 넣음."),
     "cc": ("군중 제어 전체가 추정",
            "게임은 군중 제어 시간을 종류별(기절·이동 불가·침묵·나머지) 합계로만 저장하고, 어떤 기술로 누구에게 걸었는지는 남기지 않음.",
            "적 영웅을 맞힌 기록마다 그 기술의 효과 트리(게임 XML)에서 찾은 군중 제어 지속시간을 더해 기술·대상 비율을 내고, "
@@ -167,7 +207,7 @@ WHY_EN = {
            "The closest candidate matching the record kind (damage / healing) and this hero's name. Amount and target are exact."),
     "none": ("No record (rest of the score)",
              "The replay score has this amount but no effect record for it was caught. For healing / self healing this is "
-             "mostly regeneration from buffs, healing fountains and regen globes (no hero skill record) and life steal off minions (lost when the "
+             "mostly regeneration from buffs, damage kept away by evasion or protection, and life steal off minions (lost when the "
              "minion dies before the save).",
              "This slice = score − what the records split. Skill and target unknown."),
     "scaled": ("Total exact, split estimated",
@@ -201,8 +241,25 @@ WHY_EN = {
                "The game counts damage absorbed by the hero's own shields as self healing, but shields leave no heal "
                "record. Shields from allies do not count for the one who got them.",
                "The 'blocked by shields' part of the hits taken, per 10 s window, up to the self healing score the records "
-               "leave unexplained in that window. Records don't say whose shield it was, so allied shields or regen globes "
+               "leave unexplained in that window. Records don't say whose shield it was, so allied shields "
                "in the same window can mix in a little."),
+    "guard": ("Damage kept away by evasion / parry",
+              "The game scores damage evaded or parried as self healing (StormEvasion / StormProtect in the game data), and the attack is recorded with no damage.",
+              "Self healing score − what the records split. In the kept games this part appears only in the 10 s windows where this ability was used "
+              "(Illidan, Varian, Zul: 93-100%) or only in games with this talent (Chen, Kihira). Target = whose attack it was (the blocked hits as recorded, fitted to the score per 10 s window); hits whose record was lost are under 'all'."),
+    "given": ("Shields given to allies (damage absorbed)",
+              "The game puts what this shield absorbs into the giver's self healing score. Shields leave no heal record.",
+              "Self healing score − what the records split. In 2 kept games the allies' absorbed damage explains 98-100% of it, window by window."),
+    "regen": ("Healing over time (no record)",
+              "This ability heals over time, which leaves no effect record.",
+              "Self healing score − what the records split. It is this hero's only unrecorded heal the game data scores as self healing. "
+              "For Rexxar it is what Misha healed (the game counts it as Rexxar's self healing)."),
+    "leech": ("Life the Locusts leeched",
+              "Older builds (checked up to 97771) put the Locusts' life steal (20 % of their damage, LeechFraction in the game data) into Abathur's self healing score. The heal records are on Locusts that are gone.",
+              "Locust damage × 20 % per 10 s window, up to the self healing score the records leave unexplained there. A Locust at full life leeches nothing, so this can be a little high."),
+    "clone": ("The clone's shields (damage absorbed)",
+              "The game puts what shields absorb on the Ultimate Evolution clone into Abathur's self healing score.",
+              "The 'blocked by shields' part of the hits the clone took, per 10 s window, up to the self healing score the records leave unexplained there."),
     "cc": ("All of the CC dealt is an estimate",
            "The game keeps CC time only as totals per kind (stun / root / silence / the rest), not which skill hit whom.",
            "Every enemy-hero hit adds the CC duration found in that skill's effect tree (game XML), giving the skill / "
@@ -232,6 +289,19 @@ def _dmg(a):
     """damage a hit really did: life lost (+32 Damaged) + shield eaten (+92); +96 (attempted) also holds a kill blow's
     overkill. Records without either (old/odd) keep +96"""
     return a.get(32, 0) + a.get(92, 0) if (32 in a or 92 in a) else a.get(96, 0)
+
+
+def _blocked(a):
+    """a hit an evasion / a parry / a protection kept away whole: attempted (+96, +100) but no life lost and no shield
+    eaten. Checked on 45 games (2026-12-14): per 10 s window their sums are the self healing Evasion, Parry ... score
+    (97-100 %). The victim's DamageTaken score counts them (Varian off by 0-1 % with, 5-20 % without), the attacker's
+    HeroDamage does not (its error over all games 1.99 % -> 1.53 %)"""
+    return a.get(96, 0) > 0.5 and 100 in a and 32 not in a and 92 not in a
+
+
+def _dealt(a):
+    """the damage a hit counts for its attacker: 0 when it was blocked whole"""
+    return 0 if _blocked(a) else _dmg(a)
 
 
 def _rag_core(recs, HU, heroes, team):
@@ -734,11 +804,6 @@ def build(sync, meta_path):
     def win(loop):
         return bisect.bisect_left(kfl, loop)
 
-    try:          # globe pickups / fountain visits per window (needs the positions file and the 10 s scores)
-        hev = {} if quick else HC.evidence(meta["replay"], _sf if _sf.is_dir() else _sf.parent, players, trk, kfl, build_no)
-    except Exception as e:
-        print("heal evidence:", e)
-        hev = {}
     XPS = {}
     if not quick:      # experience by source + minion last hits / took part (minion_stats)
         try:
@@ -771,6 +836,15 @@ def build(sync, meta_path):
     _dt = score.get("DamageTaken") or []
     HU = EH.hero_units(recs, players, {p: _dt[p - 1] for p in players if p - 1 < len(_dt) and _dt[p - 1]},
                        _not_heroes() if not quick else ())
+    minion_heal = collections.defaultdict(list)     # Abathur -> [(loop, "leech" / "clone", target, amount)], see LOCUST_LEECH
+    LIFE = {}
+    if not quick:
+        try:
+            vit_ = survive.vitals(sync)
+            LIFE = survive.fights(recs, players, HU, trk.get("deaths", []), vit_) if vit_ else {}
+        except Exception as e:
+            print("survive:", e)
+    blocked = collections.defaultdict(list)         # player -> [(loop, attacker, amount)]: hits kept away whole
     died_at = collections.defaultdict(list)
     for x in trk.get("deaths", []):
         died_at[x["player"]].append(x["loop"])
@@ -850,6 +924,14 @@ def build(sync, meta_path):
             note(lab, r["effect"], s, r["kind"], v)
             if t in agg and s != t and r["tgt"] in HU:
                 add(t, "taken", lab, eff, who(s, t), v, r["loop"])
+                if _blocked(r["amt"]):
+                    blocked[t].append((r["loop"], s, v))
+            if _blocked(r["amt"]):
+                v = 0
+            if s in agg and s != t and players[s]["hero"] == "HeroAbathur" and v > 0 and (name_of(r["effect"], "Abathur", None) or "").endswith("AbathurLocustWeaponDamage"):
+                minion_heal[s].append((r["loop"], "leech", who(t, s) if r["tgt"] in HU or t not in players else "소환수", LOCUST_LEECH * v))
+            if t in agg and s != t and players[t]["hero"] == "HeroAbathur" and r["tgt"] not in HU and r["amt"].get(92, 0) > 0:
+                minion_heal[t].append((r["loop"], "clone", "자신", r["amt"][92]))
             if s not in agg or s == t or (t in players and players[t]["team"] == players[s]["team"]):
                 continue
             parts = [(lab, v)]
@@ -1374,7 +1456,7 @@ def build(sync, meta_path):
                     continue
                 if skill(r["effect"], a_, 0)[0][2] != "@AA":
                     continue
-                est[a_, bk(r["loop"])] += share * _dmg(r["amt"])
+                est[a_, bk(r["loop"])] += share * _dealt(r["amt"])
             room = max(0, sc("Healing", p) - sum(hl.values()))
             f = min(1.0, room / sum(est.values())) if est else 0
             lab = (N["strings"].get(f"Button/Name/{btn}", btn) + " (추정)", True, btn)
@@ -1396,8 +1478,10 @@ def build(sync, meta_path):
                 un = {None: total - sum(sum(ws.values()) for ws in cntw.values())}
             picked = {t["talent"] for t in trk.get("talents", []) if t["player"] == p}
             recb = {k[0][2] for k in cntw if k[0][2]}
-            got = HC.rank(un, v["hero"], picked, recb, ally, hev.get(p), sc("RegenGlobes", p), skip) or []
-            if not ally and sum(max(0, x) for x in un.values()) > 0.5:
+            got = HC.rank(un, v["hero"], picked, recb, ally, None, 0, skip) or []      # (no globes / fountains: not scored)
+            if not ally and v["hero"] in SELF_MAYBE:
+                got = [("@" + b_, 0) for b_, t_ in SELF_MAYBE[v["hero"]] if not t_ or t_ in picked]
+            elif not ally and sum(max(0, x) for x in un.values()) > 0.5:
                 # regeneration / life steal buffs the XML scores as self healing: they never leave a heal record
                 have = {x[1:] for x, _ in got if x.startswith("@")}
                 for _, b_ in xml_sources(p, "norec_self"):
@@ -1520,7 +1604,64 @@ def build(sync, meta_path):
             if shc:
                 ul[slab]["shield"] += 1
         slw_all = collections.defaultdict(collections.Counter, {**slw, **shw})
+        if minion_heal.get(p) and wt_s and sum(wt_s) > 0:
+            clone_ok = any(t["player"] == p and t["talent"] == "AbathurHeroicAbilityUltimateEvolution" for t in trk.get("talents", []))
+            mh_ = [x for x in minion_heal[p] if x[1] == "leech" or clone_ok]
+            rw_, mw_ = collections.Counter(), collections.Counter()
+            for ws in slw_all.values():
+                for i, x in ws.items():
+                    rw_[i] += x
+            for L, _, _, x in mh_:
+                mw_[win(L)] += x
+            for L, kd, w_, x in mh_:
+                i = win(L)
+                y = x * min(1.0, max(0.0, wt_s[i] * tot_s / sum(wt_s) - rw_[i]) / mw_[i]) if i < len(wt_s) else 0
+                if y > 0:
+                    b_ = "AbathurLocustStrain" if kd == "leech" else "AbathurUltimateEvolution"
+                    lb_ = (("식충 흡혈: ", "복제체 보호막: ")[kd != "leech"] + N["strings"].get(f"Button/Name/{b_}", b_), kd != "leech", b_)
+                    cand_en[lb_[0]] = ("Locust life steal: ", "Clone's shields: ")[kd != "leech"] + NE.get(f"Button/Name/{b_}", b_)
+                    k = lb_, (w_, bk(L))
+                    shc[k] += y
+                    shn[k] += 1
+                    slw_all[k][i] += y
+                    ul[lb_][kd] += 1
         nl_s = norec_label(sc("SelfHealing", p), slw_all, wdelta("SelfHealing", p), False, sh_btn)
+        ns_raw, sure = nl_s, SELF_SURE.get(v["hero"])
+        pk_ = {t["talent"] for t in trk.get("talents", []) if t["player"] == p}
+        if not quick and sure and (not sure[2] or sure[2] in pk_):
+            k_, bs_ = sure[0], [b_ for b_, t_ in sure[1] if not t_ or t_ in pk_]
+            nm_ = " · ".join(N["strings"].get(f"Button/Name/{b_}", b_) for b_ in bs_)
+            en_ = " · ".join(NE.get(f"Button/Name/{b_}", b_) for b_ in bs_)
+            pre = {"guard": ("막은 피해: ", "Blocked: "), "given": ("준 보호막: ", "Shields given: "), "regen": ("", "")}[k_]
+            nl_s = (pre[0] + nm_, bool(dict(sure[1])[bs_[0]]), bs_[0])
+            cand_en[nl_s[0]] = pre[1] + en_
+            ul[nl_s][k_] += 1
+            if k_ == "guard" and blocked.get(p):      # the hits it kept away are recorded: target = whose attack it was,
+                tw_, rw_ = None, collections.Counter()      # per 10 s window up to what the score leaves unexplained there
+                if wt_s and sum(wt_s) > 0:
+                    tw_ = [x * tot_s / sum(wt_s) for x in wt_s]
+                    for ws in slw_all.values():
+                        for i, x in ws.items():
+                            rw_[i] += x
+                bw_ = collections.Counter()
+                for L, _, x in blocked[p]:
+                    bw_[win(L) if tw_ else None] += x
+                room_ = ({i: max(0.0, tw_[i] - rw_[i]) if i < len(tw_) else 0 for i in bw_} if tw_
+                         else {None: max(0.0, tot_s - sum(sl.values()) - sum(shc.values()))})
+                gl = nl_s
+                if len(bs_) > 1 and v["hero"] == "HeroChen":     # his own hits are Elusive Brawler's; the rest is what the
+                    gl = (pre[0] + N["strings"].get(f"Button/Name/{bs_[0]}", bs_[0]), True, bs_[0])     # three spirits blocked
+                    cand_en[gl[0]] = pre[1] + NE.get(f"Button/Name/{bs_[0]}", bs_[0])
+                    ul[gl]["guard"] += 1
+                for L, q, x in blocked[p]:
+                    i = win(L) if tw_ else None
+                    y = x * min(1.0, room_[i] / bw_[i])
+                    if y > 0:
+                        k = gl, (who(q, p), bk(L))
+                        shc[k] += y
+                        shn[k] += 1
+                        if tw_:
+                            slw_all[k][i] += y
         d["m"]["healed"] = {"rows": rowsn(exact(sc("Healing", p), hl + lust, hln, hlw, wdelta("Healing", p), nl_h), adj[p]["healed"]), "note": (
             f"합계 = 리플레이 기록 치유 점수 {sc('Healing', p):,}. 기술·대상별 값은 치유 기록 그대로(실제 들어간 양, 넘친 치유 제외). "
             f"게임 데이터가 거는 사람 치유로 정한 보호막이 막은 피해는 '보호막' 조각, 아군에게 준 흡혈은 '흡혈 부여' 조각, 적을 실명시켜 막은 평타는 '실명으로 막은 피해' 조각. "
@@ -1530,11 +1671,11 @@ def build(sync, meta_path):
                   "'Shields', life steal given to allies → 'Life steal granted'; regeneration from buffs leaves no record → the '(no record)' slice"}
         d["m"]["self"] = {"rows": rowsn(exact(sc("SelfHealing", p), sl + shc, sln + shn, slw_all, wdelta("SelfHealing", p), nl_s), adj[p]["self"]), "note": (
             f"합계 = 리플레이 기록 자신 치유 점수 {sc('SelfHealing', p):,}. 기술별 값은 기록 그대로. 게임은 자기 보호막이 막은 피해도 자신 치유로 쳐서 "
-            f"'자기 보호막' 조각은 맞은 기록의 보호막 몫. 버프로 차는 지속 회복·치유의 샘·재생의 구슬과 "
+            f"'자기 보호막' 조각은 맞은 기록의 보호막 몫. 버프로 차는 지속 회복, 회피·보호로 막은 피해와 "
             f"돌격병을 때려 얻은 흡혈 일부는 기록이 없어 '기록 없음' 조각"),
             "ne": f"Total = replay self healing score {sc('SelfHealing', p):,}. Per-skill values are the records as they are; "
                   "the game counts damage absorbed by the hero's own shields as self healing ('Own shields': the shield part of the hits taken); "
-                  "regeneration from buffs, fountains, regen globes and some life steal off minions leave no record → the '(no record)' slice"}
+                  "regeneration from buffs, damage kept away by evasion or protection and some life steal off minions leave no record → the '(no record)' slice"}
         d["m"]["taken"] = {"rows": rows(a["taken"], cnt=an["taken"]), "note": f"리플레이 기록 점수 {sc('DamageTaken', p):,}", "ne": f"Replay score {sc('DamageTaken', p):,}"}
         if quick:         # no records: the score total as one slice (by whom: enemy heroes / everything)
             d["m"]["hero"]["rows"] = rows(collections.Counter({((NOREC, False, None), ("적 영웅", None)): sc("HeroDamage", p)}))
@@ -1588,7 +1729,7 @@ def build(sync, meta_path):
             d["m"]["siege"]["raw"] = raw([(a["bs"], an["bs"], "돌격병·구조물"), (a["summ"], an["summ"], "소환수")], sc("SiegeDamage", p))
             d["m"]["merc"]["raw"] = raw([(a["merc"], an["merc"], "용병")], sc("CreepDamage", p))
             d["m"]["healed"]["raw"] = raw([(hl_rec, hln_rec, None)], sc("Healing", p), nl_raw)
-            d["m"]["self"]["raw"] = raw([(sl, sln, None)], sc("SelfHealing", p), nl_s)
+            d["m"]["self"]["raw"] = raw([(sl, sln, None)], sc("SelfHealing", p), ns_raw)
             d["m"]["cc"] = {"raw": rows(collections.Counter({((f"(점수 합계) ({kind})", False, None), ("적 영웅", None)): total
                                                              for kind, total, _, _ in parts if total > 0}), 2)}
         if XPS.get("xp") is not None:      # experience by source (minion_stats: the user's rules, 2026-12-11)
@@ -1756,12 +1897,38 @@ def build(sync, meta_path):
         d["ev"] = {"kill": [gc(x["loop"]) for x in trk.get("deaths", []) if x.get("killer_player") == p],
                    "take": [gc(x["loop"]) for x in trk.get("player_deaths", []) if p in x.get("killers", [])],
                    "death": [gc(x) for x in dl], "dead": dead}
+        # fights he nearly died in and lived (survive.py): what hit him, who healed him — the page's "Deaths" tab
+        if LIFE:
+            d["cl"], d["saves"] = LIFE.get(p, []), []
+        for a_, b_, x_, life_, _, over_, died_, low_, at_ in LIFE.get(p, []):
+            if died_:
+                continue
+            hit, hitn, foes, healed, sh_ = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter(), 0
+            for r in recs:
+                if r["tgt"][1] != p or r["tgt"] not in HU or not a_ <= r["loop"] <= b_ + survive.AFTER:
+                    continue
+                q = r["src"][1]
+                if r["kind"] == 2 and r["amt"].get(44, 0) > 0:
+                    healed[wh(who(q, p))] += r["amt"][44]
+                elif r["kind"] == 0 and r["loop"] <= b_ and q != p and r["amt"].get(96, 0) > 0 and (v_ := _dealt(r["amt"])) > 0:
+                    lab, _ = skill(r["effect"], q, 0)
+                    hit[lab, who(q, p)] += v_
+                    hitn[lab, who(q, p)] += 1
+                    sh_ += r["amt"].get(92, 0)
+                    if q in players:
+                        foes[q] += v_
+            fo_ = [players[q]["hero"] for q, _ in foes.most_common() if players[q]["hero"]]
+            d["saves"].append({"loop": at_, "from": a_, "to": b_, "low": low_, "over": over_, "dmg": x_, "life": life_, "shield": round(sh_),
+                               "heal": [[w_, round(y_)] for w_, y_ in healed.most_common()],
+                               "killers": [MV.hero_name(N, h_) for h_ in fo_], "ke": [MV.hero_name({"strings": NE}, h_) for h_ in fo_],
+                               "rows": rows(hit, cnt=hitn), "note": "그 교전 동안(첫 피격부터 마지막 피격까지, 5초 넘게 끊기면 다른 교전) 받은 피해",
+                               "ne": "Damage taken in that fight (first hit to last hit; over 5 s without a hit starts another)"})
         d["deaths"] = []
         for dd in sorted((x for x in trk.get("player_deaths", []) if x["player"] == p), key=lambda x: x["loop"]):
             hit, hitn = collections.Counter(), collections.Counter()
             for r in recs:
                 if (r["kind"] == 0 and r["tgt"][1] == p and r["tgt"] in HU and dd["loop"] - RECAP <= r["loop"] <= dd["loop"] + 2
-                        and r["amt"].get(96, 0) > 0 and r["src"][1] != p and (v := _dmg(r["amt"])) >= 0):
+                        and r["amt"].get(96, 0) > 0 and r["src"][1] != p and (v := _dealt(r["amt"])) >= 0):
                     lab, _ = skill(r["effect"], r["src"][1], 0)
                     hit[lab, who(r["src"][1], p)] += v
                     hitn[lab, who(r["src"][1], p)] += 1
@@ -2341,7 +2508,7 @@ const WC={};
 function colorsFor(){for(const k in WC)delete WC[k];let wi=0;D.heroes.forEach(h=>{WC[h.name]=COLORS[wi++%8]});
  ["자신","돌격병·구조물","용병·중립","기타","적 영웅"].forEach(n=>WC[n]="--muted")}
 const WCAT={"구조물":"--s4","돌격병":"--s1","용병":"--s6","소환수":"--s7","기타 (전장 목표 등)":"--s5","적 영웅":"--s2","시간":"--s8","팀":"--muted"};
-let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,cd2:0,ca:[null,null],keepH:null,adj:true,sc:4,scum:false,more:[],side:{}};
+let cur={h:null,m:"hero",dim:0,a:null,b:null,tab:"stat",dj:null,rg:{mode:"all",lo:0,hi:5},rel:false,vm:"abs",view:null,sel:new Set(),cdim:2,cd2:0,ca:[null,null],keepH:null,sv:false,lt:20,adj:true,sc:4,scum:false,more:[],side:{}};
 // more donuts: other heroes shown under the first one, each with its own clicked slices ({h,a,b}); same stat / range
 const inMore=i=>cur.more.some(s=>s.h===i),addMore=ids=>{ids.forEach(i=>{if(i!==cur.h&&!inMore(i))cur.more.push({h:i,a:null,b:null})})};
 const fmt=n=>n.toLocaleString("ko-KR");
@@ -2359,7 +2526,7 @@ function formula(m){if(!m||cur.tab==="death")return "";const hd0=`<b>${tr("보�
  if(cur.m==="self"&&m.split){const f=v=>fmt(Math.round(v)),all=m.rows.reduce((s,r)=>s+r[2],0);
   if(!ADJ()){const rw=(m.raw||m.rows).reduce((s,r)=>s+r[2],0);return hd0+tr(`보정 끔: 치유 기록 그대로 — 대상은 모두 자신 (합계 ${f(rw)})`,`off: the heal records as they are — every target is self (${f(rw)})`)}
   return hd0+(
-   tr(`대상 = 추정: 때려서 생긴 회복 ${f(m.moved)} 를 같은 기술·같은 15초에 때린 대상별 피해 비율로 나눔. 나머지 ${f(all-m.moved)} 는 자신(재생·보호막 등 때리지 않고 생긴 회복)`,`target = estimate: healing that came from hitting (${f(m.moved)}) split by the damage that skill dealt to each target in the same 15 s; the rest (${f(all-m.moved)}) stays on self (regen, shields etc.)`))
+   tr(`대상 = 추정: 때려서 생긴 회복 ${f(m.moved)} 를 같은 기술·같은 15초에 때린 대상별 피해 비율로 나눔. 나머지 ${f(all-m.moved)} 는 자신(재생·보호막 등 때리지 않고 생긴 회복)이나 회피로 막은 공격을 한 쪽`,`target = estimate: healing that came from hitting (${f(m.moved)}) split by the damage that skill dealt to each target in the same 15 s; the rest (${f(all-m.moved)}) stays on self (regen, shields etc.) or on whoever's attack was blocked`))
    +FX([tr("같은 기술·같은 15초 칸에 영웅·구조물·돌격병·용병에게 준 피해 비율","the skill's damage to heroes / structures / minions / mercenaries in the same 15 s slot"),tr("그 칸에 피해가 없으면 그 기술의 경기 전체 대상 비율","no hit in that slot → the skill's whole-game target split"),tr("합계·기술별 값은 그대로 (대상만 나눔)","totals and per-skill values unchanged (only the target is split)")],
      [tr("대상마다 다른 흡혈률 (예: 영웅을 때릴 때만 더 회복하는 특성)","life steal that differs by target (e.g. a talent that heals more off heroes)"),tr("방어력으로 깎이기 전·후 차이","armor before / after"),tr("15초 칸 안의 정확한 순서","the exact order inside a 15 s slot"),tr("피해와 관계없는 회복은 나누지 않음","healing unrelated to damage is not split")])}
  if(cur.m==="hcut")return hd0+tr("막은 치유 = 치유 감소가 걸린 동안 적이 받은 치유 × 감소율 ÷ (1 − 감소율)","prevented = healing the enemy got while the reduction was on × cut ÷ (1 − cut)")
@@ -2560,7 +2727,7 @@ function setZoom(z){Z=Math.round(Math.max(0.7,Math.min(1.8,z))*10)/10;document.q
 document.getElementById("zs").onchange=e=>setZoom(+e.target.value);document.getElementById("zs").value="1";
 try{const z=+localStorage.getItem(ZK);if(z)setTimeout(()=>setZoom(z))}catch(e){}
 const SKD=()=>cur.m==="xp"&&cur.tab!=="death"?tr("출처","source"):tr("기술","skill");
-const H=()=>D.heroes[cur.h], M=()=>cur.tab==="death"?H().deaths[cur.dj]:H().m[cur.m], MT=()=>{if(cur.tab==="death")return ["d",tr("죽은 원인","Death recap"),tr("때린 쪽","attacker")];const x=MET.find(x=>x[0]===cur.m);return [x[0],tr(x[1],x[3]),tr(x[2],x[4])]},
+const H=()=>D.heroes[cur.h], DL=h=>cur.sv?h.saves||[]:h.deaths,M=()=>cur.tab==="death"?DL(H())[cur.dj]:H().m[cur.m], MT=()=>{if(cur.tab==="death")return ["d",cur.sv?tr("넘긴 교전에서 받은 피해","Damage it lived through"):tr("죽은 원인","Death recap"),tr("때린 쪽","attacker")];const x=MET.find(x=>x[0]===cur.m);return [x[0],tr(x[1],x[3]),tr(x[2],x[4])]},
  CMP=()=>cur.tab!=="death"&&cur.view==="cmp"&&(cur.sel.size>0||cur.tab==="stat"),CMPT=()=>cur.tab==="stat"&&cur.view==="cmp", unit=()=>{if(VM()==="n")return tr("회"," hits");const m=CMP()?D.heroes[0].m[cur.m]:M();return m.unit?" "+(m.unit==="초"?tr("초","s"):m.unit):""};
 // "보정" (estimates) on: rows as estimated (score-scaled, split), the breakdown strip; off: the plain rows ("raw")
 const HASADJ=()=>D&&D.heroes.some(h=>Object.values(h.m).some(m=>m.raw||m.split)),ADJ=()=>cur.adj||!HASADJ(),RW=m=>!ADJ()?(m.raw||m.rows):(m.split||m.rows);
@@ -2590,7 +2757,7 @@ function inR(r){return inW(r,win())}
 // not for measures scaled up to the score (siege, mercs: the amounts grow, the counts don't)
 const AVGOFF=()=>{try{const m=M();return !m||m.est==="scaled"||CMP()}catch(e){return true}},   // death recap too (2026-12-11)
  // death recap: the hero's level and life max when it died (h.vit, read once a second while playing; 2026-12-11)
- DLV=()=>{if(cur.tab!=="death"||cur.h===null||cur.dj===null)return null;const h=H(),d=h.deaths[cur.dj];if(!d)return null;const ts=(d.loop-D.gates)/16,at=D.teams[h.team].at;
+ DLV=()=>{if(cur.tab!=="death"||cur.h===null||cur.dj===null)return null;const h=H(),d=DL(h)[cur.dj];if(!d)return null;const ts=(d.loop-D.gates)/16,at=D.teams[h.team].at;
   let lv=1;for(const [L,t] of Object.entries(at))if(t<=ts&&+L>lv)lv=+L;let mx=0;const v=h.vit;if(v){for(let k=0;k<v.l.length&&v.l[k]<=d.loop;k++)if(v.mx[k]>0)mx=v.mx[k]}return {lv,mx}},
  HPD=()=>{if(cur.vm!=="hp")return 0;const x=DLV();return x&&x.mx>0?x.mx:0},
  VM=()=>cur.vm==="hp"?(HPD()?"pct":"abs"):(cur.vm==="n"||cur.vm==="avg")&&!(D&&D._cnt)?"abs":cur.vm==="avg"&&AVGOFF()?"abs":cur.vm,V=r=>VM()==="n"?(r[4]||0):r[2],
@@ -2982,7 +3149,7 @@ function board(){if(cur.tab!=="death"&&!D.heroes.some(h=>h.m[cur.m]))cur.m="hero
  const tg=document.getElementById("tabs");tg.innerHTML="";
  [["stat",tr("통계","Stats")],["cmp",tr("비교","Compare")],["tal",tr("특성","Talents")],["death",tr("죽은 원인","Deaths")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k==="cmp"?CMPT():k==="stat"?cur.tab==="stat"&&!CMPT():k===cur.tab)b.className="on";
   if(k==="cmp")b.title=tr("왼쪽·오른쪽에 아무 영웅이나 넣어 도넛을 나란히 비교 (같은 팀끼리도 됨)","Put any heroes on the left / right and compare their donuts side by side (teammates too)");
-  b.onclick=()=>{if(cur.tab!=="death")cur.keepH=cur.h;const was=cur.tab,t=k==="cmp"?"stat":k;if(k==="cmp"){cur.view="cmp";cur.ca=[null,null]}else if(k==="stat")cur.view=cur.h!==null?"one":null;cur.tab=t;cur.h=t==="death"?null:cur.keepH;cur.dj=null;if(was==="death"||t==="death")cur.a=cur.b=null;if(k==="stat"&&cur.h===null&&cur.keepH!==null){cur.h=cur.keepH}if(k==="stat")cur.view=cur.h!==null?"one":null;board();show()};tg.appendChild(b)});
+  b.onclick=()=>{if(cur.tab!=="death")cur.keepH=cur.h;const was=cur.tab,t=k==="cmp"?"stat":k;if(k==="cmp"){cur.view="cmp";cur.ca=[null,null]}else if(k==="stat")cur.view=cur.h!==null?"one":null;cur.tab=t;cur.h=t==="death"?null:cur.keepH;cur.dj=null;cur.sv=false;if(was==="death"||t==="death")cur.a=cur.b=null;if(k==="stat"&&cur.h===null&&cur.keepH!==null){cur.h=cur.keepH}if(k==="stat")cur.view=cur.h!==null?"one":null;board();show()};tg.appendChild(b)});
  if(cur.tab!=="death"){const pb=document.createElement("span");pb.className="panes";pb.innerHTML=`<span class="pl">${tr("보기","Show")}</span>`+PANES.map(([k,ko,en])=>`<button data-p="${k}" class="${PN().includes(k)?"on":""}" title="${tr("1~2개를 골라 나란히 봄 (셋째를 켜면 먼저 켠 것이 꺼짐)","Pick 1-2 to see side by side (a third switches off the first)")}">${tr(ko,en)}</button>`).join("");tg.appendChild(pb);
   pb.querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=b.dataset.p;let s=PN().filter(x=>x!==k);if(s.length===PN().length){s.push(k);if(s.length>2)s.shift()}if(!s.length)return;cur.panes=s;save();board();show()})}
  cmpBar();bmbar();for(const id of ["tstat","board"]){const e=document.getElementById(id);e.className="board";e.onclick=null}
@@ -3027,7 +3194,7 @@ function bmbar(){
  el.onclick=e=>{const b=e.target.closest("[data-bm]");
   if(b){BMODE=b.dataset.bm;try{localStorage.setItem("donut.bm",BMODE)}catch(_){}board();if(cur.tab!=="death")show();return}
   const x=e.target.closest("[data-h]");if(!x)return;const i=+x.dataset.h;
-  if(cur.tab==="death"){const n=D.heroes[i].deaths.length,same=cur.h===i;cur.h=i;cur.dj=n?(same&&cur.dj!==null?cur.dj:n-1):null;cur.a=cur.b=null;deaths();if(cur.dj!==null)draw();return}
+  if(cur.tab==="death"){const n=D.heroes[i].deaths.length,same=cur.h===i;cur.h=i;cur.dj=n?(same&&cur.dj!==null&&!cur.sv?cur.dj:n-1):null;cur.sv=false;cur.a=cur.b=null;deaths();if(cur.dj!==null)draw();return}
   if(CMP())return pickH(i);cur.h=i;cur.view="one";cur.a=cur.b=null;board();show()}}
 // one hero on an upright phone: his twelve numbers as a 6 x 2 card
 function tcard(tb,idx,val,best,W,R){const i=idx[0],h=D.heroes[i],N=LANG==="en"?MSHE:MSH,K=[tr("처치","Kills"),tr("도움","Assists"),tr("죽음","Deaths")];
@@ -3254,18 +3421,18 @@ function VITT(ix){let t=document.getElementById("vitb");
   [["vu"],"취약","Vulnerable"],[["un"],"저지 불가","Unstoppable"],[["iv","pr"],"무적·보호","Invulnerable",[["iv","무적","Invulnerable"],["pr","보호","Protected"]]],
   [["pc","tc"],"은신","Stealth",[["pc","은신","Stealth"],["tc","잠깐 은신","Brief stealth"]]],[["mo"],"탈것","Mounted"]].filter(c=>D.heroes.some(h=>h.vit&&c[0].some(k=>h.vit[k])));
  const sec=v=>v>=60?mmss(v):(Math.round(v*10)/10)+tr("초","s");
- // fights a hero nearly died in (h.cl: survive.py): [first hit, last hit, damage, life then, lowest %, over, died]
+ // fights a hero nearly died in (h.cl: survive.py): [first hit, last hit, damage, life then, lowest %, over, died, lowest % standing, its loop]
  const CL=D.heroes.some(h=>h.cl),LP=l=>(l-D.gates)/16,clc=(h,w,f,say)=>{if(!h.cl)return '<td class="dash">-</td>';
   const xs=h.cl.filter(x=>f(x)&&(!w||LP(x[0])>=w[0]&&LP(x[0])<w[1])),ok=xs.filter(x=>!x[6]);if(!xs.length)return '<td><span class="dash">-</span></td>';
   return `<td title="${ok.map(x=>mmss(Math.max(0,LP(x[0])))+" "+say(x)).join("&#10;")}"><b>${ok.length}</b><small>/${xs.length} · ${Math.round(100*ok.length/xs.length)}%</small></td>`};
  let html=`<tr><td colspan="${4+CC.length+1+(CL?2:0)}" class="tsh">${tr("생존·상태","Life & states")}${cur.rg.mode!=="all"?" · "+tr("범위 지정 중","range set"):""} <small style="font-weight:400">${tr("1초마다 읽은 체력, 1/8초마다 센 상태 — 그 상태로 있던 시간","life read every second, states counted every 1/8 s — time spent under each")}</small></td></tr>`
-  +`<tr><th></th><th></th><th>${tr("평균 체력","Avg life")}</th><th>${tr("최저 체력","Lowest")}</th>${CL?`<th title="${tr("적 영웅과 싸우다 체력이 20% 아래로 떨어졌거나 죽은 교전 중 살아남은 횟수. 8경기에서 재 보니 20% 아래로 떨어지면 58%가 죽음. 1초마다 읽은 체력이라 그 사이 순간은 놓칠 수 있음","Fights with enemy heroes where life fell under 20% (or the hero died): how many it lived through. Under 20%, 58% ended in death over 8 games. Life is read once a second, so a shorter dip can be missed")}">${tr("위기 생존","Close calls")}</th><th title="${tr("한 교전에서 시작할 때 체력+보호막보다 많은 피해를 받은 횟수 중 살아남은 횟수. 치유나 보호막이 없었으면 죽었을 교전","Fights where the hero took more damage than the life + shield it began with: how many it lived through. Without healing or shields it would have died")}">${tr("체력 넘게 맞고 생존","Outlived its life")}</th>`:""}${CC.map(c=>`<th>${tr(c[1],c[2])}</th>`).join("")}<th>${tr("평균 이동 속도","Avg speed")}</th></tr>`;
+  +`<tr><th></th><th></th><th>${tr("평균 체력","Avg life")}</th><th>${tr("최저 체력","Lowest")}</th>${CL?`<th title="${tr("적 영웅과 싸우다 체력이 20% 아래로 떨어진 교전 중 살아남은 횟수(한 번에 죽은 교전은 뺌). 119경기에서 재 보니 20% 아래로 떨어진 뒤 39%가 죽음. 10·5·3·1% 는 [죽은 원인] 탭에서","Fights with enemy heroes where life fell under 20%: how many it lived through (killed in one go: left out). 39% died after falling under 20% over 119 games. 10, 5, 3 and 1%: the [Deaths] tab")}">${tr("위기 생존","Close calls")}</th><th title="${tr("한 교전에서 시작할 때 체력+보호막보다 많은 피해를 받은 횟수 중 살아남은 횟수. 치유나 보호막이 없었으면 죽었을 교전","Fights where the hero took more damage than the life + shield it began with: how many it lived through. Without healing or shields it would have died")}">${tr("체력 넘게 맞고 생존","Outlived its life")}</th>`:""}${CC.map(c=>`<th>${tr(c[1],c[2])}</th>`).join("")}<th>${tr("평균 이동 속도","Avg speed")}</th></tr>`;
  D.heroes.forEach((h,i)=>{if(!ix.includes(i)||!h.vit)return;const v=h.vit,w=win(h),L=v.l.length;
   let a=0,b=L-1;if(w){const lo=D.gates+w[0]*16,hi=D.gates+Math.min(w[1],1e6)*16;while(a<L&&v.l[a]<lo)a++;while(b>=a&&v.l[b]>hi)b--}
   if(b<a){html+=`<tr class="hr t${h.team}">${who(h,i)}<td colspan="${3+CC.length+(CL?2:0)}" class="dash">-</td></tr>`;return}
   let s=0,n=0,mn=1,sp=0,ns=0;for(let k=a;k<=b;k++){if(v.mx[k]>0&&v.hp[k]>0){const f=v.hp[k]/v.mx[k];s+=f;n++;if(f<mn)mn=f}if(v.sp&&v.sp[k]>0){sp+=v.sp[k];ns++}}
   const d=key=>v[key]?Math.max(0,v[key][b]-(a>0?v[key][a-1]:0))/8:null;
-  html+=`<tr class="hr t${h.team}">${who(h,i)}<td>${n?Math.round(100*s/n)+"%":"-"}</td><td>${n?Math.round(100*mn)+"%":"-"}</td>${CL?clc(h,w,x=>x[6]||x[4]<20,x=>tr("체력 ","life ")+x[4]+"%")+clc(h,w,x=>x[5],x=>tr("피해 ","damage ")+fmt(x[2])+tr(" / 체력 "," / life ")+fmt(x[3])):""}${CC.map(c=>{const xs=c[0].map(d),x=xs.some(y=>y!==null)?xs.reduce((p,y)=>p+(y||0),0):null;
+  html+=`<tr class="hr t${h.team}">${who(h,i)}<td>${n?Math.round(100*s/n)+"%":"-"}</td><td>${n?Math.round(100*mn)+"%":"-"}</td>${CL?clc(h,w,x=>x.length>7?x[7]<20:x[6]||x[4]<20,x=>tr("체력 ","life ")+(x.length>7?x[7]:x[4])+"%")+clc(h,w,x=>x[5],x=>tr("피해 ","damage ")+fmt(x[2])+tr(" / 체력 "," / life ")+fmt(x[3])):""}${CC.map(c=>{const xs=c[0].map(d),x=xs.some(y=>y!==null)?xs.reduce((p,y)=>p+(y||0),0):null;
    const tip=c[3]?` title="${c[3].map(([k,ko,en])=>tr(ko,en)+" "+sec(d(k)||0)).join(" · ")}"`:"";
    return `<td${tip}>${x===null?"-":x?sec(x):'<span class="dash">0</span>'}</td>`}).join("")}<td title="${tr("움직인 동안의 평균","average while moving")}">${ns?(sp/ns/100).toFixed(2):"-"}</td></tr>`});
  t.innerHTML=html}
@@ -3335,11 +3502,25 @@ function deaths(){
  tb.innerHTML="<tr><th></th><th></th><th class=\"tl\">"+tr("죽은 시각 — 경기 시계 기준 (누르면 죽기 전 받은 피해)","Deaths — game clock (click: damage taken before the death)")+"</th></tr>";
  if(!ix.length)tb.innerHTML+=HINT();
  D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const r=tb.insertRow();r.className="hr t"+h.team+(cur.h===i?" cur":"");
-  r.innerHTML=who(h,i)+`<td class="tl">${h.deaths.map((d,j)=>`<button class="chip${cur.h===i&&cur.dj===j?" on":""}" data-j="${j}" title="${tr("처치","Killed by")}: ${KL(d).join(", ")}">${clock(d.loop)}</button>`).join("")||'<span class="dash">'+tr("죽지 않음","No deaths")+'</span>'}</td>`;
-  r.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cur.h=i;cur.dj=+b.dataset.j;cur.a=cur.b=null;deaths();draw()})});
- const d=cur.h!==null&&cur.dj!==null?D.heroes[cur.h].deaths[cur.dj]:null;
- panel(d?`${clock(d.loop)} ${tr("죽음","death")} · ${tr("처치","killed by")} ${KL(d).join(", ")}`:"");
+  r.innerHTML=who(h,i)+`<td class="tl">${h.deaths.map((d,j)=>`<button class="chip${cur.h===i&&!cur.sv&&cur.dj===j?" on":""}" data-j="${j}" title="${tr("처치","Killed by")}: ${KL(d).join(", ")}">${clock(d.loop)}</button>`).join("")||'<span class="dash">'+tr("죽지 않음","No deaths")+'</span>'}</td>`;
+  r.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cur.h=i;cur.sv=false;cur.dj=+b.dataset.j;cur.a=cur.b=null;deaths();draw()})});
+ SAVES(tb,ix);
+ const d=cur.h!==null&&cur.dj!==null?DL(D.heroes[cur.h])[cur.dj]:null;
+ panel(d&&cur.sv?SVT(d):d?`${clock(d.loop)} ${tr("죽음","death")} · ${tr("처치","killed by")} ${KL(d).join(", ")}`:"");
 }
+// fights a hero nearly died in and lived (h.saves: survive.py), under the deaths: pick how low its life went
+const LTS=[20,10,5,3,1],PC=x=>(x<10?Math.round(x*10)/10:Math.round(x))+"%",SVOK=(s,t)=>t==="o"?s.over:s.low<t,
+ SVT=d=>{const hl=d.heal.reduce((s,x)=>s+x[1],0);return `${clock(d.loop)} ${tr("살아남음","lived")} · ${tr("최저 체력","lowest life")} ${PC(d.low)} · ${tr("적 영웅에게 받은 피해","damage from heroes")} ${fmt(d.dmg)}${d.life?` / ${tr("시작 체력+보호막","life + shield at the start")} ${fmt(d.life)}`:""}`
+  +(d.killers.length?` · ${tr("때린 영웅","hit by")} ${KL(d).join(", ")}`:"")+(hl?` · ${tr("받은 치유","healed")} ${fmt(hl)} (${d.heal.slice(0,3).map(x=>name(1,x[0])+" "+fmt(x[1])).join(", ")})`:"")+(d.shield?` · ${tr("보호막이 막음","shields took")} ${fmt(d.shield)}`:"")};
+function SAVES(tb,ix){const has=D.heroes.some(h=>h.saves),r0=tb.insertRow(),T=cur.lt;
+ const TIP=tr("적 영웅과 싸우다 체력이 이 아래로 떨어지고도 살아남은 교전. 20% 에는 10·5·3·1% 도 들어 있음. 119경기에서 재 보니 한 영웅이 한 경기에 20% 는 2.7번, 10% 는 1.4번, 5% 는 0.7번, 3% 는 0.5번, 1% 는 0.2번쯤 살아남음. 1초마다 읽은 체력에 그 사이 맞은 피해와 치유를 더해 셈","Fights with enemy heroes where life fell under this and the hero lived. 20% holds 10, 5, 3 and 1% too. Over 119 games a hero lived through about 2.7 (20%), 1.4 (10%), 0.7 (5%), 0.5 (3%) and 0.2 (1%) a game. Life read once a second, plus the hits and heals between two readings");
+ r0.innerHTML=`<td colspan="3" class="tsh" style="padding-top:14px"><b>${tr("죽을 피해를 넘긴 사례","Close calls lived through")}</b> `+(has?`<span title="${TIP}">${tr("최저 체력","Lowest life")}</span> `+LTS.map(t=>`<button class="mini${T===t?" on":""}" data-t="${t}" title="${TIP}">${t}%↓</button>`).join(" ")
+  +` <button class="mini${T==="o"?" on":""}" data-t="o" title="${tr("한 교전에서 시작할 때 체력+보호막보다 많은 피해를 받고도 살아남음 — 치유·보호막이 없었으면 죽었을 교전","Took more damage in one fight than the life + shield it began with, and lived: without healing or shields it would have died")}">${tr("체력보다 많이 맞음","Outlived its life")}</button> <small style="font-weight:400">${tr("누르면 그 교전에서 받은 피해. 오른쪽 숫자 = 살아남음 / 그 아래로 떨어진 교전","click: damage taken in that fight. Number on the right = lived / fights that went under")}</small>`
+  :`<small style="font-weight:400">${tr("체력 기록이 없는 경기 — 재생해서 자세한 통계를 새로 만들면 나옴","No life record in this game: make the full stats again by playing the replay")}</small>`)+"</td>";
+ if(!has)return;r0.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{cur.lt=b.dataset.t==="o"?"o":+b.dataset.t;if(cur.sv){cur.h=cur.dj=null;cur.sv=false;cur.a=cur.b=null}deaths();save()});
+ D.heroes.forEach((h,i)=>{if(!ix.includes(i))return;const r=tb.insertRow(),xs=(h.saves||[]).map((s,j)=>[s,j]).filter(x=>SVOK(x[0],T)),n=(h.cl||[]).filter(x=>T==="o"?x[5]:x[7]<T).length;r.className="hr t"+h.team+(cur.h===i&&cur.sv?" cur":"");
+  r.innerHTML=who(h,i)+`<td class="tl">${xs.map(([s,j])=>`<button class="chip${cur.h===i&&cur.sv&&cur.dj===j?" on":""}" data-j="${j}" title="${SVT(s)}">${clock(s.loop)} <small>${T==="o"?tr("체력의 ","")+Math.round(100*s.dmg/Math.max(1,s.life))+"%"+tr(""," of life"):PC(s.low)}</small></button>`).join("")||'<span class="dash">-</span>'}${n?` <small class="px">${xs.length}/${n}</small>`:""}</td>`;
+  r.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cur.h=i;cur.sv=true;cur.dj=+b.dataset.j;cur.a=cur.b=null;deaths();draw()})})}
 function head(cmp){
  const m=document.getElementById("metrics");m.innerHTML="";
  // a stat with nothing for the hero(es) shown (in the range set) gets ✕ and can't be picked; the shown one moves off it
@@ -3361,9 +3542,9 @@ function head(cmp){
   if((k==="n"||k==="avg")&&!D._cnt){b.disabled=true;b.title=D.quick?tr("간이 통계엔 횟수가 없음 — 재생해서 자세한 통계를 만드세요","Quick stats have no counts: make the full stats by playing the replay"):tr("이 파일엔 횟수가 없음 — 다시 만들면 생김","This file has no counts: make it again")}
   b.onclick=()=>{cur.vm=k;if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
  if(cur.tab==="death"){const x=DLV(),b=document.createElement("button");b.textContent=tr("체력 대비","% of life");if(cur.vm==="hp"&&HPD())b.className="on";
-  b.title=x&&x.mx?tr(`받은 피해 ÷ 죽을 때 최대 체력 (${x.lv}레벨 · ${fmt(Math.round(x.mx))})`,`damage taken ÷ life max when it died (level ${x.lv} · ${fmt(Math.round(x.mx))})`):tr("이 결과엔 체력 기록이 없음 — 새로 재생해서 만든 결과에만 있음","No life record in this result: only in results made by a new playback");
+  b.title=x&&x.mx?tr(`받은 피해 ÷ 그때 최대 체력 (${x.lv}레벨 · ${fmt(Math.round(x.mx))})`,`damage taken ÷ life max then (level ${x.lv} · ${fmt(Math.round(x.mx))})`):tr("이 결과엔 체력 기록이 없음 — 새로 재생해서 만든 결과에만 있음","No life record in this result: only in results made by a new playback");
   if(!(x&&x.mx))b.disabled=true;b.onclick=()=>{cur.vm="hp";draw()};ds.appendChild(b);
-  if(x)ds.insertAdjacentHTML("beforeend",`<span class="team" style="margin-left:14px">${tr(`죽을 때 ${x.lv}레벨`,`Level ${x.lv} at death`)}${x.mx?` · ${tr("최대 체력","life max")} <b>${fmt(Math.round(x.mx))}</b>`:""}</span>`)}
+  if(x)ds.insertAdjacentHTML("beforeend",`<span class="team" style="margin-left:14px">${cur.sv?tr(`그때 ${x.lv}레벨`,`Level ${x.lv} then`):tr(`죽을 때 ${x.lv}레벨`,`Level ${x.lv} at death`)}${x.mx?` · ${tr("최대 체력","life max")} <b>${fmt(Math.round(x.mx))}</b>`:""}</span>`)}
  if(HASADJ()&&cur.tab!=="death"){ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px" title="'+tr("켬: 추정을 넣어 나눔(점수에 맞춤·기본/특성/방어 나눔·군중 제어 기술별). 끔: 게임 기록 그대로만","On: estimates added (scaled to the score, split into base / talents / armor, CC by skill). Off: the game's records only")+'">'+tr("보정","Estimates")+'</span>');
   [[true,tr("켬","On")],[false,tr("끔","Off")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===cur.adj)b.className="on";b.onclick=()=>{cur.adj=k;cur.a=cur.b=null;cur.ca=[null,null];refresh()};ds.appendChild(b)})}
  else if(D.quick&&cur.tab!=="death"){ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("보정","Estimates")+'</span>');const b=document.createElement("button");b.textContent=tr("없음","None");b.disabled=true;b.title=tr("간이 통계는 점수 합계뿐이라 보정할 것이 없음 — 재생해서 자세한 통계를 만들면 켜고 끌 수 있음","Quick stats are score totals only, nothing to estimate: make the full stats to switch estimates on / off");ds.appendChild(b)}
@@ -3512,7 +3693,7 @@ def check(sync, meta_path, detail=None):
     for r in recs:
         s, t = r["src"][1], r["tgt"][1]
         if r["kind"] == 0 and s in team and t in team and team[s] != team[t] and r["tgt"] in hd:
-            ours[s] += _dmg(r["amt"])
+            ours[s] += _dealt(r["amt"])
     ratios = [ours[p] / rec[p - 1] for p in sorted(team) if p - 1 < len(rec) and rec[p - 1]]
     if not ratios:
         return None, "실제 점수가 없음", "No recorded score"
@@ -3534,7 +3715,7 @@ def check(sync, meta_path, detail=None):
     except Exception:
         ksc = {}
     if ksc:
-        hits = sorted((r["loop"], r["src"][1], _dmg(r["amt"])) for r in recs
+        hits = sorted((r["loop"], r["src"][1], _dealt(r["amt"])) for r in recs
                       if r["kind"] == 0 and r["src"][1] in team and r["tgt"][1] in team
                       and team[r["src"][1]] != team[r["tgt"][1]] and r["tgt"] in hu)
         cum, j, errs, ok, perk = collections.Counter(), 0, [], 0, {}

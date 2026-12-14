@@ -241,6 +241,8 @@ def hero_units(recs, players, taken=None, not_heroes=()):
     for p in players:
         mine = sorted((u for u in hu if u[1] == p), key=lambda u: -dv[u])
         s = taken.get(p)
+        if not s:       # scored no damage taken while the others did: never hit, so whatever was hit is his clone / Locusts
+            continue    # (Abathur; 2026-12-14, 2 games: the other team's hero damage +8 - 15 % -> 0 - 1 %)
         if p in lost and s:     # its candidates were summons: the unit number whose damage taken is nearest (a
             # number is reused after a unit dies, so a hero hit rarely - Abathur - can share one with later Locusts)
             rest = [u for u in dv if u[1] == p]
