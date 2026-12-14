@@ -183,6 +183,13 @@ CC_WORD = re.compile(r"Launch|Stun|Slow(ing|Move)?|Root|Silence|Sleep|Stasis|Tim
 # crowd control the table leaves out: area slows with no length of their own, and being thrown into the air (2026-12-15)
 CC_EXTRA = [("WhitemaneInquisitionSlow", "둔화", 0.5), ("JunkratConcussionMineLaunchTarget", "기타", 1.25),
             ("LucioReverseAmpSlow", "둔화", 0.5), ("XalatathVoidConvergencePortalSlow", "둔화", 0.5)]
+# the page splits CC by the kind word at a name's end: hard (can break a channel) / soft (2026-12-14). Sleep is a stun in the
+# XML, polymorph / fear / taunt are silences, so the stun and silence scores are the hard part
+def cc_word(b, k):
+    if k == "기타":
+        return "실명" if re.search("Blind|ShieldGlare", b) else "밀치기"
+    return {"둔화": "감속", "속박": "이동 불가"}.get(k, k)          # the packs keep the old kind words
+CC_REST = ("감속", "실명", "밀치기")
 CC_NOT_HERO = re.compile(r"Merc|Minion|Structure|NonHero")        # stuns that take only those (Sylvanas' Black Arrows)
 # English: the .hsd carries both languages (the viewer switches); game names come from the enus strings, the tool's
 # own labels from here
@@ -194,7 +201,7 @@ TERM_EN = {"돌격병 처치": "Minion last hits", "경험치 구슬": "XP globe
            "전체": "All", AA_BASE: "Basic attack", AA_PLUS: "Basic attack bonus (est.)", OBJ: "Battleground objective (mounts etc.)", UNIT: "Attack by a non-hero unit",
            "(기록 없음)": "(no record)", "(점수 합계)": "(score total)", "(기술 미확인)": "(skill unknown)",
            "(확인 안 된 효과)": "(unconfirmed effect)", "(알 수 없음)": "(unknown)",
-           "기절": "Stun", "이동 불가": "Root", "침묵": "Silence", "감속 등 기타": "Slow etc.", "감속": "Slow"}
+           "기절": "Stun", "이동 불가": "Root", "침묵": "Silence", "감속 등 기타": "Slow etc.", "감속": "Slow", "실명": "Blind", "밀치기": "Knockback"}
 WHY_EN = {
     "aa": ("Basic attack bonus (estimate)",
            "The game records only the final damage of each basic attack; the base attack damage and what talents, buffs "
@@ -1147,7 +1154,7 @@ def build(sync, meta_path):
                 # an ability's behavior with a name of its own is a talent's, often one long gone (Flamestrike's Combustion)
                 if y not in took_b and CC_WORD.sub("", re.sub(re.escape(x), "", re.sub("^" + hero[4:], "", b), flags=re.I)):
                     continue
-                k = {"둔화": "감속", "속박": "이동 불가"}.get(k, k)
+                k = cc_word(b, k)
                 if (y, k) not in out or len(b) < len(out[y, k][0]):       # its variants (50PercentCCReduction): one
                     out[y, k] = (b, k, dur, y)
         ccsrc_of[p] = list(out.values())
@@ -1166,7 +1173,7 @@ def build(sync, meta_path):
         for b, kind, dur, y in cc_sources(p):
             if b not in tied:
                 if any(h[3][2] == y and not other_cast(p, b, h[4] or "") for h in hs):
-                    if not any(CCT.kind_of(x) == kind for h in hs if h[3][2] == y for x in CCT.cc_hit(h[4] or "", h[1])):
+                    if not any(cc_word(x, CCT.kind_of(x)) == kind for h in hs if h[3][2] == y for x in CCT.cc_hit(h[4] or "", h[1])):
                         miss[y][b] = (kind, dur)
                         CCLOG.append(("hit", players[p]["hero"], y, b, kind, dur))
                 else:
@@ -1181,10 +1188,10 @@ def build(sync, meta_path):
             cc = {b: x for b, x in cc.items() if not CC_NOT_HERO.search(b) and not (bad_ and bad_(b)) and not other_cast(p, b, en)}
             for b, (kind, dur) in cc.items():      # talent variants of one kind: the one named most like the hit
                 sc_ = (sum(w in b for w in re.findall(r"[A-Z0-9][a-z0-9]*", en)), -len(b), b)
+                kind = cc_word(b, kind)
                 if kind not in best or sc_ > best[kind][0]:
                     best[kind] = (sc_, b, dur)
             for kind, (_, b, dur) in best.items():
-                kind = {"둔화": "감속", "속박": "이동 불가"}.get(kind, kind)    # the packs keep the old kind words
                 k = (b, tu)
                 if k in last and loop < last[k]:
                     continue
@@ -1770,11 +1777,12 @@ def build(sync, meta_path):
             d["m"]["taken"]["rows"] = rows(collections.Counter({((NOREC, False, None), ("전체", None)): sc("DamageTaken", p)}))
         est, estn = cc_estimate(p)
         parts, done = [], 0
+        pk_all = [(t["player"], t["talent"]) for t in trk.get("talents", [])]
         for key, lab in CC_KINDS:
             parts.append((lab, sc(key, p), est.get(lab, collections.Counter()), estn.get(lab, collections.Counter())))
             done += sc(key, p)
-        rest_est = est.get("감속", collections.Counter()) + est.get("기타", collections.Counter())
-        rest_n = estn.get("감속", collections.Counter()) + estn.get("기타", collections.Counter())
+        rest_est = sum((est.get(k, collections.Counter()) for k in CC_REST), collections.Counter())
+        rest_n = sum((estn.get(k, collections.Counter()) for k in CC_REST), collections.Counter())
         parts.append(("감속 등 기타", sc("TimeCCdEnemyHeroes", p) - done, rest_est, rest_n))
         cc, ccn = collections.Counter(), collections.Counter()
         for kind, total, samp, sampn in parts:
@@ -1788,15 +1796,26 @@ def build(sync, meta_path):
                 cand_en[tl + " (감속)"] = (NE.get("Button/Name/RehgarEarthbindTotem") or "Earthbind Totem") + " (slow)"
                 cc[(tl + " (감속)", False, "RehgarEarthbindTotem"), ("적 영웅", None)] += total
                 continue
-            src_ = [y for k in (("감속", "기타") if kind == "감속 등 기타" else (kind,)) for y in nohit.get(p, {}).get(k, ())] if not quick else []
+            if not quick and v["hero"] == "HeroProbius" and kind == "감속 등 기타":
+                # the Warp Rift slows whoever stands in it and hits nothing, so no record (2026-12-14: 3,852 s went to one
+                # unnamed hit). Null Gate's hits don't say how its time compares with the rift's: both in one name then
+                bs_ = ["ProbiusWarpRift"] + (["ProbiusNullGate"] if any(x == "ProbiusNullGateHeroic" for q, x in pk_all if q == p) else [])
+                sure_ = len(bs_) == 1
+                tl = ("" if sure_ else "후보: ") + " · ".join(N["strings"].get(f"Button/Name/{b_}", b_) for b_ in bs_) + " (감속)"
+                cand_en[tl] = ("" if sure_ else "Likely: ") + " · ".join(NE.get(f"Button/Name/{b_}") or b_ for b_ in bs_) + " (slow)"
+                cc[(tl, False, bs_[0]), ("적 영웅", None)] += total
+                continue
+            src_ = [y for k in (CC_REST if kind == "감속 등 기타" else (kind,)) for y in nohit.get(p, {}).get(k, ())] if not quick else []
             src_ = list(dict.fromkeys(src_))
+            kinds_ = {k for k in CC_REST if not quick and nohit.get(p, {}).get(k)}        # only a knockback / blind: its own word
+            kw_ = next(iter(kinds_)) if kind == "감속 등 기타" and len(kinds_) == 1 and "감속" not in kinds_ else kind
             CCLOG.append((v["hero"], kind, total, got, tuple(src_)))
             rest_ = total if not got else total - got if kind != "감속 등 기타" and total - got > max(1, 0.15 * total) else 0
             if src_ and rest_ > 0:
                 sure_ = len(src_) == 1 and kind != "감속 등 기타"      # (the last one holds knockbacks and the like too)
-                lb_ = (("" if sure_ else "후보: ") + " · ".join(N["strings"].get(f"Button/Name/{b_}", b_) for b_ in src_[:3]) + f" ({kind})",
+                lb_ = (("" if sure_ else "후보: ") + " · ".join(N["strings"].get(f"Button/Name/{b_}", b_) for b_ in src_[:3]) + f" ({kw_})",
                        src_[0] in pk_, src_[0])
-                cand_en[lb_[0]] = ("" if sure_ else "Likely: ") + " · ".join(NE.get(f"Button/Name/{b_}") or b_ for b_ in src_[:3]) + f" ({term_en(kind)})"
+                cand_en[lb_[0]] = ("" if sure_ else "Likely: ") + " · ".join(NE.get(f"Button/Name/{b_}") or b_ for b_ in src_[:3]) + f" ({term_en(kw_)})"
                 ids[lb_].update(src_[:3])
                 got_, sum_, mates = [], 0, 0
                 key_ = next((k for k, l in CC_KINDS if l == kind), None)
@@ -1879,10 +1898,22 @@ def build(sync, meta_path):
                           f"[Estimates on] over time left out, the slices scaled to the contribution score (×{xf:.3f}) → donut total = score {xsc:,} (as on the board). "
                           f"[Estimates off] the rules as they are + over time {round(tsum):,} (the whole team's XP too)"}
         d["m"]["cc"] = {**d["m"].get("cc", {}), "rows": rows(cc, 2, ccn), "unit": "초", "est": "cc", "note": (
-            f"추정치. 합계 = 리플레이 기록 군중 제어 점수 {sc('TimeCCdEnemyHeroes', p):,}초(기절·이동 불가·침묵 점수, 나머지는 감속 등). "
+            f"추정치. 강한 제어 + 약한 제어 = 리플레이 기록 군중 제어 점수 {sc('TimeCCdEnemyHeroes', p):,}초(기절·이동 불가·침묵 점수, 나머지는 감속 등). "
             "적 영웅 적중 기록 × XML 의 군중 제어 지속시간으로 기술·대상 비율을 나눔 — 정화·군중 제어 감소·특성 지속시간 변화는 반영 안 됨"),
-            "ne": f"Estimate. Total = replay CC score {sc('TimeCCdEnemyHeroes', p):,} s (stun / root / silence scores, the rest is slows etc.). "
+            "ne": f"Estimate. Hard + soft CC = replay CC score {sc('TimeCCdEnemyHeroes', p):,} s (stun / root / silence scores, the rest is slows etc.). "
                   "Skill / target split = enemy-hero hits × the CC duration in the XML — cleanse, CC reduction and talent duration changes not included"}
+        # The game's slow score runs far over the time the enemies were slowed (2026-12-14, 8 games with the enemies' own
+        # states: Probius 1,681 s when all five were slowed 453 s by the whole team; Whitemane 1,630 / 476, Jaina 1,563 /
+        # 798): an area that slows again and again adds up each time. The page marks it: [score, seconds they were slowed]
+        slow_ = sc("TimeCCdEnemyHeroes", p) - done
+        real_ = [vit_[q]["sl"][-1] for q in players if players[q]["team"] != v["team"] and q in vit_ and vit_[q].get("sl")]
+        real_ = round(sum(real_)) if len(real_) >= 5 else None
+        if slow_ > 60 and (slow_ > real_ if real_ is not None else v["hero"] in ("HeroProbius", "HeroRehgar")):
+            d["m"]["cc"]["over"] = [round(slow_), real_]
+            d["m"]["cc"]["note"] = (f"⚠ 감속 점수 {round(slow_):,}초는 실제로 느려져 있던 시간이 아님 — 게임은 장판처럼 계속 거는 감속을 다시 걸릴 때마다 더함. "
+                + (f"적 5명이 실제로 감속 상태였던 시간은 우리 팀 것을 다 합쳐 {real_:,}초. " if real_ is not None else "") + d["m"]["cc"]["note"])
+            d["m"]["cc"]["ne"] = (f"⚠ The slow score of {round(slow_):,} s is not the time enemies were slowed: the game adds an area's slow again each time it is applied. "
+                + (f"The five enemies were really slowed for {real_:,} s, by the whole team together. " if real_ is not None else "") + d["m"]["cc"]["ne"])
         if not quick:        # hero damage that led to a kill (2026-12-14)
             kt, ht = sum(kdmg[p].values()), sum(a["hero"].values())
             d["m"]["kdmg"] = {"rows": rows(kdmg[p], cnt=kdmgn[p]), "note": (
@@ -2396,7 +2427,7 @@ button.on{border-color:var(--text-primary);font-weight:700}
 .bstrip img{width:100%;height:100%;object-fit:cover;display:block}
 body.bm-fold #board,body.bm-fold #tstat{display:none!important}
 .board.tp1{width:100%;border-spacing:0}.board.tp1 td{padding:0;background:none}
-.tp1g{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+.tp1g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .tp1g span{display:flex;flex-direction:column;align-items:center;padding:4px 0;background:var(--w06);border-radius:4px;min-width:0}
 .tp1g small{font-size:10px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;max-width:100%}.tp1g b{font-size:13px}.tp1g .top b{color:var(--hi)}
 #tl .hdl{cursor:ew-resize}#tl svg{user-select:none;-webkit-user-select:none}
@@ -2640,7 +2671,7 @@ function applyLang(){document.documentElement.lang=LANG;const t=(id,k,e)=>{const
  t("zlt","글자","Text");t("wx","닫기 ✕","Close ✕");t("wl1","왜 확실하지 않나","Why it is not certain");t("wl2","어떻게 추산했나","How it was estimated");
  document.getElementById("langb").textContent=LANG==="en"?"한국어":"English";document.getElementById("note").innerHTML=LANG==="en"?NOTE_EN:NOTE_KO;
  if(window.loaderLang)loaderLang()}
-const MET=[["hero","영웅 피해","대상","Hero damage","target"],["kdmg","처치로 이어진 피해","대상","Damage into kills","target"],["xp","경험치","대상","Experience","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자신 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cc","군중 제어","대상","CC dealt","target"],["hcut","막은 치유","못 받은 적","Healing prevented","enemy denied"]];
+const MET=[["hero","영웅 피해","대상","Hero damage","target"],["kdmg","처치로 이어진 피해","대상","Damage into kills","target"],["xp","경험치","대상","Experience","target"],["siege","공성 피해","대상","Siege damage","target"],["merc","용병 피해","대상","Merc damage","target"],["healed","치유","받은 쪽","Healing","recipient"],["self","자신 치유","대상","Self healing","target"],["taken","받은 피해","때린 쪽","Damage taken","attacker"],["cch","강한 제어","대상","Hard CC","target"],["ccs","약한 제어","대상","Soft CC","target"],["hcut","막은 치유","못 받은 적","Healing prevented","enemy denied"]];
 const COLORS=["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"];
 const css=v=>getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
 const WC={};
@@ -2838,7 +2869,7 @@ function relShow(){const el=document.getElementById("cov");el.style.display="blo
   `<tr class="tot"><td class="cvh">${tr("전체 (오차율)","All (error rate)")}</td><td colspan="6"></td>${ecell(all.length?all.reduce((s,x)=>s+x,0)/all.length:null)}${det.kn?"<td colspan=2></td>":""}</tr></table></div>`}
  else hero=`<p class="rlx">${tr("이 결과 파일은 영웅별 값이 들어가기 전 판입니다 — 같은 경기를 다시 만들면 보입니다.","This result file is from before per-hero values were kept — make it again to see them.")}</p>`;
  // per measure: how much of each score the records caught (the rest is the "(no record)" slice / the adjust estimate)
- const MS=MET.filter(m=>m[0]!=="xp"&&m[0]!=="cc"&&D.heroes.some(h=>h.m[m[0]]&&h.m[m[0]].raw)),XC=D.heroes.some(h=>h.m.xp&&h.m.xp.chk),nr=r=>D.sk[r[0]]&&/^\((기록 없음|점수 합계)\)/.test(D.sk[r[0]].n);
+ const MS=MET.filter(m=>m[0]!=="xp"&&!CCM(m[0])&&D.heroes.some(h=>h.m[m[0]]&&h.m[m[0]].raw)),XC=D.heroes.some(h=>h.m.xp&&h.m.xp.chk),nr=r=>D.sk[r[0]]&&/^\((기록 없음|점수 합계)\)/.test(D.sk[r[0]].n);
  const cap=(h,k)=>{const m=h.m[k];if(!m||!m.raw)return null;const T=m.raw.reduce((s,r)=>s+r[2],0);if(!(T>0))return null;return Math.min(1,m.raw.filter(r=>!nr(r)).reduce((s,r)=>s+r[2],0)/T)};
  const tot=MS.map(()=>[0,0]),xt=[0,0];
  const xcell=h=>{const c=h.m.xp&&h.m.xp.chk;if(!c||!(c[0]>0))return "<td>—</td>";const x=sc(c[1],c[0]);xt[0]+=x*c[0];xt[1]+=c[0];return `<td class="${cls(x)}" title="${tr("게임 점수","game score")} ${fmt(c[0])} · ${tr("이 규칙","this rule")} ${fmt(c[1])}">${pc(x)}</td>`};
@@ -2904,13 +2935,19 @@ const AVGOFF=()=>{try{const m=M();return !m||m.est==="scaled"||CMP()}catch(e){re
  tipv=(v,t)=>VM()==="pct"?`${ps(v,t)} · ${av(v)}`:`${av(v)} (${ps(v,t)})`;
 const ALL=[0,Infinity],rel=()=>cur.rel&&cur.rg.mode!=="all",pct=(v,f)=>f>0?(v/f*100).toFixed(v/f<0.1?1:0)+"%":"-";
 // board cell under a window: counts from the death / revive events, amounts from the rows (null = not kept over time)
-const BM={3:"siege",4:"hero",5:"healed",6:"self",7:"xp",8:"merc",9:"taken",10:"cc"};
+const BM={3:"siege",4:"hero",5:"healed",6:"self",7:"xp",8:"merc",9:"taken",10:"cch",11:"ccs"};
+// CC in two (2026-12-14): hard = can break a channel, soft = usually can't. The data keeps one "cc"; its skill names end in the kind
+const CCT2={cch:["정신집중을 끊을 수 있는 제어 (하드 CC): 기절·수면·침묵·변이·공포·도발·밀치기","CC that can break a channel: stun, sleep, silence, polymorph, fear, taunt, knockback"],ccs:["정신집중을 보통 못 끊는 제어 (소프트 CC): 감속·이동 불가·실명","CC that usually can't break a channel: slow, root, blind"]},CCM=k=>k==="cch"||k==="ccs";
+function ccSplit(){D.heroes.forEach(h=>{const m=h.m.cc;if(!m||h.m.cch)return;const hd=r=>/\((기절|침묵|밀치기)\)$/.test((D.sk[r[0]]||{}).n||"");
+ for(const k of ["cch","ccs"]){const f=r=>hd(r)===(k==="cch"),x=Object.assign({},m,{rows:m.rows.filter(f)});if(m.raw)x.raw=m.raw.filter(f);const cut=(s,e)=>k==="cch"&&s?s.replace(e,""):s||"";
+  x.note=CCT2[k][0]+". "+cut(m.note,/^⚠[\s\S]*?(?=추정치)/);x.ne=CCT2[k][1]+". "+cut(m.ne,/^⚠[\s\S]*?(?=Estimate\.)/);if(k==="cch")delete x.over;h.m[k]=x}
+ const H2=Math.min(h.sc[10]||0,Math.round(h.m.cch.rows.reduce((s,r)=>s+r[2],0)));h.sc=[...h.sc.slice(0,10),H2,(h.sc[10]||0)-H2,...h.sc.slice(11)]})}
 function cellv(h,c,w){
  if(!w)return h.sc[c]||0;
  if(c===7&&h.xpw)return h.xpw.reduce((s,[b,v])=>s+(inW([0,0,0,b],w)?v:0),0);
  const n=a=>a.filter(t=>t>=w[0]&&t<w[1]).length;
  if(c===0)return n(h.ev.kill);if(c===1)return Math.max(0,n(h.ev.take)-n(h.ev.kill));if(c===2)return n(h.ev.death);
- if(c===11)return h.ev.dead.reduce((s,[a,b])=>s+Math.max(0,Math.min(b,w[1])-Math.max(a,w[0])),0);
+ if(c===12)return h.ev.dead.reduce((s,[a,b])=>s+Math.max(0,Math.min(b,w[1])-Math.max(a,w[0])),0);
  if(BM[c])return RW(h.m[BM[c]]).reduce((s,r)=>s+(inW(r,w)?r[2]:0),0);
  return null}
 function rangeUI(){
@@ -2989,7 +3026,7 @@ function selSpec(){const full=[0,1].filter(t=>D.heroes.every((h,i)=>h.team!==t||
  return {selTeams:full,sel:[...cur.sel].filter(i=>!full.includes(D.heroes[i].team)).map(i=>keyOf(D.heroes[i])),sw:[...cur.sel].filter(i=>SD(i)!==D.heroes[i].team).map(i=>keyOf(D.heroes[i]))}}
 function restore(){let s=null;try{s=JSON.parse(localStorage.getItem("donut.view")||"null")}catch(e){}
  cur.sel=new Set();cur.side={};cur.h=null;cur.keepH=null;cur.view=null;if(!s)return;
- if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n","avg","hp"].includes(s.vm))cur.vm=s.vm;if(s.adj===false)cur.adj=false;if(Array.isArray(s.panes)&&s.panes.length)cur.panes=s.panes.slice(0,2);if(typeof s.sc==="number")cur.sc=s.sc;cur.scum=!!s.scum;
+ if(s.m==="cc")s.m="cch";if(MET.some(x=>x[0]===s.m))cur.m=s.m;if(s.dim===0||s.dim===1)cur.dim=s.dim;if([0,1,2].includes(s.cdim))cur.cdim=s.cdim;if([0,1,2].includes(s.cd2))cur.cd2=s.cd2;cur.rel=!!s.rel;if(["abs","pct","n","avg","hp"].includes(s.vm))cur.vm=s.vm;if(s.adj===false)cur.adj=false;if(Array.isArray(s.panes)&&s.panes.length)cur.panes=s.panes.slice(0,2);if(typeof s.sc==="number")cur.sc=s.sc;cur.scum=!!s.scum;
  D.heroes.forEach((h,i)=>{if((s.selTeams||[]).includes(h.team))cur.sel.add(i)});(s.sel||[]).forEach(k=>{const j=findHero(k);if(j!==null)cur.sel.add(j)});(s.sw||[]).forEach(k=>{const j=findHero(k);if(j!==null&&cur.sel.has(j))cur.side[j]=1-D.heroes[j].team});const j=findHero(s.h);if(j!==null)cur.h=j;
  cur.view=s.view==="cmp"&&cur.sel.size?"cmp":cur.h!==null?"one":null;if(MOB()){cur.h=null;cur.view=null}}
 // level timeline: one time bar per team with the talent tiers marked; drag on it to pick a time range (snaps to a
@@ -3258,7 +3295,7 @@ const cnt=c=>c<0.5?"<1":fmt(Math.round(c)),   // counts split by an estimate (se
  avf=v=>v>=100?fmt(Math.round(v)):fmt(Math.round(v*10)/10);
 function barsAvg(title,items,dim,det){
  const ok=items.filter(x=>x.c>0).map(x=>Object.assign({},x,{a:x.v/x.c})).sort((p,q)=>q.a-p.a),no=items.filter(x=>!(x.c>0)),
-  mx=ok.length?ok[0].a:1,AI=anyIc(dim,ok),u=unit(),cc=cur.m==="cc";
+  mx=ok.length?ok[0].a:1,AI=anyIc(dim,ok),u=unit(),cc=CCM(cur.m);
  det.innerHTML=`<h2>${title} · ${tr("1회 평균","per hit")}</h2><div class="avgnote">${cc?tr("1회 평균 = CC 시간 ÷ 걸린 횟수","per hit = CC time ÷ times applied"):tr("1회 평균 = 합계 ÷ 맞힌 횟수 (지속 피해·치유는 틱마다 1회, 여러 명을 맞히면 1명마다 1회)","per hit = total ÷ hits caught (over-time effects: each tick; several targets: one each)")}</div>`
   +ok.map((x,i)=>`<div class="bar avg"><span class="lab" title="${dim===0?D.sk[x.k].id:""}">${imgP(icon(dim,x.k),AI)}${name(dim,x.k)}${tag(dim,x.k)}</span>
   <div class="tr"><div class="f${unc(dim,x.k)?" unc":""}" style="width:${x.a/mx*100}%;background-color:${color(dim,x.k,items.indexOf(items.find(y=>y.k===x.k)))}"></div></div><span class="n"><b>${avf(x.a)}${u}</b><small>${cnt(x.c)}${tr("회","×")} · ${tr("합","total")} ${fmt(Math.round(x.v))}${u}</small></span></div>`).join("")
@@ -3267,8 +3304,8 @@ function barsAvg(title,items,dim,det){
  det.querySelectorAll(".bar").forEach((b,i)=>{const x=ok[i];b.onmousemove=e=>showTip(e,`<b>${name(dim,x.k)}</b>${dim===0?"<br>"+D.sk[x.k].id:""}<br>${tr("1회 평균","per hit")} ${avf(x.a)}${u} = ${fmt(Math.round(x.v))}${u} ÷ ${cnt(x.c)}${tr("회","")}`);b.onmouseleave=hideTip});
 }
 // scoreboard like the game's own: solo kills, assists, deaths, siege, hero damage, healing, self healing, experience
-const COLS=["처치","도움","죽음","공성 피해","영웅 피해","치유","자신 치유","경험치 기여","용병 피해","받은 피해","군중 제어","죽어 있던 시간"],NB=8,
- COLSE=["Kills","Assists","Deaths","Siege dmg","Hero dmg","Healing","Self heal","XP","Merc dmg","Dmg taken","CC dealt","Time dead"],COLN=()=>LANG==="en"?COLSE:COLS;
+const COLS=["처치","도움","죽음","공성 피해","영웅 피해","치유","자신 치유","경험치 기여","용병 피해","받은 피해","강한 제어","약한 제어","죽어 있던 시간"],NB=8,
+ COLSE=["Kills","Assists","Deaths","Siege dmg","Hero dmg","Healing","Self heal","XP","Merc dmg","Dmg taken","Hard CC","Soft CC","Time dead"],COLN=()=>LANG==="en"?COLSE:COLS;
 const secs=v=>Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0");
 const clock=loop=>{const v=Math.max(0,(loop-D.gates)/16);return Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0")};   // game clock: 0:00 when the gates open
 const INL=()=>MOB(),BELOW=()=>!MOB()&&matchMedia("(max-width:1559px)").matches;   // phones / PC middle width: the panel sits under the board
@@ -3310,12 +3347,12 @@ function scores(tb,idx){
  // the open donut's measure in the open heroes' rows: gold box, header too (2026-12-11)
  const GC=cur.tab==="stat"?+(Object.keys(BM).find(c=>BM[c]===cur.m)??-1):-1,GH=i=>GC>=0&&(CMP()?cur.sel.has(i):(cur.h===i||inMore(i)));
  const gAny=idx.some(GH);
- tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}${gAny&&i===GC?" gold":""}">${c}</th>`).join("")+"<th></th></tr>";
+ tb.innerHTML="<tr><th></th><th></th>"+COLN().map((c,i)=>`<th class="${i>=NB?"exh":""}${i===NB?" ex1":""}${gAny&&i===GC?" gold":""}"${CCT2[BM[i]]?` title="${tr(...CCT2[BM[i]])}"`:""}>${c}</th>`).join("")+"<th></th></tr>";
  idx.forEach(i=>{const h=D.heroes[i];
   const r=tb.insertRow();r.className="hr t"+h.team;
   r.innerHTML=`<td>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}</td><td class="who">${hn(h)}<small>${h.player||""}</small></td>`+
    val[i].map((v,c)=>{const ex=c===NB?" ex1":"";if(v===null)return `<td class="dash${ex}${GH(i)&&c===GC?" gold":""}" title="${c===7?tr("경험치 기여는 경기 끝 점수만 있어 범위로 나눌 수 없음","XP is only an end-of-game score: no range split"):tr("전체 0","0 in the whole game")}">-</td>`;if(c>=3&&!v||R&&!v&&!cellv(h,c,ALL))return `<td class="dash${ex}${GH(i)&&c===GC?" gold":""}">-</td>`;
-    const hi=(c>=3&&c!==11&&v===best[c]?"top":"")+(GH(i)&&c===GC?" gold":""),bar=c>=3&&c<10&&!R&&best[c]>0?` style="--p:${(100*v/best[c]).toFixed(1)}%"`:"";return `<td class="${hi}${ex}${bar?" db":""}"${bar}>${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):fmt(Math.round(v))}</td>`}).join("")+
+    const hi=(c>=3&&c!==12&&v===best[c]?"top":"")+(GH(i)&&c===GC?" gold":""),bar=c>=3&&c<10&&!R&&best[c]>0?` style="--p:${(100*v/best[c]).toFixed(1)}%"`:"";const ov=c===11&&!R&&(h.m.ccs||{}).over;return `<td class="${hi}${ex}${bar?" db":""}"${bar}${ov?` style="cursor:help" title="${tr(`감속 점수 ${fmt(ov[0])}초 — 게임이 장판처럼 계속 거는 감속을 다시 걸릴 때마다 더해서 실제보다 큼`,`Slow score ${fmt(ov[0])} s: the game adds an area's slow again each time it is applied, so it runs high`)}${ov[1]!=null?tr(`. 적 5명이 실제로 느려져 있던 시간은 팀 전체 합쳐 ${fmt(ov[1])}초`,`. The five enemies were slowed for ${fmt(ov[1])} s by the whole team together`):""}"`:""}>${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v)+(ov?" ⚠":""):fmt(Math.round(v))}</td>`}).join("")+
    `<td><button class="tog" title="${tr("Shift/Ctrl 누르고 누르면 지금 도넛 아래에 같이 띄움","Shift/Ctrl-click: show below the open donuts")}">${!CMP()&&(cur.h===i||inMore(i))?tr("세부 닫기 ◀","Close ◀"):tr("세부 열기 ▶","Detail ▶")}</button><button class="pick${cur.sel.has(i)?" on s"+SD(i):""}" title="${tr("비교에 넣기: 누를 때마다 제 팀 쪽 → 반대쪽 → 빼기","Compare: each click puts it on its team's side → the other side → off")}">${PK(i)}</button></td>`;
   r.querySelector(".tog").onclick=e=>openH(i,e);
   r.querySelector(".pick").onclick=()=>pickH(i);
@@ -3338,9 +3375,9 @@ function bmbar(){
 // one hero on an upright phone: his twelve numbers as a 6 x 2 card
 function tcard(tb,idx,val,best,W,R){const i=idx[0],h=D.heroes[i],N=LANG==="en"?MSHE:MSH,K=[tr("처치","Kills"),tr("도움","Assists"),tr("죽음","Deaths")];
  tb.className="board tp1";tb.onclick=null;
- tb.innerHTML=`<tr class="hr t${h.team}"><td><div class="tp1g">${[0,1,2,4,3,5,9,7,6,8,10,11].map(c=>{const v=c<3?cellv(h,c,W[i]):val[i][c];
+ tb.innerHTML=`<tr class="hr t${h.team}"><td><div class="tp1g">${[0,1,2,4,3,5,9,7,6,8,10,11,12].map(c=>{const v=c<3?cellv(h,c,W[i]):val[i][c];
   const s=v===null||c>=3&&!v?"-":c<3?fmt(Math.round(v)):R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):kfmt(v);
-  return `<span class="${c>=3&&c!==11&&v&&val[i][c]===best[c]?"top":""}"><small>${c<3?K[c]:N[c]}</small><b>${s}</b></span>`}).join("")}</div></td></tr>`}
+  return `<span class="${c>=3&&c!==12&&v&&val[i][c]===best[c]?"top":""}"><small>${c<3?K[c]:N[c]}</small><b>${s}</b></span>`}).join("")}</div></td></tr>`}
 const openH=(i,e)=>{if(!CMP()&&cur.h===i){if(cur.more.length){const s=cur.more.shift();cur.h=s.h;cur.a=s.a;cur.b=s.b}else{cur.h=null;cur.view=null}}
  else if(!CMP()&&inMore(i))cur.more=cur.more.filter(s=>s.h!==i);
  else if(e&&(e.shiftKey||e.ctrlKey||e.metaKey)&&!CMP()&&cur.h!==null&&cur.tab!=="death"&&!MOB())addMore([i]);
@@ -3350,21 +3387,21 @@ const SD=i=>cur.side[i]!==undefined?cur.side[i]:D.heroes[i].team,PK=i=>cur.sel.h
  natural=()=>[...cur.sel].every(i=>SD(i)===D.heroes[i].team),SN=s=>natural()?TS(s):s?tr("오른쪽","Right"):tr("왼쪽","Left"),
  putS=(i,s)=>{if(s===null||cur.sel.has(i)&&SD(i)===s){cur.sel.delete(i);delete cur.side[i]}else{cur.sel.add(i);if(s===D.heroes[i].team)delete cur.side[i];else cur.side[i]=s}cur.ca=[null,null];cur.view="cmp";board();show()};
 const pickH=i=>putS(i,!cur.sel.has(i)?D.heroes[i].team:SD(i)===D.heroes[i].team?1-D.heroes[i].team:null);
-const MORD=[4,3,5,9,7,6,8,10,11],MSH=["","","","공성","영웅 피해","치유","자신 치유","경험치","용병","받은 피해","군중 제어","죽은 시간"],
- MSHE=["","","","Siege","Hero dmg","Heal","Self heal","XP","Merc","Taken","CC","Dead"];
+const MORD=[4,3,5,9,7,6,8,10,11,12],MSH=["","","","공성","영웅 피해","치유","자신 치유","경험치","용병","받은 피해","강한 제어","약한 제어","죽은 시간"],
+ MSHE=["","","","Siege","Hero dmg","Heal","Self heal","XP","Merc","Taken","Hard CC","Soft CC","Dead"];
 const kfmt=v=>v>=100000?Math.round(v/1000)+"k":v>=1000?(v/1000).toFixed(1)+"k":fmt(Math.round(v));
 // upright phone: the board turned on its side — heroes are columns (portraits), stats are rows; a cell's shade = its
 // share of the row's best, so who did most reads at a glance
 const PORT=()=>matchMedia("(orientation:portrait)").matches;
 function tscores(tb,idx,val,best,W,R){
- tb.className="board tp";const N=LANG==="en"?MSHE:MSH,K=[tr("처치","Kills"),tr("도움","Assists"),tr("죽음","Deaths")],ROWS=[0,1,2,4,3,5,9,7,6,8,10,11];
+ tb.className="board tp";const N=LANG==="en"?MSHE:MSH,K=[tr("처치","Kills"),tr("도움","Assists"),tr("죽음","Deaths")],ROWS=[0,1,2,4,3,5,9,7,6,8,10,11,12];
  const tb2=i=>idx.indexOf(i)>0&&D.heroes[i].team!==D.heroes[idx[idx.indexOf(i)-1]].team?" tb":"",on=i=>!CMP()&&cur.h===i?" on":"";
  tb.innerHTML=`<tr class="tph"><th></th>${idx.map(i=>{const h=D.heroes[i];return `<th class="t${h.team}${tb2(i)}${on(i)}" data-i="${i}" title="${hn(h)} ${h.player||""}">${h.icon?`<img src="${D.icons[h.icon]}" alt="">`:hn(h).slice(0,2)}</th>`}).join("")}</tr>`+
   ROWS.map(c=>{const mx=Math.max(...idx.map(i=>val[i][c]||0));
    return `<tr><th>${c<3?K[c]:N[c]}</th>`+idx.map(i=>{const h=D.heroes[i],v=c<3?cellv(h,c,W[i]):val[i][c];
     if(v===null||(c>=3&&!v)||R&&c>=3&&!cellv(h,c,ALL))return `<td class="dash${tb2(i)}${on(i)}" data-i="${i}">-</td>`;
     const a=mx>0&&v>0?(c<3?v/mx:val[i][c]/mx):0,col=h.team?"255,77,122":"56,182,255";
-    return `<td class="${c>=3&&c!==11&&val[i][c]===best[c]?"top":""}${tb2(i)}${on(i)}" data-i="${i}" style="background:rgba(${col},${(0.08+0.5*a).toFixed(2)})">${c<3?fmt(Math.round(v)):R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):kfmt(v)}</td>`}).join("")+"</tr>"}).join("")+
+    return `<td class="${c>=3&&c!==12&&val[i][c]===best[c]?"top":""}${tb2(i)}${on(i)}" data-i="${i}" style="background:rgba(${col},${(0.08+0.5*a).toFixed(2)})">${c<3?fmt(Math.round(v)):R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):kfmt(v)}</td>`}).join("")+"</tr>"}).join("")+
   `<tr class="tpk"><th>${tr("비교","Compare")}</th>${idx.map(i=>`<td class="${tb2(i).trim()}"><button class="pick${cur.sel.has(i)?" on s"+SD(i):""}" data-p="${i}">${PK(i)}</button></td>`).join("")}</tr>`;
  tb.onclick=e=>{const b=e.target.closest("[data-p]");if(b)return pickH(+b.dataset.p);const c=e.target.closest("[data-i]");if(c)openH(+c.dataset.i)};
 }
@@ -3375,7 +3412,7 @@ function mscores(tb,idx,val,best,W,R){
   const kda=[0,1,2].map(k=>{const x=cellv(h,k,W[i]);return x===null?"-":fmt(Math.round(x))}).join("/");
   r.innerHTML=`<td class="mh"><div>${h.icon?`<img class="por" src="${D.icons[h.icon]}" alt="">`:""}<span>${hn(h)}<small>${h.player||""}</small></span></div></td><td class="kda">${kda}</td>`+
    MORD.map(c=>{const v=val[i][c];if(v===null||!v||R&&!v&&!cellv(h,c,ALL))return '<td class="dash">-</td>';
-    return `<td class="${c!==11&&v===best[c]?"top":""}">${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):kfmt(v)}</td>`}).join("")+
+    return `<td class="${c!==12&&v===best[c]?"top":""}">${R?(v*100).toFixed(v<0.1&&v>0?1:0)+"%":c>=10?secs(v):kfmt(v)}</td>`}).join("")+
    `<td class="pkc"><button class="pick${cur.sel.has(i)?" on s"+SD(i):""}" title="${tr("비교에 넣기: 누를 때마다 제 팀 쪽 → 반대쪽 → 빼기","Compare: each click puts it on its team's side → the other side → off")}">${PK(i)}</button></td>`;
   r.onclick=e=>{if(!e.target.closest(".pick"))openH(i)};r.querySelector(".pick").onclick=()=>pickH(i);
   if(!CMP()&&(cur.h===i||inMore(i)))r.classList.add("cur");if(cur.sel.has(i))r.classList.add("pk")});
@@ -3439,10 +3476,10 @@ const buildGo=h=>{if(!window.DONUT_SITE)return"";const ps=h.talents.map(TLN).fil
 // "레벨 구간": one column of the board by talent tier band (1-3, 4-6 ... 20+), each band = the hero's team's time
 // between reaching its first level and the next band's; "누적" adds the bands up (how a number grows, step by step)
 const BANDS=[[1,3],[4,6],[7,9],[10,12],[13,15],[16,19],[20,99]],bandW=(h,b)=>{const at=D.teams[h.team].at,nx=BANDS[b+1];const a=b===0?0:at[BANDS[b][0]];return a===undefined?null:[a,nx&&at[nx[0]]!==undefined?at[nx[0]]:Infinity]};
-const SCOLS=()=>D.quick?[0,1,2,11]:[0,1,2,3,4,5,6,7,8,9,10,11];
+const SCOLS=()=>D.quick?[0,1,2,12]:[0,1,2,3,4,5,6,7,8,9,10,11,12];
 function stairVals(h){const c=cur.sc,v=BANDS.map((_,b)=>{const w=bandW(h,b);return w?cellv(h,c,w)||0:null});
  if(!cur.scum)return v;let s=0;return v.map(x=>x===null?null:(s+=x))}
-const sfmt=v=>v===null?"-":cur.sc===11?mmss(v):cur.sc===10?(Math.round(v*10)/10)+tr("초","s"):fmt(Math.round(v)),
+const sfmt=v=>v===null?"-":cur.sc===12?mmss(v):cur.sc===10||cur.sc===11?(Math.round(v*10)/10)+tr("초","s"):fmt(Math.round(v)),
  sfmtK=v=>v!==null&&cur.sc<10&&Math.abs(v)>=1e4&&innerWidth<760?(Math.abs(v)>=1e5?Math.round(v/1000):(Math.round(v/100)/10))+"K":sfmt(v);   // phone: the level-band cells as 21.6K (21,619 broke over two lines)
 function stair(){if(typeof hideTip==="function")hideTip();
  if(!SCOLS().includes(cur.sc))cur.sc=D.quick?0:4;
@@ -3451,7 +3488,7 @@ function stair(){if(typeof hideTip==="function")hideTip();
  let sb=document.getElementById("stairbox");sb.innerHTML='<div class="row sub stctl"></div><div class="row sub stpick"></div><div class="stc"></div><table class="board tal stair"></table>';
  const ctl=sb.children[0],pick=sb.children[1],box=sb.children[2],tb=sb.children[3];
  // controls: the measure as a list, per level / cumulative
- const GRP=[[0,1,2],[4,3,8,9],[5,6],[10,11]],sc=SCOLS();
+ const GRP=[[0,1,2],[4,3,8,9],[5,6],[10,11,12]],sc=SCOLS();
  ctl.innerHTML=GRP.map(g=>g.filter(c=>sc.includes(c))).filter(g=>g.length).map(g=>g.map(c=>`<button data-sc="${c}" class="${c===cur.sc?"on":""}">${COLN()[c]}</button>`).join("")).join('<i class="stsep"></i>')
   +(D.quick?`<span class="now" style="color:var(--text-secondary);margin-left:8px">${tr("간이 통계: 처치·도움·죽음·죽어 있던 시간만","Quick stats: kills, assists, deaths and time dead only")}</span>`:"");
  ctl.querySelectorAll("[data-sc]").forEach(b=>b.onclick=()=>{cur.sc=+b.dataset.sc;save();link()});
@@ -3475,7 +3512,7 @@ function stair(){if(typeof hideTip==="function")hideTip();
   :D.teams.map((t,k)=>({hs:D.heroes.map((h,i)=>h.team===k?i:-1).filter(i=>i>=0),n:TN(k),c:css(k?"--redline":"--blueline"),v:TT.map((_,x)=>D.heroes.reduce((s,h,i)=>s+(h.team===k?CU[i][x]:0),0)),w:4}));
  if(cur.gbt!==0&&cur.gbt!==1)cur.gbt=ids.length&&ids.every(i=>D.heroes[i].team===1)?1:0;
  const bt=cur.gbt,at=D.teams[bt].at,top=Math.max(1,...Object.keys(at).map(Number)),lvT=L=>L<=1?0:at[L]??E,lvEnd=L=>L>=top?E:at[L+1]??E;
- const W=Math.max(260,Math.min(1200,(sb.clientWidth||620)-26)),HH=270,Lp=W<480?46:58,Rr=ser.length<=4?(W<480?58:96):14,Tp=22,Bt=24,my0=Math.max(1,...ser.flatMap(s=>s.v)),ystep=(()=>{const raw=my0/4;if(cur.sc===11)return [5,10,15,30,60,120,300,600,900].find(s=>s>=raw)||Math.ceil(raw/600)*600;const e=10**Math.floor(Math.log10(raw)),f=raw/e;return Math.max(1,(f<=1?1:f<=2?2:f<=5?5:10)*e)})(),my=Math.ceil(my0/ystep-1e-9)*ystep;
+ const W=Math.max(260,Math.min(1200,(sb.clientWidth||620)-26)),HH=270,Lp=W<480?46:58,Rr=ser.length<=4?(W<480?58:96):14,Tp=22,Bt=24,my0=Math.max(1,...ser.flatMap(s=>s.v)),ystep=(()=>{const raw=my0/4;if(cur.sc===12)return [5,10,15,30,60,120,300,600,900].find(s=>s>=raw)||Math.ceil(raw/600)*600;const e=10**Math.floor(Math.log10(raw)),f=raw/e;return Math.max(1,(f<=1?1:f<=2?2:f<=5?5:10)*e)})(),my=Math.ceil(my0/ystep-1e-9)*ystep;
  const X=tm=>Lp+(W-Lp-Rr)*tm/E,Y=v=>Tp+(HH-Tp-Bt)*(1-v/my);
  const smooth=pts=>{const n=pts.length;if(!n)return "";if(n===1)return `M${pts[0][0]},${pts[0][1]}`;const dx=[],m=[],tg=[];
   for(let i=0;i<n-1;i++){dx.push(pts[i+1][0]-pts[i][0]);m.push((pts[i+1][1]-pts[i][1])/(dx[i]||1))}
@@ -3600,7 +3637,7 @@ function TALFX(ix){let t=document.getElementById("talfx");
  let last=-1;rows.forEach(([h,i,k,a,lv,tx,nf,ne,na])=>{const sk=D.sk[k],ic=tx&&tx.icon?D.icons[tx.icon]:null;
   html+=`<tr class="hr t${h.team}">${i!==last?who(h,i):"<td></td><td></td>"}<td>${lv<99?lv:"-"}</td><td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${LANG==="en"&&sk.e?sk.e:sk.n}</td>`
    +`<td>${nf==null?'<span class="dash">-</span>':cnt(nf)}</td><td>${cnt(ne)}</td><td>${cnt(na)}</td>`
-   +used.map(m=>{const c=a[m[0]];return c?`<td>${m[0]==="cc"?(Math.round(c[0]*10)/10)+tr("초","s"):fmt(Math.round(c[0]))}</td>`:'<td class="dash">-</td>'}).join("")+"</tr>";last=i});
+   +used.map(m=>{const c=a[m[0]];return c?`<td>${CCM(m[0])?(Math.round(c[0]*10)/10)+tr("초","s"):fmt(Math.round(c[0]))}</td>`:'<td class="dash">-</td>'}).join("")+"</tr>";last=i});
  t.innerHTML=html}
 // quest stacks by section (2026-12-11): one row a quest, a column a section — every 5 minutes or the team's talent
 // tiers (1·4·7·10·13·16·20). Cell = stacks gained in it (big) and held at its end (small); ✔ = completed there
@@ -3676,7 +3713,7 @@ function head(cmp){
  // a stat with nothing for the hero(es) shown (in the range set) gets ✕ and can't be picked; the shown one moves off it
  const who=cmp?[...cur.sel]:cur.h!==null?[cur.h]:[],ok=k=>who.some(i=>{const h=D.heroes[i],x=h.m[k],w=win(h);return !!x&&RW(x).some(r=>r[2]>0&&inW(r,w))});
  if(cur.tab!=="death"&&who.length&&!ok(cur.m)){const f=MET.find(x=>ok(x[0]));if(f){cur.m=f[0];cur.a=cur.b=null}}
- if(cur.tab!=="death")MET.forEach(([k,l,_,le])=>{if((k==="hcut"||k==="kdmg")&&!D.heroes.some(h=>h.m[k]))return;const b=document.createElement("button");b.textContent=tr(l,le);if(k===cur.m)b.className="on";
+ if(cur.tab!=="death")MET.forEach(([k,l,_,le])=>{if((k==="hcut"||k==="kdmg")&&!D.heroes.some(h=>h.m[k]))return;const b=document.createElement("button");b.textContent=tr(l,le);if(CCT2[k])b.title=tr(...CCT2[k]);if(k===cur.m)b.className="on";
   if(who.length&&!ok(k)){b.disabled=true;b.className="none";b.textContent+=" ✕";b.title=tr("기록 없음 (이 범위)","Nothing recorded (in this range)")}
   b.onclick=()=>{cur.m=k;cur.a=cur.b=null;const c=Object.keys(BM).find(x=>BM[x]===k);if(c!==undefined&&cur.tab!=="death")cur.sc=+c;if(cur.tab==="death")draw();else{board();show();save()}};m.appendChild(b)});   // board: the gold box follows the measure
  const lab=MT()[2],ds=document.getElementById("dims");ds.innerHTML='<span class="team">'+(cmp?tr("나누기","Split"):tr("먼저","First"))+'</span>';
@@ -3688,7 +3725,7 @@ function head(cmp){
  ds.insertAdjacentHTML("beforeend",'<span class="team" style="margin-left:14px">'+tr("값","Value")+'</span>');
  [["abs",tr("절대값","Amount")],["pct",tr("비율","Share")],["n",tr("횟수","Count")],["avg",tr("평균","Average")]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k===VM()&&!HPD())b.className="on";
   if(k==="avg"){b.title=tr("도넛은 합계 그대로, 아래 막대는 1회 평균(합계 ÷ 맞힌 횟수)","Donuts keep the totals; the bars below show the amount per hit (total ÷ hits)");
-   if(D._cnt&&AVGOFF()){b.disabled=true;b.title=CMP()?tr("평균은 영웅 한 명의 통계 화면에서만","Averages only in one hero's stats"):tr("점수에 맞춰 늘린 값이라 평균이 커 보임 — 영웅 피해·치유·자신 치유·받은 피해·군중 제어에서만","Scaled up to the score, an average would read high: hero damage, healing, self healing, damage taken and CC only")}}
+   if(D._cnt&&AVGOFF()){b.disabled=true;b.title=CMP()?tr("평균은 영웅 한 명의 통계 화면에서만","Averages only in one hero's stats"):tr("점수에 맞춰 늘린 값이라 평균이 커 보임 — 영웅 피해·치유·자신 치유·받은 피해·강한/약한 제어에서만","Scaled up to the score, an average would read high: hero damage, healing, self healing, damage taken and CC only")}}
   if((k==="n"||k==="avg")&&!D._cnt){b.disabled=true;b.title=D.quick?tr("간이 통계엔 횟수가 없음 — 재생해서 자세한 통계를 만드세요","Quick stats have no counts: make the full stats by playing the replay"):tr("이 파일엔 횟수가 없음 — 다시 만들면 생김","This file has no counts: make it again")}
   b.onclick=()=>{cur.vm=k;if(cur.tab==="death")draw();else show()};ds.appendChild(b)});
  if(cur.tab==="death"){const x=DLV(),b=document.createElement("button");b.textContent=tr("체력 대비","% of life");if(cur.vm==="hp"&&HPD())b.className="on";
@@ -3782,7 +3819,7 @@ function splitSelf(){D.heroes.forEach(h=>{const m=h.m&&h.m.self;if(!m||!m.rows||
   const tot=g.reduce((s,d)=>s+d[2],0),sh={};g.forEach(d=>{sh[d[1]]=(sh[d[1]]||0)+d[2]/tot});moved+=r[2];
   Object.entries(sh).forEach(([w,f])=>{const n=r.slice();n[1]=+w;n[2]=r[2]*f;if(n.length>4&&n[4]!=null)n[4]=r[4]*f;out.push(n)})});
  if(moved>0){m.split=out;m.moved=moved}})}
-function start(){colorsFor();splitSelf();D._cnt=D.heroes.some(h=>Object.values(h.m).some(m=>m.rows.some(r=>r.length>4&&r[4]!=null)));cur=Object.assign(cur,{h:null,dj:null,a:null,b:null,ca:[null,null],tab:"stat",more:[]});restore();
+function start(){colorsFor();splitSelf();ccSplit();D._cnt=D.heroes.some(h=>Object.values(h.m).some(m=>m.rows.some(r=>r.length>4&&r[4]!=null)));cur=Object.assign(cur,{h:null,dj:null,a:null,b:null,ca:[null,null],tab:"stat",more:[]});restore();
  if(D.quick&&!CMP()){cur.sel=new Set(D.heroes.map((_,i)=>i));cur.view="cmp";cur.cdim=2}undoReset();board();show()}
 addEventListener("resize",()=>{if(!D)return;if(!document.getElementById("stairbox").hidden)stair();timeline();if(cur.tab!=="death")show();else if(cur.h!==null&&cur.dj!==null)draw()});
 if(D)start();

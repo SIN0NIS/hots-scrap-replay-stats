@@ -32,7 +32,7 @@ def vitals(folder):
         rows = [r for r in rows if all(-10 < x < 10 ** 6 for x in r[1:])]
         if rows and len(rows[0]) >= 9:
             out[p] = {"l": [r[0] for r in rows], "hp": [r[5] for r in rows], "mx": [r[6] for r in rows], "sh": [r[7] for r in rows]}
-            for j, k in enumerate(pos_script.QCC_KEYS[:3]):       # seconds stunned / rooted / silenced so far
+            for j, k in enumerate(pos_script.QCC_KEYS[:4]):       # seconds stunned / rooted / silenced / slowed so far
                 if len(rows[0]) > 10 + j:
                     out[p][k] = [r[10 + j] / 8 for r in rows]
     return out
