@@ -186,6 +186,13 @@ class PackCC:
         self.hit = c["hit"]                      # effect -> [behavior index] (from the effect and its same-skill parents)
         self.of = c["of"]                        # effect -> [behavior index] (everything below it: a record's root)
 
+    def kind_of(self, b):
+        k = {x[0]: x[1] for x in self.kinds()}.get(b)
+        return {"둔화": "감속", "속박": "이동 불가"}.get(k, k)
+
+    def kinds(self):
+        return sorted({tuple(b) for b in self.beh})
+
     def _d(self, idx):
         return {self.beh[i][0]: (self.beh[i][1], self.beh[i][2]) for i in idx}
 

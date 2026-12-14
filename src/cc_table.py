@@ -109,6 +109,14 @@ class CC:
             return None
         return kind, dur
 
+    def kind_of(self, b):
+        k = {x[0]: x[1] for x in self.kinds()}.get(b)
+        return {"둔화": "감속", "속박": "이동 불가"}.get(k, k)
+
+    def kinds(self):
+        """[(behavior, kind, seconds)] of every enemy crowd control"""
+        return [(b, *k) for b in sorted(self.beh) if (k := self.kind(b))]
+
     def _get(self, table, x, field):
         seen = set()
         while x and x not in seen and x in table:

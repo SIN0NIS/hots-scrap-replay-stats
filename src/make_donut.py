@@ -160,7 +160,8 @@ WHY = {
     "cc": ("군중 제어 전체가 추정",
            "게임은 군중 제어 시간을 종류별(기절·이동 불가·침묵·나머지) 합계로만 저장하고, 어떤 기술로 누구에게 걸었는지는 남기지 않음.",
            "적 영웅을 맞힌 기록마다 그 기술의 효과 트리(게임 XML)에서 찾은 군중 제어 지속시간을 더해 기술·대상 비율을 내고, "
-           "종류별 점수에 맞춤. 같은 군중 제어는 앞의 것이 끝난 뒤에만 다시 셈. 정화·군중 제어 감소·특성의 지속시간 변화는 반영 안 됨."),
+           "종류별 점수에 맞춤. 피해가 없어 맞힌 기록이 없는 기술(변이 폭탄·수면총·도발 등)은 그 종류의 남는 시간을 그 기술 몫으로 두고, "
+           "적이 걸려 있던 시간으로 확인될 때만 대상을 나눔. «후보»는 확인이 안 된 것. 같은 군중 제어는 앞의 것이 끝난 뒤에만 다시 셈. 정화·군중 제어 감소·특성의 지속시간 변화는 반영 안 됨."),
     "blind": ("실명으로 막은 피해 (치유 점수)",
               "게임은 적을 실명시켜 막은 평타 피해를 실명 건 영웅의 치유 점수에 넣음. 하지만 어떤 평타가 얼마였는지는 저장하지 않음.",
               "실명 중에 친 평타는 피해가 빈 기록으로 남음. 그 평타의 평소 피해를 더하되, 10초 칸마다 치유 점수 중 다른 기록으로 설명 안 되는 몫까지만 넣음. "
@@ -174,6 +175,14 @@ WHY = {
 # heroics / talents whose healing the game credits to the caster but leaves no record (a buff gives allies life steal)
 LEECH_GIVERS = {"RehgarBloodlust": ("RehgarBloodlust", 6, 0.3, 90)}
 CC_KINDS = [("TimeStunningEnemyHeroes", "기절"), ("TimeRootingEnemyHeroes", "이동 불가"), ("TimeSilencingEnemyHeroes", "침묵")]
+CCLOG = []
+CC_WORD = re.compile(r"Launch|Stun|Slow(ing|Move)?|Root|Silence|Sleep|Stasis|TimeStop|Blind|Polymorph|Taunt(ed)?|Target|Enemy|Behavior|De?buff|Daze|Final|"
+                     r"Initial|Primary|Secondary|Channel(ed)?|Controller|Timer|Knockback|Interruption|Arrival|Post|Pull|Landing|Talent|Stopped|Missile|"
+                     r"\d+PercentCCReduction|V$|s$")
+# crowd control the table leaves out: area slows with no length of their own, and being thrown into the air (2026-12-15)
+CC_EXTRA = [("WhitemaneInquisitionSlow", "둔화", 0.5), ("JunkratConcussionMineLaunchTarget", "기타", 1.25),
+            ("LucioReverseAmpSlow", "둔화", 0.5), ("XalatathVoidConvergencePortalSlow", "둔화", 0.5)]
+CC_NOT_HERO = re.compile(r"Merc|Minion|Structure|NonHero")        # stuns that take only those (Sylvanas' Black Arrows)
 # English: the .hsd carries both languages (the viewer switches); game names come from the enus strings, the tool's
 # own labels from here
 TERM_EN = {"돌격병 처치": "Minion last hits", "경험치 구슬": "XP globes", "용병 캠프": "Merc camps", "전장 목표": "Objectives",
@@ -263,7 +272,9 @@ WHY_EN = {
     "cc": ("All of the CC dealt is an estimate",
            "The game keeps CC time only as totals per kind (stun / root / silence / the rest), not which skill hit whom.",
            "Every enemy-hero hit adds the CC duration found in that skill's effect tree (game XML), giving the skill / "
-           "target split, scaled to the per-kind score. The same CC counts again only after it ran out. Cleanse, CC "
+           "target split, scaled to the per-kind score. Abilities that deal no damage and so leave no hit (Poly Bomb, "
+           "Sleep Dart, taunts) take the time of their kind that is left; targets are shown only when the enemies' own "
+           "states confirm them. Likely = not confirmed. The same CC counts again only after it ran out. Cleanse, CC "
            "reduction and talent duration changes are not included."),
     "blind": ("Damage blocked by blinding (healing score)",
               "The game scores basic attack damage blocked by a blind as the blinder's healing, but not which attack or how much each.",
@@ -621,6 +632,12 @@ def build(sync, meta_path):
         if h.get("unitId") in {x["hero"] for x in players.values()}:
             abil_faces[h["unitId"]] = {a.get("buttonId") for g, lst in (h.get("abilities") or {}).items()
                                        if isinstance(lst, list) and g != "Heroic" for a in lst}
+    cast_ids = {h["unitId"]: {x for g, lst in (h.get("abilities") or {}).items() if isinstance(lst, list) and g in ("Basic", "Heroic")
+                              for a in lst for x in (a.get("abilityId") or a.get("nameId"), a.get("buttonId")) if x}
+                for h in GD.herodata(build_no).values() if h.get("unitId")}
+    cast_btn = {h["unitId"]: {a["buttonId"]: g == "Heroic" for g, lst in (h.get("abilities") or {}).items() if isinstance(lst, list)
+                              and g in ("Basic", "Heroic", "Trait") for a in lst if a.get("buttonId")}
+                for h in GD.herodata(build_no).values() if h.get("unitId")}
     picked_faces = collections.defaultdict(set)
     for t in trk.get("talents", []):
         info = tal_by_id.get(t["talent"]) or {}
@@ -837,7 +854,7 @@ def build(sync, meta_path):
     HU = EH.hero_units(recs, players, {p: _dt[p - 1] for p in players if p - 1 < len(_dt) and _dt[p - 1]},
                        _not_heroes() if not quick else ())
     minion_heal = collections.defaultdict(list)     # Abathur -> [(loop, "leech" / "clone", target, amount)], see LOCUST_LEECH
-    LIFE = {}
+    LIFE, vit_ = {}, {}
     if not quick:
         try:
             vit_ = survive.vitals(sync)
@@ -1083,17 +1100,75 @@ def build(sync, meta_path):
     def rowsn(split_out, ext=None):
         return rows(split_out[0], cnt=split_out[1], ext=ext)
 
+    def other_cast(p, b, en):
+        """b is the crowd control of another ability the player casts himself (Poly Bomb reached from Arcane Rift)"""
+        hero = players[p]["hero"] or "Hero"
+        return b in cast_ids.get(hero, ()) and re.sub("^" + hero[4:], "", b) not in en
+
+    ccsrc_of = {}
+
+    def cc_sources(p):
+        """[(behavior, kind, seconds, button)] of the crowd control the player's own abilities and picked talents have
+        (2026-12-15). Many deal no damage, so no record shows them (Medivh's Poly Bomb, Ana's Sleep Dart, Kael'thas'
+        Gravity Lapse, taunts ...): their time was shared out to whatever damage he did"""
+        if p in ccsrc_of:
+            return ccsrc_of[p]
+        hero, bad_ = players[p]["hero"] or "Hero", avoid(p)
+        st = lambda x: re.sub(r"(Talent|Passive|Active|Hotbar)$", "", re.sub("^" + hero[4:] + "(Mastery|CombatStyle|HeroicAbility)?", "", x)).replace("SleepingDart", "SleepDart")
+        took = {t["talent"] for t in trk.get("talents", []) if t["player"] == p}
+        mine, took_b = {}, {(tal_by_id.get(x) or {}).get("buttonId") or x for x in took}
+        if hero == "HeroRehgar":         # his slow is the totem's, see below
+            ccsrc_of[p] = []
+            return []
+        for x in took:
+            mine[st(x)] = (tal_by_id.get(x) or {}).get("buttonId") or x
+        for b, hr in cast_btn.get(hero, {}).items():
+            if not hr or b in took or b in mine.values():      # a heroic ability: only the one taken
+                mine[st(b)] = b
+        out = {}
+        for b, k, dur in [*CCT.kinds(), *CC_EXTRA]:
+            if CC_NOT_HERO.search(b) or bad_ and bad_(b):
+                continue
+            fit = [x for x in mine if len(x) >= 5 and (m_ := re.search(re.escape(x), b, re.I)) and not re.match("(?!ed)[a-z]", b[m_.end():])
+                   and (b.startswith(hero[4:]) or b.startswith(x))]       # (Devour is not Devouring Maw)
+            if fit:
+                x = max(fit, key=len)
+                y = mine[x]
+                # an ability's behavior with a name of its own is a talent's, often one long gone (Flamestrike's Combustion)
+                if y not in took_b and CC_WORD.sub("", re.sub(re.escape(x), "", re.sub("^" + hero[4:], "", b), flags=re.I)):
+                    continue
+                k = {"둔화": "감속", "속박": "이동 불가"}.get(k, k)
+                if (y, k) not in out or len(b) < len(out[y, k][0]):       # its variants (50PercentCCReduction): one
+                    out[y, k] = (b, k, dur, y)
+        ccsrc_of[p] = list(out.values())
+        return ccsrc_of[p]
+
+    nohit = {}
+
     def cc_estimate(p):
         """({kind: Counter{(label, enemy): seconds}}, the same with counts): every enemy-hero hit of a skill whose effect tree applies crowd
         control adds that CC's duration once (again only after the last one ran out: damage over time ticks)."""
         out, outn = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
-        last = {}
-        for loop, root, num, lab, eff, tu, t in sorted(hits[p], key=lambda h: h[0]):
+        last, hs = {}, sorted(hits[p], key=lambda h: h[0])
+        tied = {b for h in {(h[4] or "", h[1]) for h in hs} for b in CCT.cc_hit(*h) if not other_cast(p, b, h[0])}
+        miss = collections.defaultdict(dict)           # button -> its own CC no effect of its hits leads to
+        nohit[p] = collections.defaultdict(list)       # kind -> the buttons that hit nothing
+        for b, kind, dur, y in cc_sources(p):
+            if b not in tied:
+                if any(h[3][2] == y and not other_cast(p, b, h[4] or "") for h in hs):
+                    if not any(CCT.kind_of(x) == kind for h in hs if h[3][2] == y for x in CCT.cc_hit(h[4] or "", h[1])):
+                        miss[y][b] = (kind, dur)
+                        CCLOG.append(("hit", players[p]["hero"], y, b, kind, dur))
+                else:
+                    nohit[p][kind].append(y)
+                    CCLOG.append(("no", players[p]["hero"], y, b, kind, dur))
+        for loop, root, num, lab, eff, tu, t in hs:
             en = eff or ""
-            cc = CCT.cc_hit(en, root)
+            cc = {**CCT.cc_hit(en, root), **miss.get(lab[2], {})}
             if not cc:
                 continue
-            best = {}
+            best, bad_ = {}, avoid(p)
+            cc = {b: x for b, x in cc.items() if not CC_NOT_HERO.search(b) and not (bad_ and bad_(b)) and not other_cast(p, b, en)}
             for b, (kind, dur) in cc.items():      # talent variants of one kind: the one named most like the hit
                 sc_ = (sum(w in b for w in re.findall(r"[A-Z0-9][a-z0-9]*", en)), -len(b), b)
                 if kind not in best or sc_ > best[kind][0]:
@@ -1700,6 +1775,31 @@ def build(sync, meta_path):
                 cand_en[tl + " (감속)"] = (NE.get("Button/Name/RehgarEarthbindTotem") or "Earthbind Totem") + " (slow)"
                 cc[(tl + " (감속)", False, "RehgarEarthbindTotem"), ("적 영웅", None)] += total
                 continue
+            src_ = [y for k in (("감속", "기타") if kind == "감속 등 기타" else (kind,)) for y in nohit.get(p, {}).get(k, ())] if not quick else []
+            src_ = list(dict.fromkeys(src_))
+            CCLOG.append((v["hero"], kind, total, got, tuple(src_)))
+            rest_ = total if not got else total - got if kind != "감속 등 기타" and total - got > max(1, 0.15 * total) else 0
+            if src_ and rest_ > 0:
+                sure_ = len(src_) == 1 and kind != "감속 등 기타"      # (the last one holds knockbacks and the like too)
+                lb_ = (("" if sure_ else "후보: ") + " · ".join(N["strings"].get(f"Button/Name/{b_}", b_) for b_ in src_[:3]) + f" ({kind})",
+                       src_[0] in pk_, src_[0])
+                cand_en[lb_[0]] = ("" if sure_ else "Likely: ") + " · ".join(NE.get(f"Button/Name/{b_}") or b_ for b_ in src_[:3]) + f" ({term_en(kind)})"
+                ids[lb_].update(src_[:3])
+                got_, sum_, mates = [], 0, 0
+                key_ = next((k for k, l in CC_KINDS if l == kind), None)
+                if key_ and not got:
+                    got_ = [(q, L, x) for q in players if players[q]["team"] != v["team"] and q in vit_
+                            for L, x in survive.suffered(vit_[q], {"기절": "st", "이동 불가": "ro", "침묵": "si"}[kind])]
+                    sum_, mates = sum(x for _, _, x in got_), sum(sc(key_, q) for q in players if players[q]["team"] == v["team"])
+                if sum_ and total >= 0.95 * mates and abs(sum_ / total - 1) <= 0.3:     # his alone, and the enemies' own
+                    for q, L, x in got_:                                              # states add up to it: who and when
+                        cc[lb_, (who(q, p), bk(L))] += total * x / sum_
+                        ccn[lb_, (who(q, p), bk(L))] += 1
+                else:
+                    cc[lb_, ("적 영웅", None)] += rest_
+                total -= rest_
+                if not got:
+                    continue
             if not got:
                 cc[((f"{NOREC} ({kind})" if quick else f"(기술 미확인) ({kind})"), False, None), ("적 영웅", None)] += total
                 continue

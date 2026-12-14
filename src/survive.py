@@ -30,6 +30,9 @@ def vitals(folder):
         rows = [r for r in rows if all(-10 < x < 10 ** 6 for x in r[1:])]
         if rows and len(rows[0]) >= 9:
             out[p] = {"l": [r[0] for r in rows], "hp": [r[5] for r in rows], "mx": [r[6] for r in rows], "sh": [r[7] for r in rows]}
+            for j, k in enumerate(pos_script.QCC_KEYS[:3]):       # seconds stunned / rooted / silenced so far
+                if len(rows[0]) > 10 + j:
+                    out[p][k] = [r[10 + j] / 8 for r in rows]
     return out
 
 
@@ -109,3 +112,17 @@ def fights(recs, players, heroes, deaths, vit):
                 rows.append([a, b, round(x), round(life) if life < 1e9 else 0, 0 if died else int(low), int(x >= life), int(died), round(low, 1), at])
         out[p] = rows
     return out
+
+
+def suffered(v, key):
+    """[(loop, seconds)] of one state (st / ro / si) a hero was under; a stretch over 10 s is left out (after the game ends
+    the heroes stand frozen: 37 s of silence)"""
+    out, prev = [], 0
+    for loop, x in zip(v["l"], v.get(key) or ()):
+        if x > prev:
+            if out and loop - out[-1][1] <= 32:
+                out[-1][1:] = [loop, out[-1][2] + x - prev]
+            else:
+                out.append([loop, loop, x - prev])
+        prev = x
+    return [(a, x) for a, _, x in out if x <= 10]
