@@ -59,6 +59,7 @@ AA_PLUS = "일반 공격 추가분 (추정)"
 BOARD = ["SoloKill", "Assists", "Deaths", "SiegeDamage", "HeroDamage", "Healing", "SelfHealing", "ExperienceContribution",
          "CreepDamage", "DamageTaken", "TimeCCdEnemyHeroes", "TimeSpentDead"]   # from CreepDamage on: extra columns, not on the game's board
 OBJ = "전장 목표 (탑승 등)"
+UNIT = "영웅이 아닌 유닛의 공격"     # a battleground's own monsters / machines: their effects have no name in the list
 # Self healing that leaves no record (2026-12-14). The game scores what an evasion / a parry kept away, and healing spread
 # over time, as self healing (XML: StormEvasion / StormProtect ModifyScoreArray, StormSelfOnlyHealingSpell). Regeneration
 # globes and fountains are NOT scored (no AmountScoreArray; warriors with neither have 0 % unexplained).
@@ -190,7 +191,7 @@ TERM_EN = {"돌격병 처치": "Minion last hits", "경험치 구슬": "XP globe
            "시간": "Time", "팀": "Team", "자신": "Self", "돌격병·구조물": "Minions·Structures", "용병·중립": "Mercs·Neutral", "기타": "Other",
            "적 영웅": "Enemy heroes", "구조물": "Structures", "돌격병": "Minions", "공격로 용병": "Lane mercs",
            "용병": "Mercenaries", "기타 유닛": "Other units", "소환수": "Summons", "기타 (전장 목표 등)": "Other (objectives etc.)",
-           "전체": "All", AA_BASE: "Basic attack", AA_PLUS: "Basic attack bonus (est.)", OBJ: "Battleground objective (mounts etc.)",
+           "전체": "All", AA_BASE: "Basic attack", AA_PLUS: "Basic attack bonus (est.)", OBJ: "Battleground objective (mounts etc.)", UNIT: "Attack by a non-hero unit",
            "(기록 없음)": "(no record)", "(점수 합계)": "(score total)", "(기술 미확인)": "(skill unknown)",
            "(확인 안 된 효과)": "(unconfirmed effect)", "(알 수 없음)": "(unknown)",
            "기절": "Stun", "이동 불가": "Root", "침묵": "Silence", "감속 등 기타": "Slow etc.", "감속": "Slow"}
@@ -742,7 +743,7 @@ def build(sync, meta_path):
             others = [x["hero"][4:] for x in players.values() if x["hero"] and x["hero"] != u]
             if eff and u != "HeroAbathur" and any(eff.startswith(o) for o in others) and not eff.startswith(u[4:] or "-"):
                 # (Abathur's Ultimate Evolution clone really uses the copied hero's effects: named as they are)
-                cache[num, p, kind] = (("(확인 안 된 효과)", False, None), eff)   # the number guess hit another hero's
+                cache[num, p, kind] = ((UNIT if p not in players else "(확인 안 된 효과)", False, None), eff)   # the number guess hit another hero's
                 ucode[num, p, kind] = "other"
                 return cache[num, p, kind]
             own = own_face(eff, tal_keys.get(u))
@@ -761,6 +762,8 @@ def build(sync, meta_path):
             face = own[0] if own else faces.get(eff)
             guess = None if face else face_by_name(eff)
             lab = skill_label(eff, face or guess, N, talents)
+            if p not in players and lab[0] == "(확인 안 된 효과)":
+                lab = (UNIT, False, None)      # who hit is known (no hero), only the attack's name isn't
             if own and lab[2] == own[0]:
                 lab = (lab[0], own[1], lab[2])
             if lab[0] == AA_BASE and (bon := aa_bonus_face(eff, tal_keys.get(u), N["strings"])):
@@ -927,6 +930,13 @@ def build(sync, meta_path):
         except Exception:
             QDTH = None
         QDTH = {**(QDTH or {}), "_td": quest_table.takedowns(trk)}      # + the replay's own takedowns
+        try:        # + positions, minion deaths, energy ... for the quests of quest_extra, when a hero has one
+            import quest_extra
+            pk_ = {(t["player"], t["talent"]): t["loop"] for t in trk.get("talents", [])}
+            if any(t in quest_extra.FN or t == "ZuljinRecklessness" for _, t in pk_) or any(v["hero"][4:] in quest_extra.BASE for v in players.values()):
+                QDTH["_ex"] = quest_extra.load(meta["replay"], sync, pk_, any(t == "ThrallMaelstromWeapon" for _, t in pk_))
+        except Exception as e:
+            print("quest extra:", e)
     if QR:
         for r in sorted((r for r in recs if r["kind"] == 0), key=lambda r: r["loop"]):
             qhits[r["src"][1]].append(r)
@@ -1636,6 +1646,9 @@ def build(sync, meta_path):
         if nl_h and mine and top > 1:     # heals and shields nobody: what is left is blinds too (attacks with no record)
             nl_h = (f"{NOREC} 후보: 실명으로 막은 피해", False, None)
             cand_en[nl_h[0]] = "(no record) likely: blocked by blinding"
+        if nl_h and v["hero"] == "HeroChen" and any(t["player"] == p and t["talent"] == "ChenMasteryFortifyingBrewEnoughToShare" for t in trk.get("talents", [])):
+            # Enough to Share's shields are the only healing Chen gives (17,980 with it, 0 in the 4 games without)
+            nl_h = src_label([(None, "ChenFortifyingBrewEnoughToShareTalent")], ("보호막", "Shields"))
         nl_raw = nl_h
         if nl_h and v["hero"] == "HeroMedivh":    # Force of Will is his only healing that leaves no heal record (the XML
             nl_h = src_label([("MedivhForceOfWill", "MedivhForceOfWill")], ("보호막", "Shields"))     # scores what it blocks)
@@ -1926,12 +1939,23 @@ def build(sync, meta_path):
             qs = []
             bq = quest_table.BASE_QUESTS.get(v["hero"][4:])
             if bq and v["hero"] == "HeroZuljin" and any(t["talent"] == "ZuljinRecklessness" for t in trk.get("talents", []) if t["player"] == p):
-                # Recklessness: basic attacks count twice while below half life, which the replay doesn't tell
-                qs.append([bq[0], bq[4], bq[5], None, 3, {}, [bq[1], bq[2], pic(bq[3])]])
+                # Recklessness: basic attacks count twice while below half life (read once a second)
+                import quest_extra
+                qs.append(quest_extra.row(bq[0], [None, bq[4], bq[5]], recs, name_of, players, p, 0,
+                                          [x["loop"] for x in trk.get("deaths", []) if x["player"] == p], QDTH, HU, [bq[1], bq[2], pic(bq[3])]))
             elif bq and name_of and QR:       # the hero's own quest (no talent): [.., {}, [name ko, en, icon]]
                 ch = quest_table.count(bq[6], recs, name_of, players, p, 0, bq[5], dmgkey,
                                        [x["loop"] for x in trk.get("deaths", []) if x["player"] == p], QDTH, HU)
                 qs.append([bq[0], bq[4], bq[5], ch, 1 + int(bq[6].get("drop", 0)), {}, [bq[1], bq[2], pic(bq[3])]])
+            elif name_of and QDTH:
+                import quest_extra
+                try:
+                    bx = quest_extra.base(v["hero"][4:], recs, name_of, players, p,
+                                          [x["loop"] for x in trk.get("deaths", []) if x["player"] == p], QDTH, HU, pic)
+                except Exception as e:
+                    print("quest", v["hero"], repr(e)); bx = None
+                if bx:
+                    qs.append(bx)
             for t in d["talents"]:
                 if t["id"] in quest_table.GLOBE_QUESTS and t["id"] in QT and QG:     # QG empty = replay unreadable
                     # +1 a regeneration globe picked up, from the replay's own records: exact (flag 0, "g")
@@ -1953,6 +1977,16 @@ def build(sync, meta_path):
                     qs.append([t["id"], info[2], info[2], ch, 0, {"g": 2, **({"x": done} if done else {})}])
                     continue
                 rr = QR.get(t["id"])
+                if t["id"] in QT and name_of:
+                    import quest_extra
+                    if t["id"] in quest_extra.FN:
+                        try:
+                            qs.append(quest_extra.row(t["id"], QT[t["id"]], recs, name_of, players, p, t["loop"],
+                                                      [x["loop"] for x in trk.get("deaths", []) if x["player"] == p], QDTH, HU))
+                        except Exception as e:
+                            print("quest", t["id"], repr(e))
+                            qs.append([t["id"], QT[t["id"]][1], QT[t["id"]][2], None, 3])
+                        continue
                 if not rr:
                     if t["id"] in QT:      # a quest we can't count: listed with "?" (3 = not tracked, 2026-12-11)
                         info = QT[t["id"]]
@@ -3500,17 +3534,21 @@ function QSTAT(q){const ch=q[3]||[],fin=ch.length?ch[ch.length-1][1]:0,mx=Math.m
 // the hero's own quest (no talent, the "!" column of the game's panel): q[6] = [name ko, en, icon], shown as a talent of level 0
 const QBX=q=>q&&q[6]?{id:q[0],name:q[6][0],ne:q[6][1],icon:q[6][2],loop:0,lv:0}:undefined,QBASE=h=>QBX((h.quest||[]).find(q=>q[6]));
 const QNO=q=>q[4]===3||!q[3];   // a quest we can't count
+// how a quest was counted when not by hits (quest_extra.EXACT / HOW); q[5].r = this game lacks the record it needs
+const QHOW={3:()=>tr("리플레이의 유닛 기록으로 셈 (정확)","counted from the replay's unit records (exact)"),4:()=>tr("죽은 횟수로 셈 (정확)","counted from the deaths (exact)"),
+ 5:()=>tr("영웅 위치와 돌격병·영웅이 죽은 기록으로 셈","counted from the hero's position and the minions' and heroes' deaths"),6:()=>tr("1초마다 읽은 체력·기력으로 셈","counted from the life / energy read every second")};
+const QWHY=q=>q[5]&&q[5].r===2?tr("명령 기록으로 세는 퀘스트 — 컴퓨터가 조종한 영웅은 리플레이에 명령이 안 남음","counted from the player's commands — the replay holds none for a computer-controlled hero"):q[5]&&q[5].r?tr("이 경기는 필요한 기록(위치·체력·기력)이 없이 분석됨 — 다시 분석하면 나옴","this game was analysed without the record it needs (position, life, energy) — analyse it again to get it"):tr("추적 못 함 — 리플레이 기록으로 스택을 셀 수 없는 퀘스트","not tracked — the replay's records can't count this quest");
 const QQ=`<span class="qno" title="${tr("추적 못 하는 퀘스트 — 리플레이 기록으로 스택을 셀 수 없음","quest we can't track — the replay's records can't count its stacks")}">?</span>`;
 function QCELL(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
- if(QNO(q))return s.done?`<div class="qst ok"><i style="width:100%"></i><span>✔ ${clock(s.done[0])}</span></div>`:`<div class="qst">${QQ}<span>${tr("추적 못 함","not tracked")}</span></div>`;const w=win(h);
+ if(QNO(q))return s.done?`<div class="qst ok"><i style="width:100%"></i><span>✔ ${clock(s.done[0])}</span></div>`:`<div class="qst" title="${QWHY(q)}">${QQ}<span>${q[5]&&q[5].r===1?tr("다시 분석 필요","analyse again"):tr("추적 못 함","not tracked")}</span></div>`;const w=win(h);
  let t=s.done?`✔ ${clock(s.done[0])}`:s.reach?`${s.fin}/${s.tg} · ${tr("도달","reached")} ${clock(s.reach[0])}`:s.tg?`${s.fin}/${s.tg}`:`${s.fin}`+(s.mx>s.fin?` (${tr("최대","max")} ${s.mx})`:"");
  if(w){const a=QAT(q[3],D.gates+w[0]*16),b=QAT(q[3],D.gates+Math.min(w[1],D.end)*16);t+=` · ${tr("구간","range")} ${b-a>=0?"+":""}${b-a}`}
  const f=s.tg?Math.min(1,s.mx/s.tg):1;return `<div class="qst${s.done?" ok":""}"><i style="width:${Math.round(f*100)}%"></i><span>${q[4]?"≈ ":""}${t}</span></div>`}
 function QTIP(h,x){const q=QOF(h,x);if(!q)return "";const s=QSTAT(q);
- if(QNO(q))return " — "+tr("퀘스트: 스택은 셀 수 없음","Quest: stacks can't be counted")+(s.done?tr(` · ${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,` · completed at ${clock(s.done[0])} (in the replay, exact)`):"");
+ if(QNO(q))return " — "+tr("퀘스트","Quest")+": "+QWHY(q)+(s.done?tr(` · ${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,` · completed at ${clock(s.done[0])} (in the replay, exact)`):"");
  return " — "+tr("퀘스트","Quest")+": "+(s.done?tr(`${clock(s.done[0])}에 완료 (리플레이 기록, 정확)`,`completed at ${clock(s.done[0])} (in the replay, exact)`):s.reach?tr(`${clock(s.reach[0])}에 목표 ${s.tg} 도달 (추정 — 완료 시점은 리플레이에 기록되지 않음)`,`reached ${s.tg} at ${clock(s.reach[0])} (estimate — the replay doesn't record completion)`):s.tg?tr(`${s.fin}/${s.tg} 진행, 미완료`,`${s.fin}/${s.tg}, not completed`):tr(`끝 ${s.fin} · 최대 ${s.mx}`,`end ${s.fin} · max ${s.mx}`))
- +(q[5]&&q[5].g===2?" — "+tr("리플레이의 처치 관여 기록으로 셈 (정확)","counted from the replay's takedowns (exact)"):q[5]&&q[5].g?" — "+tr("재생 구슬 줍기 기록으로 셈 (정확)","counted from the regeneration globes picked up (exact)"):"")
- +(q[4]?" — "+tr("맞힌 횟수로 센 추정","estimated from the hits")+(q[4]===2?tr(" (죽으면 줄어드는 몫은 빠짐)"," (stacks lost on death not taken off)"):""):"")}
+ +(q[5]&&QHOW[q[5].g]?" — "+QHOW[q[5].g]():q[5]&&q[5].g===2?" — "+tr("리플레이의 처치 관여 기록으로 셈 (정확)","counted from the replay's takedowns (exact)"):q[5]&&q[5].g===1?" — "+tr("재생 구슬 줍기 기록으로 셈 (정확)","counted from the regeneration globes picked up (exact)"):"")
+ +(q[4]&&!(q[5]&&q[5].g)?" — "+tr("맞힌 횟수로 센 추정","estimated from the hits")+(q[4]===2?tr(" (죽으면 줄어드는 몫은 빠짐)"," (stacks lost on death not taken off)"):""):"")}
 // life / CC once a second (h.vit, "passq" playbacks): one row a hero, over the range (or the whole game)
 function VITT(ix){let t=document.getElementById("vitb");
  if(!D.heroes.some(h=>h.vit)||!ix.length){if(t)t.remove();return}
@@ -3575,7 +3613,7 @@ function QSEG(ix){let t=document.getElementById("questseg");
  let last=-1,lt=-1;rows.forEach(([h,i,q,x])=>{const c=cuts(h.team),ic=x&&x.icon?D.icons[x.icon]:null,tg=q[1];
   if(last<0||(md==="lv"&&h.team!==lt))html+=`<tr><th></th><th></th><th>${tr("퀘스트","Quest")}</th><th>${tr("끝","End")}</th>${c.map(z=>`<th>${z[2]}</th>`).join("")}${"<th></th>".repeat(ncol-c.length)}</tr>`;
   const X=q[5]&&q[5].x?(q[5].x-D.gates)/16:null;   // exact completion, game seconds
-  if(QNO(q)){html+=`<tr class="hr t${h.team}">${who(h,i)}<td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${QQ} ${x?(LANG==="en"&&x.ne?x.ne:x.name):q[0]}${x&&x.lv?` <small>(${x.lv})</small>`:""}</td><td>${QQ}</td>${X!=null?c.map(([a,b])=>`<td${X>=a&&X<b?"":' class="dash"'}>${X>=a&&X<b?`✔ ${mmss(X)}`:"-"}</td>`).join("")+'<td></td>'.repeat(ncol-c.length):`<td colspan="${ncol}" class="dash" style="text-align:left">${tr("추적 못 함 — 리플레이 기록으로 스택을 셀 수 없는 퀘스트","not tracked — the replay's records can't count this quest")}</td>`}</tr>`;last=i;lt=h.team;return}
+  if(QNO(q)){html+=`<tr class="hr t${h.team}">${who(h,i)}<td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${QQ} ${x?(LANG==="en"&&x.ne?x.ne:x.name):q[0]}${x&&x.lv?` <small>(${x.lv})</small>`:""}</td><td>${QQ}</td>${X!=null?c.map(([a,b])=>`<td${X>=a&&X<b?"":' class="dash"'}>${X>=a&&X<b?`✔ ${mmss(X)}`:"-"}</td>`).join("")+'<td></td>'.repeat(ncol-c.length):`<td colspan="${ncol}" class="dash" style="text-align:left">${QWHY(q)}</td>`}</tr>`;last=i;lt=h.team;return}
   const S=sec=>QAT(q[3],D.gates+sec*16),fin=S(end);
   html+=`<tr class="hr t${h.team}">${who(h,i)}<td style="text-align:left">${ic?`<img src="${ic}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px">`:""}${q[4]?"≈ ":""}${x?(LANG==="en"&&x.ne?x.ne:x.name):q[0]}${x&&x.lv?` <small>(${x.lv})</small>`:""}</td><td><b>${fmt(fin)}</b>${tg?`<small>/${tg}</small>`:""}</td>`
    +c.map(([a,b])=>{if(x&&D.gates+b*16<x.loop)return '<td class="dash">-</td>';const va=S(a),vb=S(b),g=vb-va,dn=X!=null&&X>=a&&X<b,rc=X==null&&tg&&va<tg&&vb>=tg;

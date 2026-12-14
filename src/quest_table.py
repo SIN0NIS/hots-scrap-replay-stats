@@ -61,7 +61,8 @@ CAL = HERE / "catalog_cal"
 
 # a goal in the talent's QuestData that the game doesn't use: the stacks' own milestones or no end at all
 GOALS = {"ChenAccumulatingFlame": 80, "ArtanisProtectorOfAiur": None, "ZuljinArcaniteAxes": None,
-         "StitchesHungryforMore": None, "ZagaraMasterySerratedSpines": None}
+         "StitchesHungryforMore": None, "ZagaraMasterySerratedSpines": None, "TyraelArdentRestoration": None,
+         "RagnarosEmpowerSulfurasSulfurasHungers": 25}
 
 
 def goals(table):
@@ -696,14 +697,15 @@ def exact_done(replay):
 # the XML's RegenGlobeImpactSet runs <talent>…ModifyTokenCount (+1 a globe, up to the token's Max; nothing else touches
 # the token, nothing takes it off at death). The replay records every pickup (SStatGameEvent RegenGlobePickedUp,
 # PlayerID) - 46 games, 460 players: the count equals the end score's RegenGlobes every time (globe.py) - so these
-# stacks and the moment they reach the target are exact. Left out: Stitches Hungry for More (target 500 does not fit +1
-# a globe), Tyrael Ardent Restoration (counts healing), Varian High King's Quest (globes are one sub-quest), Zarya
-# Maximum Charge / ETC Prog Rock / Gul'dan Pursuit of Flame (other sources too)
+# stacks and the moment they reach the target are exact. Left out: Varian High King's Quest (globes are one
+# sub-quest) and Zarya Maximum Charge (energy): quest_extra.py
 GLOBE_QUESTS = {"GenericTalentRegenerationMaster", "AlexstraszaCircleOfLifeAbundance", "CrusaderMasteryLawsOfHope",
                 "FirebatNewHabits", "GazloweSelfStealingStemBolts", "GuldanChaoticEnergy", "JainaFingersOfFrost",
                 "KaelthasManaAddict", "KelThuzadPhylactery", "RagnarosCatchingFire", "ValeeraVigor",
                 "ChenFreshestIngredients", "StitchesHungryforMore",
-                "ZaryaShieldAllyGiveMeTwentyQuest", "ZeratulShadowHunter"}
+                "ZaryaShieldAllyGiveMeTwentyQuest", "ZeratulShadowHunter",
+                # 2026-12-14, against the true counts of the playbacks that ran true (정답대조/ex.py): ETC 5 games, Tyrael 10
+                "ETCMasteryProgRock", "TyraelArdentRestoration", "RexxarHunterGatherer"}
 
 
 def globe_pickups(replay):
